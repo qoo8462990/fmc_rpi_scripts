@@ -1,0 +1,12 @@
+[Unit]
+Description= rpi cam video rtmp streaming service
+Require=4g_ppp_replace.service
+After=4g_ppp_replace.service
+[Service]
+Type=idle
+ExecStart=/bin/bash -c "/home/pi/video_streaming/video_streaming.sh"
+Restart=always
+[Install]
+WantedBy=multi-user.target
+
+
