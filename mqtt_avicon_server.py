@@ -1,0 +1,132 @@
+import paho.mqtt.client as mqtt
+import time
+import binascii
+import urllib.request
+import os
+import sys
+import pytz
+import datetime
+import socket
+from multiprocessing import Process
+
+broker_address = "139.162.123.182"
+port = 8883
+device_name = "avicon1"
+
+#check internet on 
+def is_internet_on():
+    try:
+        urllib.request.urlopen("http://www.google.com")
+        return True
+    except:
+        return False
+        
+while not is_internet_on():
+    pass
+print('pass internet check')
+os.system('sudo systemctl restart serial_port.service')
+
+def get_utc_time():
+    return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
+
+def on_message(mq_client, userdata, message):
+    if message.topic == 'Security/system_info/time':
+        mq_client.server_latency = get_utc_time()-int(message.payload)
+        mq_client.server_alive = True
+        print("message topic: ", message.topic)
+    else:
+        udp_client1.sendall(message.payload)
+        print("message topic: ", message.topic)
+        # print("message received: ", binascii.hexlify(message.payload))
+
+# run thread1
+def listening_from_clients(client):
+    num_of_bytes = 0
+    rx_buffer = bytearray()
+    while True:
+        # receive from cam and mqtt_avicon
+        for i in range(0, 200):
+            rx_byte, address = sock.recvfrom(1024) 
+            rx_buffer.append(int.from_bytes(rx_byte, byteorder='little', signed=False))
+            num_of_bytes += len(rx_byte)
+
+        if num_of_bytes >= 200 - 1:
+            # print(binascii.hexlify(rx_buffer))
+            client.publish(topic="Security/"+device_name+"/mqtt_server/avilink", payload=rx_buffer, qos=0, retain=False)
+            rx_buffer= bytearray()
+            num_of_bytes = 0
+    
+# run thread2
+def internet_lost_handle():
+    while True:
+        mqtt_client1.toc = get_utc_time()
+        if (mqtt_client1.toc - mqtt_client1.tic) > 50000: 
+            # check internet or server every 5s
+            # because ffmpeg reconnect time = 4s
+            mqtt_client1.tic = get_utc_time()
+            if mqtt_client1.server_alive:
+                print('Server<->FCU:',float(mqtt_client1.server_latency)/10,'ms')
+            else:
+                # os.system('sudo systemctl restart mqtt_avicon.service')
+                # os.system('sudo reboot')
+                print('server_timout or dead or internet lost')
+            mqtt_client1.server_alive = False
+
+
+# Create a UDS Server
+server_address = '/home/pi/mqtt_avicon/mqtt_avicon_server'
+# Make sure the socket does not already exist
+try:
+    os.unlink(server_address)
+except OSError:
+    if os.path.exists(server_address):
+        raise
+
+sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+sock.bind(server_address)
+
+time.sleep(5)
+
+# Create a UDS socket
+udp_client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+udp_client1_address = '/home/pi/mqtt_avicon/serial_server'
+try:
+    udp_client1.connect(udp_client1_address)
+except socket.error as msg:
+    print(msg)
+    sys.exit(1)
+print('connecting to {}'.format(udp_client1_address))
+
+
+mqtt_client1 = mqtt.Client(device_name)
+mqtt_client1.username_pw_set(username=device_name,password=device_name)
+mqtt_client1.tls_set('/home/pi/mqtt_avicon/ca.crt')
+mqtt_client1.on_message = on_message
+mqtt_client1.connect(broker_address,port,keepalive=20)
+
+mqtt_client1.subscribe("Security/mqtt_server/"+device_name+"/avilink")
+mqtt_client1.subscribe("Security/landing_platform")
+mqtt_client1.subscribe("Security/system_info/time")
+mqtt_client1.loop_start()
+mqtt_client1.server_alive = True
+mqtt_client1.server_latency = 0 
+mqtt_client1.tic = 0
+mqtt_client1.toc = 0 
+
+print('Starting rounting fcu -> server')
+
+mqtt_client1.tic = get_utc_time()
+
+if __name__ == '__main__':
+    # Process(target=internet_lost_handle).start()
+    Process(target=listening_from_clients(mqtt_client1)).start()
+
+# print('Stop loop')
+# mqtt_client1.loop_stop()
+
+
+
+
+
+
