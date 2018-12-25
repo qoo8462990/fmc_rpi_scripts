@@ -74,7 +74,7 @@ def internet_lost_handle():
 
 
 # Create a UDS Server
-server_address = '/home/pi/mqtt_avicon/mqtt_avicon_server'
+server_address = '/home/pi/fmc_rpi_scripts/mqtt_avicon_server'
 # Make sure the socket does not already exist
 try:
     os.unlink(server_address)
@@ -90,7 +90,7 @@ time.sleep(5)
 
 # Create a UDS socket
 udp_client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-udp_client1_address = '/home/pi/mqtt_avicon/serial_server'
+udp_client1_address = '/home/pi/fmc_rpi_scripts/serial_server'
 try:
     udp_client1.connect(udp_client1_address)
 except socket.error as msg:
@@ -101,7 +101,7 @@ print('connecting to {}'.format(udp_client1_address))
 
 mqtt_client1 = mqtt.Client(device_name)
 mqtt_client1.username_pw_set(username=device_name,password=device_name)
-mqtt_client1.tls_set('/home/pi/mqtt_avicon/ca.crt')
+mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/ca.crt')
 mqtt_client1.on_message = on_message
 mqtt_client1.connect(broker_address,port,keepalive=20)
 

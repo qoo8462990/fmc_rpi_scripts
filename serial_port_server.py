@@ -26,7 +26,7 @@ def server_send_to_client():
 
 
 # Create a UDS Server
-server_address = '/home/pi/mqtt_avicon/serial_server'
+server_address = '/home/pi/fmc_rpi_scripts/serial_server'
 # Make sure the socket does not already exist
 try:
     os.unlink(server_address)

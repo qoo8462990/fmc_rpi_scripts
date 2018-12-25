@@ -6,7 +6,7 @@ After=4g_ppp_replace.service
 [Service]
 User=pi
 Type=idle
-ExecStart=/bin/bash -c "/usr/bin/python3 /home/pi/mqtt_avicon/serial_port_server.py"
+ExecStart=/bin/bash -c "/usr/bin/python3 /home/pi/fmc_rpi_scripts/serial_port_server.py"
 Restart=always
 [Install]
 WantedBy=multi-user.target

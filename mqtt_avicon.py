@@ -107,7 +107,7 @@ ser = serial.Serial(port = '/dev/avilink_serial', baudrate = 1000000, bytesize =
 
 client1 = mqtt.Client(device_name)
 client1.username_pw_set(username=device_name,password=device_name)
-client1.tls_set('/home/pi/mqtt_avicon/ca.crt')
+client1.tls_set('/home/pi/fmc_rpi_scripts/ca.crt')
 client1.on_message = on_message
 client1.connect(broker_address,port,keepalive=20)
 
