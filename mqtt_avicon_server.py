@@ -29,14 +29,15 @@ os.system('sudo systemctl restart serial_port.service')
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 
-def on_message(mq_client, userdata, message):
+def on_message(client, userdata, message):
+    print("message topic: ", message.topic)
     if message.topic == 'Security/system_info/time':
-        mq_client.server_latency = get_utc_time()-int(message.payload)
-        mq_client.server_alive = True
-        print("message topic: ", message.topic)
+        client.server_latency = get_utc_time()-int(message.payload)
+        client.server_alive = True
+
+        print('latency:',abs(client.server_latency))
     else:
         udp_client1.sendall(message.payload)
-        print("message topic: ", message.topic)
         # print("message received: ", binascii.hexlify(message.payload))
 
 # run thread1
@@ -55,6 +56,20 @@ def listening_from_clients(client):
             client.publish(topic="Security/"+device_name+"/mqtt_server/avilink", payload=rx_buffer, qos=0, retain=False)
             rx_buffer= bytearray()
             num_of_bytes = 0
+
+        # internet_lost_handle
+        client.toc = get_utc_time()
+        if (client.toc - client.tic) > 50000: 
+            # check internet or server every 5s
+            # because ffmpeg reconnect time = 4s
+            client.tic = get_utc_time()
+            if not mqtt_client1.server_alive:
+                print('server_timout or dead or internet lost')
+                os.system('sudo systemctl restart video_streaming.service')
+                os.system('sudo systemctl restart avision.service')
+                os.system('sudo systemctl restart avision.service')
+                os.system('sudo systemctl restart mqtt_avicon.service')
+            client.server_alive = False
     
 # run thread2
 def internet_lost_handle():
@@ -64,12 +79,12 @@ def internet_lost_handle():
             # check internet or server every 5s
             # because ffmpeg reconnect time = 4s
             mqtt_client1.tic = get_utc_time()
-            if mqtt_client1.server_alive:
-                print('Server<->FCU:',float(mqtt_client1.server_latency)/10,'ms')
-            else:
-                # os.system('sudo systemctl restart mqtt_avicon.service')
-                # os.system('sudo reboot')
+            if not mqtt_client1.server_alive:
                 print('server_timout or dead or internet lost')
+                os.system('sudo systemctl restart video_streaming.service')
+                os.system('sudo systemctl restart avision.service')
+                os.system('sudo systemctl restart mqtt_avicon.service')
+                # os.system('sudo reboot')
             mqtt_client1.server_alive = False
 
 
@@ -86,7 +101,7 @@ sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
 sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 sock.bind(server_address)
 
-time.sleep(5)
+time.sleep(1)
 
 # Create a UDS socket
 udp_client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
@@ -118,9 +133,10 @@ print('Starting rounting fcu -> server')
 
 mqtt_client1.tic = get_utc_time()
 
-if __name__ == '__main__':
-    # Process(target=internet_lost_handle).start()
-    Process(target=listening_from_clients(mqtt_client1)).start()
+listening_from_clients(mqtt_client1)
+# if __name__ == '__main__':
+#     # Process(target=internet_lost_handle).start()
+#     Process(target=listening_from_clients(client)).start()
 
 # print('Stop loop')
 # mqtt_client1.loop_stop()

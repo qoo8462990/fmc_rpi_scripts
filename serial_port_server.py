@@ -42,7 +42,7 @@ time.sleep(5)
 
 # Create a UDS socket
 client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-client1_address = '/home/pi/mqtt_avicon/mqtt_avicon_server'
+client1_address = '/home/pi/fmc_rpi_scripts/mqtt_avicon_server'
 try:
     client1.connect(client1_address)
 except socket.error as msg:
