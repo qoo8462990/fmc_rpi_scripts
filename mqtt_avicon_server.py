@@ -21,9 +21,9 @@ def is_internet_on():
     except:
         return False
         
-while not is_internet_on():
-    pass
-print('pass internet check')
+#while not is_internet_on():
+#    pass
+#print('pass internet check')
 os.system('sudo systemctl restart serial_port.service')
 
 def get_utc_time():
@@ -89,7 +89,7 @@ def internet_lost_handle():
 
 
 # Create a UDS Server
-server_address = '/home/pi/fmc_rpi_scripts/mqtt_avicon_server'
+server_address = '/dev/shm/mqtt_avicon_server'
 # Make sure the socket does not already exist
 try:
     os.unlink(server_address)
@@ -105,7 +105,7 @@ time.sleep(1)
 
 # Create a UDS socket
 udp_client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-udp_client1_address = '/home/pi/fmc_rpi_scripts/serial_server'
+udp_client1_address = '/dev/shm/serial_server'
 try:
     udp_client1.connect(udp_client1_address)
 except socket.error as msg:
