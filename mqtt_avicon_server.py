@@ -9,9 +9,9 @@ import datetime
 import socket
 from multiprocessing import Process
 
-broker_address = "139.162.123.182"
+broker_address = "dronenet.avilon.io"
 port = 8883
-device_name = "avicon1"
+device_name = "avicon2"
 
 #check internet on 
 def is_internet_on():
