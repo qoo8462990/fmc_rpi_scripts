@@ -6,7 +6,7 @@
 #--set-ctrl=exposure_auto=3  \
 #--set-ctrl=exposure_auto_priority=1
 
-#ffmpeg -f v4l2 -i /dev/video0 -framerate 15 -s 640x480 -b 900k  -tune zerolatency -c:v h264_omx -f flv -y "rtmp://139.162.123.182/avilon_security/avicon1_web live=1"
+ffmpeg -f v4l2 -i /dev/video0 -framerate 9 -s 160x120 -b 30k  -tune zerolatency -c:v h264_omx -vf "transpose=1" -f flv -y "rtmp://dronenet.avilon.io/avilon_security/avicon1_web live=1"
 
 #raspivid -fl -vf -hf -t 0 -vs -w 640 -h 480 -b 1200000 -fps 15 -pf baseline -o - | ffmpeg -f h264 -i - -c copy -preset fast -an -f flv -y "rtmp://139.162.123.182/avilon_security/avicon1 live=1"
 #raspivid -n -mm matrix -w 640 -h 480 -fps 15 -hf -vf -g 100 -t 0 -b 500000 -o - | ffmpeg -y  -f h264  -i -  -c:v copy  -map 0:0  -f flv  -rtmp_buffer 1024  -rtmp_live live rtmp://139.162.123.182/live/rasp_avilon_server_streaming
