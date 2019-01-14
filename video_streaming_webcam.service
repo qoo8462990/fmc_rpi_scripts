@@ -4,7 +4,7 @@ Require=4g_ppp_replace.service
 After=4g_ppp_replace.service
 [Service]
 Type=idle
-ExecStart=/bin/bash -c "/home/pi/video_streaming/video_streaming_webcam.sh"
+ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/video_streaming/video_streaming_webcam.sh"
 Restart=always
 [Install]
 WantedBy=multi-user.target
