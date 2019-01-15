@@ -11,7 +11,7 @@ from multiprocessing import Process
 
 broker_address = "dronenet.avilon.io"
 port = 8883
-device_name = "avicon2"
+device_name = "avicon1"
 
 #check internet on 
 def is_internet_on():
@@ -65,6 +65,7 @@ def listening_from_clients(client):
             client.tic = get_utc_time()
             if not mqtt_client1.server_alive:
                 print('server_timout or dead or internet lost')
+                os.system('sudo systemctl restart video_streaming_webcam.service')
                 os.system('sudo systemctl restart video_streaming.service')
                 os.system('sudo systemctl restart avision.service')
                 os.system('sudo systemctl restart mqtt_avicon.service')
@@ -80,6 +81,7 @@ def internet_lost_handle():
             mqtt_client1.tic = get_utc_time()
             if not mqtt_client1.server_alive:
                 print('server_timout or dead or internet lost')
+                os.system('sudo systemctl restart video_streaming_webcam.service')
                 os.system('sudo systemctl restart video_streaming.service')
                 os.system('sudo systemctl restart avision.service')
                 os.system('sudo systemctl restart mqtt_avicon.service')
