@@ -40,7 +40,7 @@ def on_message(client, userdata, message):
 
         # print('latency:',abs(client.server_latency))
     else:
-        udp_client1.sendto(message.payload,udp_client1_address)
+        udp_client1.sendall(message.payload)
         # print("message received: ", binascii.hexlify(message.payload))
 
 # run thread1
@@ -91,23 +91,32 @@ def internet_lost_handle():
                 # os.system('sudo reboot')
             mqtt_client1.server_alive = False
 
+#create mqtt avicon udp rx
+server_address = '/dev/shm/mqtt_avicon_server'
+# Make sure the socket does not already exist
+try:
+    os.unlink(server_address)
+except OSError:
+    if os.path.exists(server_address):
+        raise
 
-
-
-#create internal internet udp socket
-serial_port_addr = 10000
-mqtt_avicon_addr = 10001
-avision_addr = 10002
-#CREATE MQTT AVICON SERVICE RX
-sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-server_address = ('localhost', mqtt_avicon_addr)
+sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 sock.bind(server_address)
 
-#CREATE MQTT AVICON TO SERIAL PORT TX
-udp_client1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-udp_client1_address = ('localhost', serial_port_addr)
+time.sleep(1)
 
-#Create MQTT service
+#create mqtt avicon tx to serial port
+udp_client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+udp_client1_address = '/dev/shm/serial_server'
+try:
+    udp_client1.connect(udp_client1_address)
+except socket.error as msg:
+    print(msg)
+    sys.exit(1)
+print('connecting to {}'.format(udp_client1_address))
+
+
 mqtt_client1 = mqtt.Client(device_name)
 mqtt_client1.username_pw_set(username=device_name,password=device_name)
 mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/ca.crt')
@@ -118,6 +127,7 @@ mqtt_client1.connect(broker_address,port,keepalive=20)
 mqtt_client1.subscribe("Security/mqtt_server/"+device_name+"/avilink")
 mqtt_client1.subscribe("Security/landing_platform")
 mqtt_client1.subscribe("Security/system_info/time")
+
 mqtt_client1.loop_start()
 mqtt_client1.server_alive = True
 mqtt_client1.server_latency = 0 
