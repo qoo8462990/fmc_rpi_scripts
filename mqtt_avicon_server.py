@@ -11,7 +11,7 @@ from multiprocessing import Process
 
 broker_address = "dronenet.avilon.io"
 port = 8883
-device_name = "avicon1"
+device_name = "avicon4"
 
 #check internet on 
 def is_internet_on():
@@ -29,15 +29,18 @@ os.system('sudo systemctl restart serial_port.service')
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 
+def on_subscribe(client, userdata, mid, granted_qos):
+    print("subcribe : ", client,userdata,mid,granted_qos)
+    
 def on_message(client, userdata, message):
-    print("message topic: ", message.topic)
+    # print("message topic: ", message.topic)
     if message.topic == 'Security/system_info/time':
         client.server_latency = get_utc_time()-int(message.payload)
         client.server_alive = True
 
-        print('latency:',abs(client.server_latency))
+        # print('latency:',abs(client.server_latency))
     else:
-        udp_client1.sendall(message.payload)
+        udp_client1.sendto(message.payload,udp_client1_address)
         # print("message received: ", binascii.hexlify(message.payload))
 
 # run thread1
@@ -89,36 +92,27 @@ def internet_lost_handle():
             mqtt_client1.server_alive = False
 
 
-# Create a UDS Server
-server_address = '/dev/shm/mqtt_avicon_server'
-# Make sure the socket does not already exist
-try:
-    os.unlink(server_address)
-except OSError:
-    if os.path.exists(server_address):
-        raise
 
-sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+
+#create internal internet udp socket
+serial_port_addr = 10000
+mqtt_avicon_addr = 10001
+avision_addr = 10002
+#CREATE MQTT AVICON SERVICE RX
+sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+server_address = ('localhost', mqtt_avicon_addr)
 sock.bind(server_address)
 
-time.sleep(1)
+#CREATE MQTT AVICON TO SERIAL PORT TX
+udp_client1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+udp_client1_address = ('localhost', serial_port_addr)
 
-# Create a UDS socket
-udp_client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-udp_client1_address = '/dev/shm/serial_server'
-try:
-    udp_client1.connect(udp_client1_address)
-except socket.error as msg:
-    print(msg)
-    sys.exit(1)
-print('connecting to {}'.format(udp_client1_address))
-
-
+#Create MQTT service
 mqtt_client1 = mqtt.Client(device_name)
 mqtt_client1.username_pw_set(username=device_name,password=device_name)
 mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/ca.crt')
 mqtt_client1.on_message = on_message
+mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.connect(broker_address,port,keepalive=20)
 
 mqtt_client1.subscribe("Security/mqtt_server/"+device_name+"/avilink")
