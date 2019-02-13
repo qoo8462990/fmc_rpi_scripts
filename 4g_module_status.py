@@ -22,7 +22,7 @@ avi = avilink.Monitor()
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 
-ser = serial.Serial(
+ser_4G = serial.Serial(
         port='/dev/ttyUSB4',
         baudrate=115200,
         parity=serial.PARITY_NONE,
@@ -39,8 +39,8 @@ def serial_4g_send_at():
 		# internet_lost_handle
 		toc = get_utc_time()
 		if (toc - tic) > 10000: 
-			ser.write(bytes(b'AT+CSQ\r'))
-			# ser.write(bytes(b'AT+COPS?\r'))
+			ser_4G.write(bytes(b'AT+CSQ\r'))
+			# ser_4G.write(bytes(b'AT+COPS?\r'))
 			tic = get_utc_time()
 		
 def serial_4g_receive():
@@ -52,7 +52,7 @@ def serial_4g_receive():
 
 	rx_buffer = bytearray()
 	while True: 
-		rx_buffer = ser.readline()
+		rx_buffer = ser_4G.readline()
 		at_command = str(rx_buffer, encoding = "utf-8")
 		at_command_info = at_command.split( )
 
@@ -69,7 +69,7 @@ def serial_4g_receive():
 																0,
 																0,
 																0)
-				mqtt_client1.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=send_buff, qos=0, retain=False)			
+				mqtt_client1.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=send_buff, qos=2, retain=False)			
 		rx_buffer = bytearray()
 
 

@@ -41,11 +41,13 @@ def listening_from_clients(client):
         # receive from cam and mqtt_avicon
         for i in range(0, 200):
             rx_byte, address = sock.recvfrom(1024) 
-            rx_buffer.append(int.from_bytes(rx_byte, byteorder='little', signed=False))
+            rx_buffer += rx_byte
+            # rx_buffer.append(int.from_bytes(rx_byte, byteorder='little', signed=False))
             num_of_bytes += len(rx_byte)
 
         if num_of_bytes >= 200 - 1:
-            # print(binascii.hexlify(rx_buffer))
+            print(num_of_bytes)
+            print(binascii.hexlify(rx_buffer))
             client.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=rx_buffer, qos=0, retain=False)
             rx_buffer= bytearray()
             num_of_bytes = 0
@@ -81,7 +83,7 @@ def internet_lost_handle():
                 # os.system('sudo reboot')
             mqtt_client1.server_alive = False
 
-#start serial port service
+# start serial port service
 os.system('sudo systemctl restart serial_port.service')
 # start internal commmunication service
 if conf.is_unix_udp:
