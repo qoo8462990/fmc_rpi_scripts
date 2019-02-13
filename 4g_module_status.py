@@ -5,6 +5,7 @@ import binascii
 import crcmod
 import uuid
 import avilink
+import configuration
 import attr
 import sys
 import pytz
@@ -14,14 +15,13 @@ import math
 import numpy as np
 from multiprocessing import Process
 
-broker_address = "dronenet.avilon.io"
-port = 8883
-device_name = "avicon4"
+
+conf = configuration.avicon_computer()
+avi = avilink.Monitor() 
 
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 
-a = avilink.Monitor() 
 ser = serial.Serial(
         port='/dev/ttyUSB4',
         baudrate=115200,
@@ -44,10 +44,10 @@ def serial_4g_send_at():
 			tic = get_utc_time()
 		
 def serial_4g_receive():
-	mqtt_client1 = mqtt.Client(device_name+"_4g_module_status")
-	mqtt_client1.username_pw_set(username=device_name,password=device_name)
+	mqtt_client1 = mqtt.Client(conf.device_name+"_4g_module_status")
+	mqtt_client1.username_pw_set(username=conf.device_name,password=conf.device_name)
 	mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/ca.crt')
-	mqtt_client1.connect(broker_address,port,keepalive=20)
+	mqtt_client1.connect(conf.broker_address,conf.port,keepalive=20)
 	mqtt_client1.loop_start()
 
 	rx_buffer = bytearray()
@@ -55,19 +55,21 @@ def serial_4g_receive():
 		rx_buffer = ser.readline()
 		at_command = str(rx_buffer, encoding = "utf-8")
 		at_command_info = at_command.split( )
-		if len(at_command_info) == 2:
+
+
+		if len(at_command_info) == 2: # csq len
 			if at_command_info[0] == '+CSQ:':
 				csq_value = at_command_info[1].split(",")
 				print(at_command_info[0],csq_value[0],csq_value[1])
 				
-				send_buff, length = a.pack_4g_module_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+				send_buff, length = avi.pack_4g_module_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
 																0,
 																0,
 																0,
 																0,
 																0,
 																0)
-				mqtt_client1.publish(topic="Security/"+device_name+"/mqtt_server/avilink", payload=send_buff, qos=0, retain=False)			
+				mqtt_client1.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=send_buff, qos=0, retain=False)			
 		rx_buffer = bytearray()
 
 

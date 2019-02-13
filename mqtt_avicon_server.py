@@ -3,15 +3,14 @@ import time
 import binascii
 import urllib.request
 import os
+import configuration
 import sys
 import pytz
 import datetime
 import socket
 from multiprocessing import Process
 
-broker_address = "dronenet.avilon.io"
-port = 8883
-device_name = "avicon4"
+conf = configuration.avicon_computer()
 
 # unix_udp = 1 inet_udp = 0
 is_unix_udp = 1
@@ -50,7 +49,7 @@ def listening_from_clients(client):
 
         if num_of_bytes >= 200 - 1:
             # print(binascii.hexlify(rx_buffer))
-            client.publish(topic="Security/"+device_name+"/mqtt_server/avilink", payload=rx_buffer, qos=0, retain=False)
+            client.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=rx_buffer, qos=0, retain=False)
             rx_buffer= bytearray()
             num_of_bytes = 0
 
@@ -128,14 +127,14 @@ else:
     udp_client1_address = ('localhost', serial_port_addr)
 
 # start mqtt service
-mqtt_client1 = mqtt.Client(device_name)
-mqtt_client1.username_pw_set(username=device_name,password=device_name)
+mqtt_client1 = mqtt.Client(conf.device_name)
+mqtt_client1.username_pw_set(username=conf.device_name,password=conf.device_name)
 mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/ca.crt')
 mqtt_client1.on_message = on_message
 mqtt_client1.on_subscribe = on_subscribe
-mqtt_client1.connect(broker_address,port,keepalive=20)
+mqtt_client1.connect(conf.broker_address,conf.port,keepalive=20)
 
-mqtt_client1.subscribe("Security/mqtt_server/"+device_name+"/avilink")
+mqtt_client1.subscribe("Security/mqtt_server/"+conf.device_name+"/avilink")
 mqtt_client1.subscribe("Security/landing_platform")
 mqtt_client1.subscribe("Security/system_info/time")
 
