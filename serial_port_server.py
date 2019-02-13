@@ -9,7 +9,7 @@ from multiprocessing import Process
 # unix_udp = 1 inet_udp = 0
 is_unix_udp = 1
 
-ser = serial.Serial(port = '/dev/ttyUSB0', baudrate = 1000000, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+ser = serial.Serial(port = '/dev/avilink_serial', baudrate = 1000000, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
 
 def listening_from_clients():
     while True:
