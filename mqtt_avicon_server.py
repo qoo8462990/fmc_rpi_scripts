@@ -12,9 +12,6 @@ from multiprocessing import Process
 
 conf = configuration.avicon_computer()
 
-# unix_udp = 1 inet_udp = 0
-is_unix_udp = 1
-
 
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
@@ -30,7 +27,7 @@ def on_message(client, userdata, message):
 
         # print('latency:',abs(client.server_latency))
     else:
-        if is_unix_udp:
+        if conf.is_unix_udp:
             udp_client1.sendall(message.payload)
         else:
             udp_client1.sendto(message.payload,udp_client1_address)
@@ -87,7 +84,7 @@ def internet_lost_handle():
 #start serial port service
 os.system('sudo systemctl restart serial_port.service')
 # start internal commmunication service
-if is_unix_udp:
+if conf.is_unix_udp:
     #create mqtt avicon udp rx
     server_address = '/dev/shm/mqtt_avicon_server'
     # Make sure the socket does not already exist

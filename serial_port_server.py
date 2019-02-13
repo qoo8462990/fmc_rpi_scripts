@@ -4,11 +4,10 @@ import sys
 import binascii
 import time
 import serial
+import configuration
 from multiprocessing import Process
 
-# unix_udp = 1 inet_udp = 0
-is_unix_udp = 1
-
+conf = configuration.avicon_computer()
 ser = serial.Serial(port = '/dev/avilink_serial', baudrate = 1000000, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
 
 def listening_from_clients():
@@ -24,7 +23,7 @@ def server_send_to_client():
         # receive from fcu serial port to mqtt_avicon
         rx_byte = int.from_bytes(ser.read(), byteorder='little', signed=False)
         rx_buffer.append(rx_byte);
-        if is_unix_udp:
+        if conf.is_unix_udp:
             client1.sendall(rx_buffer)
         else:
             client1.sendto(rx_buffer, client1_address)
@@ -33,7 +32,7 @@ def server_send_to_client():
 
 
 # start internal commmunication service
-if is_unix_udp:
+if conf.is_unix_udp:
     # Create serial port rx
     server_address = '/dev/shm/serial_server'
     # Make sure the socket does not already exist
