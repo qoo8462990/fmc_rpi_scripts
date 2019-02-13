@@ -63,8 +63,8 @@ def serial_4g_receive():
 				print(at_command_info[0],csq_value[0],csq_value[1])
 				
 				send_buff, length = avi.pack_4g_module_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
-																0,
-																0,
+																int(csq_value[0]),
+																int(csq_value[1]),
 																0,
 																0,
 																0,

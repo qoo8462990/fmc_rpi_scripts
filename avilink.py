@@ -381,7 +381,7 @@ class Monitor:
 
 		self.pack_4g_module_info_cnt+=1
 		if self.pack_4g_module_info_cnt >255:
-			self.pack_4g_module_infocnt = 0
+			self.pack_4g_module_info_cnt = 0
 
 		payload = bytearray(pack("<BBBBBB",
 								rssi,
