@@ -62,26 +62,9 @@ def listening_from_clients(client):
                 print('server_timout or dead or internet lost')
                 os.system('sudo systemctl restart video_streaming_webcam.service')
                 os.system('sudo systemctl restart video_streaming.service')
-                os.system('sudo systemctl restart avision.service')
+                # os.system('sudo systemctl restart avision.service')s
                 os.system('sudo systemctl restart mqtt_avicon.service')
             client.server_alive = False
-    
-# run thread2
-def internet_lost_handle():
-    while True:
-        mqtt_client1.toc = get_utc_time()
-        if (mqtt_client1.toc - mqtt_client1.tic) > 50000: 
-            # check internet or server every 5s
-            # because ffmpeg reconnect time = 4s
-            mqtt_client1.tic = get_utc_time()
-            if not mqtt_client1.server_alive:
-                print('server_timout or dead or internet lost')
-                os.system('sudo systemctl restart video_streaming_webcam.service')
-                os.system('sudo systemctl restart video_streaming.service')
-                os.system('sudo systemctl restart avision.service')
-                os.system('sudo systemctl restart mqtt_avicon.service')
-                # os.system('sudo reboot')
-            mqtt_client1.server_alive = False
 
 # start serial port service
 os.system('sudo systemctl restart serial_port.service')
@@ -128,7 +111,7 @@ else:
 # start mqtt service
 mqtt_client1 = mqtt.Client(conf.device_name)
 mqtt_client1.username_pw_set(username=conf.device_name,password=conf.device_name)
-mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/ca.crt')
+mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/key/'+conf.broker_address+'.crt')
 mqtt_client1.on_message = on_message
 mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.connect(conf.broker_address,conf.port,keepalive=20)

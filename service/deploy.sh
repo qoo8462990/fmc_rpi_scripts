@@ -1,3 +1,10 @@
+echo "depply 4g_online..."
+sudo systemctl stop 4g_online.service
+sudo cp ./4g_online.service /lib/systemd/system/4g_online.service
+sudo chmod 644 /lib/systemd/system/4g_online.service
+sudo systemctl daemon-reload
+sudo systemctl start 4g_online.service
+sudo systemctl enable 4g_online.service
 echo "depply mqtt_avicon..."
 sudo systemctl stop mqtt_avicon.service
 sudo cp ./mqtt_avicon.service /lib/systemd/system/mqtt_avicon.service

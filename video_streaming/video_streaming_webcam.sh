@@ -1,8 +1,8 @@
 #thermal cam
-ffmpeg -i /dev/video0 -framerate 9 -s 160x120 -b 2000000 -tune zerolatency  -preset fast -c:v h264_omx -vf "transpose=1" -f flv -y "rtmp://avilon:avilon@dronenet.avilon.io/avilon_security/avicon4_web live=1"
+ffmpeg -i /dev/video0 -framerate 9 -s 160x120 -b 2000000 -tune zerolatency  -preset fast -c:v h264_omx -vf "vflip,hflip" -f flv -y "rtmp://avilon:avilon@$(cat /home/pi/fmc_rpi_scripts/video_streaming/server_url)/avilon_security/$(cat /home/pi/fmc_rpi_scripts/video_streaming/configuration)_web live=1"
 
 # rgb cam
-#ffmpeg -i /dev/video1 -framerate 30 -s 1280x720 -b 1200000 -tune zerolatency  -preset fast -c:v h264_omx -vf "transpose=1" -f flv -y "rtmp://avilon:avilon@dronenet.avilon.io/avilon_security/avicon4_web live=1"
+#ffmpeg -i /dev/video1 -framerate 30 -s 1280x720 -b 1200000 -tune zerolatency  -preset fast -c:v h264_omx -vf "transpose=1" -f flv -y "rtmp://avilon:avilon@dronenet.avilon.io/avilon_security/$(cat /home/pi/fmc_rpi_scripts/video_streaming/configuration)_web live=1"
 
 
 # ffmpeg -re -i /dev/video0  -acodec libmp3lame  -ar 44100 -b:a 128k -pix_fmt yuv420p -profile:v baseline -s 426x240 -bufsize 2048k -vb 400k -maxrate 800k -deinterlace -vcodec libx264 -preset fast -g 30 -r 30 -f flv "rtmp://dronenet.avilon.io:1935/avilon_security/avicon1"

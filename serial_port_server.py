@@ -12,7 +12,7 @@ from multiprocessing import Process
 
 conf = configuration.avicon_computer()
 avi = avilink.Monitor() 
-ser = serial.Serial(port = '/dev/avilink_serial', baudrate = 1000000, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+ser = serial.Serial(port = '/dev/avilink_serial', baudrate = 921600, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
 
 ser_4G = serial.Serial(
         port='/dev/ttyUSB4',
