@@ -9,10 +9,61 @@ import datetime
 import pytz
 import avilink
 from multiprocessing import Process
+import time
 
 conf = configuration.avicon_computer()
 avi = avilink.Monitor() 
-ser = serial.Serial(port = '/dev/avilink_serial', baudrate = 921600, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+
+# start internal commmunication service
+if conf.is_unix_udp:
+    # Create serial port rx
+    server_address = '/dev/shm/serial_server'
+    # Make sure the socket does not already exist
+    try:
+        os.unlink(server_address)
+    except OSError:
+        if os.path.exists(server_address):
+            raise
+    
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    sock.bind(server_address)
+    
+    time.sleep(1)
+    
+    # serial port tx to mqtt avicon 
+    client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    client1_address = '/dev/shm/mqtt_avicon_server'
+    try:
+        client1.connect(client1_address)
+    except socket.error as msg:
+        print(msg)
+        sys.exit(1)
+    print('connecting to {}'.format(client1_address))
+else:
+    #create internal internet udp socket
+    serial_port_addr = 10000
+    mqtt_avicon_addr = 10001
+    avision_addr = 10002
+    #CREATE SERIAL PORT SERVICE RX
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    server_address = ('localhost', serial_port_addr)
+    sock.bind(server_address)
+    
+    #CREATE SERIAL PORT TO MQTT AVICON TX
+    client1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    client1_address = ('localhost', mqtt_avicon_addr)
+
+print("start running!")
+while True:
+    time.sleep(1)
+    try:
+        print("trying to open port..")
+        ser = serial.Serial(port = '/dev/avilink_serial', baudrate = 921600, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+        break;
+    except serial.SerialException:
+        print("retrying...")
+
 
 ser_4G = serial.Serial(
         port='/dev/ttyUSB4',
@@ -31,13 +82,21 @@ def listening_from_clients():
         # receive from cam and mqtt_avicon
         message, address = sock.recvfrom(1024)
         # print("ip:",address,"data:", binascii.hexlify(message))
-        ser.write(message)
-
+        try:
+            ser.write(message)
+        except serial.SerialException:
+            os.system('sudo systemctl restart mqtt_avicon.service')
+            os.system('sudo systemctl stop serial_port.service')
 def server_send_to_client():
+  
     rx_buffer = bytearray()
     while True: 
         # receive from fcu serial port to mqtt_avicon
-        rx_byte = int.from_bytes(ser.read(), byteorder='little', signed=False)
+        try:
+            rx_byte = int.from_bytes(ser.read(), byteorder='little', signed=False)
+        except serial.SerialException:
+           os.system('sudo systemctl restart mqtt_avicon.service')
+           os.system('sudo systemctl stop serial_port.service')
         rx_buffer.append(rx_byte);
         if conf.is_unix_udp:
             client1.sendall(rx_buffer)
@@ -99,49 +158,11 @@ def serial_4g_receive():
         rx_buffer = bytearray()
 
 
-# start internal commmunication service
-if conf.is_unix_udp:
-    # Create serial port rx
-    server_address = '/dev/shm/serial_server'
-    # Make sure the socket does not already exist
-    try:
-        os.unlink(server_address)
-    except OSError:
-        if os.path.exists(server_address):
-            raise
-    
-    sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-    sock.bind(server_address)
-    
-    time.sleep(1)
-    
-    # serial port tx to mqtt avicon 
-    client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    client1_address = '/dev/shm/mqtt_avicon_server'
-    try:
-        client1.connect(client1_address)
-    except socket.error as msg:
-        print(msg)
-        sys.exit(1)
-    print('connecting to {}'.format(client1_address))
-else:
-    #create internal internet udp socket
-    serial_port_addr = 10000
-    mqtt_avicon_addr = 10001
-    avision_addr = 10002
-    #CREATE SERIAL PORT SERVICE RX
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    server_address = ('localhost', serial_port_addr)
-    sock.bind(server_address)
-    
-    #CREATE SERIAL PORT TO MQTT AVICON TX
-    client1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    client1_address = ('localhost', mqtt_avicon_addr)
 
 
 if __name__ == '__main__':
-    Process(target=listening_from_clients).start()
-    Process(target=server_send_to_client).start()
-    Process(target=serial_4g_send_at).start()
-    Process(target=serial_4g_receive).start()
+
+    p1 = Process(target=listening_from_clients).start()
+    p2 = Process(target=server_send_to_client).start()
+    p3 = Process(target=serial_4g_send_at).start()
+    p4 = Process(target=serial_4g_receive).start()
