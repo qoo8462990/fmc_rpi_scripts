@@ -39,7 +39,7 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
         replace_line('/dev/shm/configuration', 13, '-h 1080\n')
     elif resolution ==2:
         replace_line('/dev/shm/configuration', 12, '-w 1640\n')
-        replace_line('/dev/shm/configuration', 13, '-h 1324\n')
+        replace_line('/dev/shm/configuration', 13, '-h 1232\n')
     elif resolution ==3:
         replace_line('/dev/shm/configuration', 12, '-w 1280\n')
         replace_line('/dev/shm/configuration', 13, '-h 720\n')
