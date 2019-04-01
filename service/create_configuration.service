@@ -1,0 +1,13 @@
+[Unit]
+Description=create configuration service
+Require=network-wait-online.service
+After=4g_ppp_replace.service
+[Service]
+Type=oneshot
+ExecStart=/bin/bash -c " cp /home/pi/fmc_rpi_scripts/configuration /dev/shm"
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target
+
+
+

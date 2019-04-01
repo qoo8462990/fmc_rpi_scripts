@@ -1,7 +1,7 @@
 [Unit]
 Description= webcam video rtmp streaming service
-Require=4g_ppp_replace.service
-After=4g_ppp_replace.service
+Require=create_configuration.service
+After=create_configuration.service
 [Service]
 Type=simple
 ExecStart=/bin/bash -c "sleep 5 && /home/pi/fmc_rpi_scripts/video_streaming/video_streaming_webcam.sh"

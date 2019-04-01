@@ -10,8 +10,8 @@ dronenet-tw.avilon.io
 //////RGB Cam parameters//////
 -ev 5
 -ISO 1600
--w 1280
--h 720
+-w 1640
+-h 1232
 -b 5000000
 -fps 20
 

@@ -95,14 +95,14 @@ def server_send_to_client():
         try:
             rx_byte = int.from_bytes(ser.read(), byteorder='little', signed=False)
         except serial.SerialException:
-           os.system('sudo systemctl restart mqtt_avicon.service')
-           os.system('sudo systemctl stop serial_port.service')
+            os.system('sudo systemctl restart mqtt_avicon.service')
+            os.system('sudo systemctl stop serial_port.service')
         rx_buffer.append(rx_byte);
         if conf.is_unix_udp:
             client1.sendall(rx_buffer)
         else:
             client1.sendto(rx_buffer, client1_address)
-        # print(binascii.hexlify(rx_buffer))
+        print(binascii.hexlify(rx_buffer))
         rx_buffer = bytearray()
 
 

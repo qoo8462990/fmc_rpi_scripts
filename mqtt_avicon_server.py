@@ -8,10 +8,13 @@ import sys
 import pytz
 import datetime
 import socket
-from multiprocessing import Process
+import crcmod
+import avilink
+from struct import *
 
 conf = configuration.avicon_computer()
-
+packet = avilink.AviLinkPacket()
+avi = avilink.Monitor()
 
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
@@ -19,6 +22,52 @@ def get_utc_time():
 def on_subscribe(client, userdata, mid, granted_qos):
     print("subcribe : ", client,userdata,mid,granted_qos)
     
+def camera_setting(resolution, reserved1, reserved2, reset_cam):
+    # resolution
+    # 0: 1920x1080 partial
+    # 1: 1440x1080 partial
+    # 2: 1640x1324 full
+    # 3: 1280x720 full
+    # 4: 640x480 full
+    print(resolution)
+    os.system('sudo chmod u+x /dev/shm/configuration')
+    if resolution == 0:
+        replace_line('/dev/shm/configuration', 12, '-w 1920\n')
+        replace_line('/dev/shm/configuration', 13, '-h 1080\n')
+    elif resolution ==1:
+        replace_line('/dev/shm/configuration', 12, '-w 1440\n')
+        replace_line('/dev/shm/configuration', 13, '-h 1080\n')
+    elif resolution ==2:
+        replace_line('/dev/shm/configuration', 12, '-w 1640\n')
+        replace_line('/dev/shm/configuration', 13, '-h 1324\n')
+    elif resolution ==3:
+        replace_line('/dev/shm/configuration', 12, '-w 1280\n')
+        replace_line('/dev/shm/configuration', 13, '-h 720\n')
+    elif resolution ==4:
+        replace_line('/dev/shm/configuration', 12, '-w 640\n')
+        replace_line('/dev/shm/configuration', 13, '-h 480\n')
+    os.system('sudo systemctl restart video_streaming.service')
+
+    # reset camera
+    # 0: NONE
+    # 1: RGB
+    # 2: THERMAL
+    # 3: BOTH
+    if reset_cam ==1:
+        os.system('sudo systemctl restart video_streaming.service')
+    elif reset_cam ==2:
+        os.system('sudo systemctl restart video_streaming_webcam.service')
+    elif reset_cam ==3:
+        os.system('sudo systemctl restart video_streaming_webcam.service')
+        os.system('sudo systemctl restart video_streaming.service')
+
+def replace_line(file_name, line_num, text):
+    lines = open(file_name, 'r').readlines()
+    lines[line_num] = text
+    out = open(file_name, 'w+')
+    out.writelines(lines)
+    out.close()
+
 def on_message(client, userdata, message):
     # print("message topic: ", message.topic)
     if message.topic == 'Security/system_info/time':
@@ -26,31 +75,46 @@ def on_message(client, userdata, message):
         client.server_alive = True
 
         # print('latency:',abs(client.server_latency))
-    else:
+    elif message.topic == 'Security/mqtt_server/'+conf.device_name+'/avilink':
+        # decode message from app
+        for b in message.payload:
+            if avi.decode(packet,b) == True:
+                # print("print payload:", packet.payload)
+                if packet.id == avilink.AVILINK_PING_LATENCY_PKT_ID:
+                    ack = avi.decode_ping_latency(packet)
+                    send_buff, length = avi.pack_ping_latency_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
+                    client.rx_buffer += send_buff
+                    client.num_of_bytes += send_buff
+
+                if packet.id == avilink.AVILINK_SET_CAMERA_RESOLUTION_ID:
+                    resolution, reserved1, reserved2, reset_cam = avi.decode_set_camera_resolution(packet)
+                    camera_setting(resolution, reserved1, reserved2, reset_cam)
+                    send_buff, length = avi.pack_set_camera_resolution_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
+                    client.rx_buffer += send_buff
+                    client.num_of_bytes += send_buff
+
+                    
+        # pass through to FCU
         if conf.is_unix_udp:
             udp_client1.sendall(message.payload)
         else:
             udp_client1.sendto(message.payload,udp_client1_address)
-        # print("message received: ", binascii.hexlify(message.payload))
 
-# run thread1
 def listening_from_clients(client):
-    num_of_bytes = 0
-    rx_buffer = bytearray()
     while True:
         # receive from cam and mqtt_avicon
         for i in range(0, 200):
             rx_byte, address = sock.recvfrom(1024) 
-            rx_buffer += rx_byte
+            client.rx_buffer += rx_byte
             # rx_buffer.append(int.from_bytes(rx_byte, byteorder='little', signed=False))
-            num_of_bytes += len(rx_byte)
+            client.num_of_bytes += len(rx_byte)
 
-        if num_of_bytes >= 200 - 1:
-            print(num_of_bytes)
-            print(binascii.hexlify(rx_buffer))
-            client.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=rx_buffer, qos=0, retain=False)
-            rx_buffer= bytearray()
-            num_of_bytes = 0
+        if client.num_of_bytes >= 200 - 1:
+            print(client.num_of_bytes)
+            print(binascii.hexlify(client.rx_buffer))
+            client.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=client.rx_buffer, qos=0, retain=False)
+            client.rx_buffer = bytearray()
+            client.num_of_bytes = 0
 
         # internet_lost_handle
         client.toc = get_utc_time()
@@ -68,6 +132,7 @@ def listening_from_clients(client):
 
 # start serial port service
 os.system('sudo systemctl restart serial_port.service')
+
 # start internal commmunication service
 if conf.is_unix_udp:
     #create mqtt avicon udp rx
@@ -126,16 +191,13 @@ mqtt_client1.server_latency = 0
 mqtt_client1.tic = 0
 mqtt_client1.toc = 0 
 
+mqtt_client1.num_of_bytes = 0
+mqtt_client1.rx_buffer = bytearray()
 
 mqtt_client1.tic = get_utc_time()
 print('Starting rounting fcu -> server')
 listening_from_clients(mqtt_client1)
-# if __name__ == '__main__':
-#     # Process(target=internet_lost_handle).start()
-#     Process(target=listening_from_clients(client)).start()
 
-# print('Stop loop')
-# mqtt_client1.loop_stop()
 
 
 

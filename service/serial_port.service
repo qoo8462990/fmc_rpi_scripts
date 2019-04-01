@@ -2,11 +2,11 @@
 [Unit]
 Description=serial port service
 Require=network-wait-online.service
-After=4g_ppp_replace.service
+After=create_configuration.service
 [Service]
 User=pi
 Type=idle
-ExecStart=/bin/bash -c "/usr/bin/python3 /home/pi/fmc_rpi_scripts/serial_port_server.py"
+ExecStart=/bin/bash -c "sudo /usr/bin/python3 /home/pi/fmc_rpi_scripts/serial_port_server.py"
 Restart=always
 [Install]
 WantedBy=multi-user.target
