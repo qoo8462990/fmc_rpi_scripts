@@ -6,6 +6,7 @@ After=rc-local.service
 Type=idle
 ExecStart=/bin/bash -c "sudo pppd call gprs"
 Restart=always
+TimeoutStopSec=1s
 [Install]
 WantedBy=multi-user.target
 

@@ -6,6 +6,7 @@ After=create_configuration.service
 Type=idle
 ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/video_streaming/video_streaming.sh"
 Restart=always
+TimeoutStopSec=1s
 [Install]
 WantedBy=multi-user.target
 

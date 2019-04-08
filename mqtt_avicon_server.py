@@ -39,7 +39,7 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
         replace_line('/dev/shm/configuration', 13, '-h 1080\n')
     elif resolution ==2:
         replace_line('/dev/shm/configuration', 12, '-w 1640\n')
-        replace_line('/dev/shm/configuration', 13, '-h 1232\n')
+        replace_line('/dev/shm/configuration', 13, '-h 1324\n')
     elif resolution ==3:
         replace_line('/dev/shm/configuration', 12, '-w 1280\n')
         replace_line('/dev/shm/configuration', 13, '-h 720\n')
@@ -99,6 +99,12 @@ def on_message(client, userdata, message):
             udp_client1.sendall(message.payload)
         else:
             udp_client1.sendto(message.payload,udp_client1_address)
+    elif message.topic == 'Security/landing_platform':
+        # pass through to FCU
+        if conf.is_unix_udp:
+            udp_client1.sendall(message.payload)
+        else:
+            udp_client1.sendto(message.payload,udp_client1_address)
 
 def listening_from_clients(client):
     while True:
@@ -110,8 +116,8 @@ def listening_from_clients(client):
             client.num_of_bytes += len(rx_byte)
 
         if client.num_of_bytes >= 200 - 1:
-            print(client.num_of_bytes)
-            print(binascii.hexlify(client.rx_buffer))
+            # print(client.num_of_bytes)
+            # print(binascii.hexlify(client.rx_buffer))
             client.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=client.rx_buffer, qos=0, retain=False)
             client.rx_buffer = bytearray()
             client.num_of_bytes = 0

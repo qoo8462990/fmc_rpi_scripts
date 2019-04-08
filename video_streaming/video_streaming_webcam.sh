@@ -3,7 +3,8 @@
 # ffmpeg -i /dev/video0 -tune zerolatency -preset ultrafast -c:v h264_omx -vf "vflip,hflip" -f flv -y "rtmp://avilon:avilon@$(sed -n '2p' /home/pi/fmc_rpi_scripts/configuration)/avilon_security/$(sed -n '1p' /home/pi/fmc_rpi_scripts/configuration)_web live=1"
 # ffmpeg -f v4l2 -i /dev/video0 -framerate 9 -s 640x480 -b 1200000 -tune zerolatency  -preset fast -c:v h264_omx -vf "vflip,hflip" -f flv -y "rtmp://avilon:avilon@$(sed -n '2p' /home/pi/fmc_rpi_scripts/configuration)/avilon_security/$(sed -n '1p' /home/pi/fmc_rpi_scripts/configuration)_web live=1"
 # ffmpeg -reconnect_delay_max 2 -f v4l2 -i /dev/video0 -framerate 9 -s 640x480 -b 1200000 -tune zerolatency  -preset fast -c:v h264_omx -vf "vflip,hflip" -f flv -y "rtmp://avilon:avilon@$(sed -n '2p' /home/pi/fmc_rpi_scripts/configuration)/avilon_security/$(sed -n '1p' /home/pi/fmc_rpi_scripts/configuration)_web live=1"
-ffmpeg -i /dev/video0 -framerate 10 -s 160x120 -b:v 1200000 -tune zerolatency -preset fast -vf "vflip,hflip" -f flv -y "rtmp://avilon:avilon@$(sed -n '2p'  /dev/shm/configuration)/avilon_security/$(sed -n '1p' /dev/shm/configuration)_web live=1"
+# ffmpeg -i /dev/video0 -framerate 10 -s 160x120 -b:v 1200000 -tune zerolatency -preset fast -vf "vflip,hflip" -f flv -y "rtmp://avilon:avilon@$(sed -n '2p'  /dev/shm/configuration)/avilon_security/$(sed -n '1p' /dev/shm/configuration)_web live=1"
+ffmpeg -f v4l2 -i /dev/video0 -framerate 15 -s 640x480 -b 900k  -tune zerolatency -preset fast -vf "vflip,hflip" -c:v h264_omx -f flv -y "rtmp://avilon:avilon@$(sed -n '2p'  /dev/shm/configuration)/avilon_security/$(sed -n '1p' /dev/shm/configuration)_web live=1"
 
 
 

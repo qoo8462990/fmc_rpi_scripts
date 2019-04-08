@@ -6,6 +6,7 @@ Require=4g_online.service
 Type=idle
 ExecStart=/bin/bash -c "sleep 5 && sudo route add default ppp0"
 Restart=always
+TimeoutStopSec=1s
 [Install]
 WantedBy=multi-user.target
 

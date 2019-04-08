@@ -6,6 +6,7 @@ After=create_configuration.service
 Type=simple
 ExecStart=/bin/bash -c "sleep 5 && /home/pi/fmc_rpi_scripts/video_streaming/video_streaming_webcam.sh"
 Restart=always
+TimeoutStopSec=1s
 [Install]
 WantedBy=multi-user.target
 
