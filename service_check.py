@@ -1,0 +1,20 @@
+import os
+import time
+import configuration
+
+conf = configuration.avicon_computer()
+
+if conf.enable_4g_reconnect:
+    while True:
+        time.sleep(1)
+        print('4g_check device')
+        # 4g device disconnect check
+        _4g_avlive_port1 = os.path.exists('/dev/ttyUSB1')
+        _4g_avlive_port2 = os.path.exists('/dev/ttyUSB2')
+        _4g_avlive_port3 = os.path.exists('/dev/ttyUSB3')
+        print(_4g_avlive_port1)
+        print(_4g_avlive_port2)
+        print(_4g_avlive_port3)
+        if _4g_avlive_port1 == False or _4g_avlive_port2 == False or _4g_avlive_port3 == False:
+            print('4g usb disconnect')
+            os.system('sudo reboot')

@@ -26,6 +26,13 @@ sudo chmod 644 /lib/systemd/system/serial_port.service
 sudo systemctl daemon-reload
 sudo systemctl start serial_port.service
 sudo systemctl enable serial_port.service
+echo "depply service_check..."
+sudo systemctl stop service_check.service
+sudo cp ./service_check.service /lib/systemd/system/service_check.service
+sudo chmod 644 /lib/systemd/system/service_check.service
+sudo systemctl daemon-reload
+sudo systemctl start service_check.service
+sudo systemctl enable service_check.service
 echo "depply 4g_ppp_replace..."
 sudo systemctl stop 4g_ppp_replace.service
 sudo cp ./4g_ppp_replace.service /lib/systemd/system/4g_ppp_replace.service

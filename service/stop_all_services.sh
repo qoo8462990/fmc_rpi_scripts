@@ -1,5 +1,6 @@
 sudo systemctl stop mqtt_avicon.service
 sudo systemctl stop serial_port.service
 sudo systemctl stop 4g_ppp_replace.service
+sudo systemctl stop service_check.service
 sudo systemctl stop video_streaming.service
 sudo systemctl stop video_streaming_webcam.service

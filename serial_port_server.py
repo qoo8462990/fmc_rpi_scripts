@@ -76,15 +76,15 @@ while True:
                 bytesize=serial.EIGHTBITS,
                 timeout=1
         )
-        print("trying to open 4G port2..")
-        ser_4G_port2 = serial.Serial(
-                port='/dev/ttyUSB3',
-                baudrate=115200,
-                parity=serial.PARITY_NONE,
-                stopbits=serial.STOPBITS_ONE,
-                bytesize=serial.EIGHTBITS,
-                timeout=1
-        )
+        # print("trying to open 4G port2..")
+        # ser_4G_port2 = serial.Serial(
+        #         port='/dev/ttyUSB3',
+        #         baudrate=115200,
+        #         parity=serial.PARITY_NONE,
+        #         stopbits=serial.STOPBITS_ONE,
+        #         bytesize=serial.EIGHTBITS,
+        #         timeout=1
+        # )
         break;
     except serial.SerialException:
         print("4G connecting retrying...")
@@ -134,19 +134,18 @@ def serial_4g_send_at():
         toc = get_utc_time()
         if (toc - tic) > 10000: 
 
-            try:
-                print('write port1')
-                ser_4G_port1.write(bytes(b'AT+CSQ\r'))
-            except serial.SerialException:
-                # os.system('sudo reboot')
-                print("port1 AT+CSQ failed!")
+            # try:
+            #     print('write port1')
+            ser_4G_port1.write(bytes(b'AT+CSQ\r'))
+            # except serial.SerialException:
+            #     os.system('sudo reboot')
+                # print("port1 AT+CSQ failed!")
             # try:
             #     print('write port2')
             #     ser_4G_port2.write(bytes(b'AT+CSQ\r'))
             # except serial.SerialException:
-            #     print("port2 AT+CSQ failed!")
-                # os.system('sudo reboot')
-            # ser_4G.write(bytes(b'AT+COPS?\r'))
+            #     # print("port2 AT+CSQ failed!")
+            #     os.system('sudo reboot')
             tic = get_utc_time()
         
 def serial_4g_receive():
