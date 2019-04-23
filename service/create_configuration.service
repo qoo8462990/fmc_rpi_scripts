@@ -1,6 +1,6 @@
 [Unit]
 Description=create configuration service
-Require=network-wait-online.service
+Require=4g_ppp_replace.service
 After=4g_ppp_replace.service
 [Service]
 Type=oneshot

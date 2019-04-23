@@ -3,6 +3,7 @@ import time
 import configuration
 
 conf = configuration.avicon_computer()
+time.sleep(20)
 
 if conf.enable_4g_reconnect:
     while True:

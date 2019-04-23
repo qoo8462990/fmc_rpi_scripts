@@ -1,12 +1,12 @@
 [Unit]
 Description=4g ppp replace
-After=4g_online.service
-Require=4g_online.service
+After=rc.local.service
+Require=rc.local.service
 [Service]
 Type=idle
 ExecStart=/bin/bash -c "sleep 5 && sudo route add default ppp0"
 Restart=always
-TimeoutStopSec=1s
+RestartSec=3s
 [Install]
 WantedBy=multi-user.target
 

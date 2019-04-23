@@ -64,29 +64,25 @@ while True:
     except serial.SerialException:
         print("retrying...")
 
+
+_4g_start_port  = 2
 while True:
     time.sleep(1)
+
+    _4g_usb_port = '/dev/ttyUSB'+str(_4g_start_port)
     try:
-        print("trying to open 4G port1..")
-        ser_4G_port1 = serial.Serial(
-                port='/dev/ttyUSB2',
+        print("trying to open 4G port.." + _4g_usb_port)
+        ser_try_4G_port1 = serial.Serial(
+                port=_4g_usb_port,
                 baudrate=115200,
                 parity=serial.PARITY_NONE,
                 stopbits=serial.STOPBITS_ONE,
                 bytesize=serial.EIGHTBITS,
                 timeout=1
         )
-        # print("trying to open 4G port2..")
-        # ser_4G_port2 = serial.Serial(
-        #         port='/dev/ttyUSB3',
-        #         baudrate=115200,
-        #         parity=serial.PARITY_NONE,
-        #         stopbits=serial.STOPBITS_ONE,
-        #         bytesize=serial.EIGHTBITS,
-        #         timeout=1
-        # )
         break;
     except serial.SerialException:
+        _4g_start_port = _4g_start_port+1
         print("4G connecting retrying...")
 
 def get_utc_time():
@@ -120,11 +116,6 @@ def server_send_to_client():
         # print(binascii.hexlify(rx_buffer))
         rx_buffer = bytearray()
 
-
-
-
-
-
 print('4g_module_status Broadcast')
 def serial_4g_send_at():
     tic = 0
@@ -134,18 +125,9 @@ def serial_4g_send_at():
         toc = get_utc_time()
         if (toc - tic) > 10000: 
 
-            # try:
-            #     print('write port1')
-            ser_4G_port1.write(bytes(b'AT+CSQ\r'))
-            # except serial.SerialException:
-            #     os.system('sudo reboot')
-                # print("port1 AT+CSQ failed!")
-            # try:
-            #     print('write port2')
-            #     ser_4G_port2.write(bytes(b'AT+CSQ\r'))
-            # except serial.SerialException:
-            #     # print("port2 AT+CSQ failed!")
-            #     os.system('sudo reboot')
+            ser_try_4G_port1.write(bytes(b'AT+CSQ\r'))
+            ser_try_4G_port1.write(bytes(b'AT+CPIN?\r'))
+         
             tic = get_utc_time()
         
 def serial_4g_receive():
@@ -157,15 +139,16 @@ def serial_4g_receive():
 
     rx_buffer = bytearray()
     while True: 
-        rx_buffer = ser_4G_port1.readline()
+        rx_buffer = ser_try_4G_port1.readline()
         at_command = str(rx_buffer, encoding = "utf-8")
         at_command_info = at_command.split( )
+        print(at_command)
 
 
         if len(at_command_info) == 2: # csq len
             if at_command_info[0] == '+CSQ:':
                 csq_value = at_command_info[1].split(",")
-                print('4G port1: ' + at_command_info[0],csq_value[0],csq_value[1])
+                # print('4G port1: ' + at_command_info[0],csq_value[0],csq_value[1])
                 
                 send_buff, length = avi.pack_4g_module_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
                                                                 int(csq_value[0]),
@@ -175,41 +158,22 @@ def serial_4g_receive():
                                                                 0,
                                                                 0)
                 # ser.write(send_buff)
-                print(binascii.hexlify(send_buff))
+                # print(binascii.hexlify(send_buff))
                 if conf.is_unix_udp:
                     client1.sendall(send_buff)
                 else:
                     client1.sendto(send_buff, client1_address)
                 # mqtt_client1.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=send_buff, qos=2, retain=False)         
+        
+        if len(at_command_info) == 3: # CM ERROR MSG 
+            if at_command_info[0] == '+CME' and at_command_info[1] == 'ERROR:':
+                print('sim card error')
+                ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
+                if conf.enable_4g_reconnect:
+                    os.system('sudo reboot')
+                else:
+                    os.system('sudo systemctl restart deploy.service')
         rx_buffer = bytearray()
-
-
-        # rx_buffer = ser_4G_port2.readline()
-        # at_command = str(rx_buffer, encoding = "utf-8")
-        # at_command_info = at_command.split( )
-
-
-        # if len(at_command_info) == 2: # csq len
-        #     if at_command_info[0] == '+CSQ:':
-        #         csq_value = at_command_info[1].split(",")
-        #         print('4G port2: ' + at_command_info[0],csq_value[0],csq_value[1])
-                
-        #         send_buff, length = avi.pack_4g_module_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
-        #                                                         int(csq_value[0]),
-        #                                                         int(csq_value[1]),
-        #                                                         0,
-        #                                                         0,
-        #                                                         0,
-        #                                                         0)
-        #         # ser.write(send_buff)
-        #         # print(binascii.hexlify(send_buff))
-        #         if conf.is_unix_udp:
-        #             client1.sendall(send_buff)
-        #         else:
-        #             client1.sendto(send_buff, client1_address)
-        #         # mqtt_client1.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=send_buff, qos=2, retain=False)         
-        # rx_buffer = bytearray()
-
 
 
 
@@ -219,3 +183,5 @@ if __name__ == '__main__':
     p2 = Process(target=server_send_to_client).start()
     p3 = Process(target=serial_4g_send_at).start()
     p4 = Process(target=serial_4g_receive).start()
+
+

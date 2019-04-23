@@ -185,7 +185,10 @@ mqtt_client1.username_pw_set(username=conf.device_name,password=conf.device_name
 mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/key/'+conf.broker_address+'.crt')
 mqtt_client1.on_message = on_message
 mqtt_client1.on_subscribe = on_subscribe
-mqtt_client1.connect(conf.broker_address,conf.port,keepalive=20)
+try:
+    mqtt_client1.connect(conf.broker_address, conf.port,keepalive=20) #connect to broker
+except:
+    print('connection failed')
 
 mqtt_client1.subscribe("Security/mqtt_server/"+conf.device_name+"/avilink")
 mqtt_client1.subscribe("Security/landing_platform")

@@ -1,12 +1,13 @@
 [Unit]
 Description=mqtt avicon service
-Require=network-wait-online.service 
-After=create_configuration.service
+Require=rc.local.service 
+After=rc.local.service
 [Service]
 User=pi
 Type=idle
 ExecStart=/bin/bash -c "sudo /usr/bin/python3 /home/pi/fmc_rpi_scripts/mqtt_avicon_server.py"
 Restart=always
+RestartSec=3s
 [Install]
 WantedBy=multi-user.target
 

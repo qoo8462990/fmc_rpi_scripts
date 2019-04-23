@@ -1,12 +1,12 @@
 [Unit]
 Description=4g module
-Require=rc-local.service
-After=rc-local.service
+Require=rc.local.service
+After=rc.local.service
 [Service]
 Type=idle
 ExecStart=/bin/bash -c "sudo pppd call gprs"
 Restart=always
-TimeoutStopSec=1s
+RestartSec=3s
 [Install]
 WantedBy=multi-user.target
 
