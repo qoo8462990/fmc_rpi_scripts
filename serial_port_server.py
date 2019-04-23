@@ -58,8 +58,8 @@ print("start running!")
 while True:
     time.sleep(1)
     try:
-        print("trying to open port..")
-        ser = serial.Serial(port = '/dev/avilink_serial', baudrate = 921600, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+        print("trying to open serial port..")
+        ser = serial.Serial(port = '/dev/ttyS0', baudrate = 921600, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
         break;
     except serial.SerialException:
         print("retrying...")
@@ -67,17 +67,18 @@ while True:
 while True:
     time.sleep(1)
     try:
-        print("trying to open 4G port..")
+        print("trying to open 4G port1..")
         ser_4G_port1 = serial.Serial(
-                port='/dev/ttyUSB3',
+                port='/dev/ttyUSB2',
                 baudrate=115200,
                 parity=serial.PARITY_NONE,
                 stopbits=serial.STOPBITS_ONE,
                 bytesize=serial.EIGHTBITS,
                 timeout=1
         )
+        print("trying to open 4G port2..")
         ser_4G_port2 = serial.Serial(
-                port='/dev/ttyUSB4',
+                port='/dev/ttyUSB3',
                 baudrate=115200,
                 parity=serial.PARITY_NONE,
                 stopbits=serial.STOPBITS_ONE,
@@ -134,14 +135,17 @@ def serial_4g_send_at():
         if (toc - tic) > 10000: 
 
             try:
+                print('write port1')
                 ser_4G_port1.write(bytes(b'AT+CSQ\r'))
             except serial.SerialException:
-                os.system('sudo reboot')
-                
-            try:
-                ser_4G_port2.write(bytes(b'AT+CSQ\r'))
-            except serial.SerialException:
-                os.system('sudo reboot')
+                # os.system('sudo reboot')
+                print("port1 AT+CSQ failed!")
+            # try:
+            #     print('write port2')
+            #     ser_4G_port2.write(bytes(b'AT+CSQ\r'))
+            # except serial.SerialException:
+            #     print("port2 AT+CSQ failed!")
+                # os.system('sudo reboot')
             # ser_4G.write(bytes(b'AT+COPS?\r'))
             tic = get_utc_time()
         
@@ -172,7 +176,7 @@ def serial_4g_receive():
                                                                 0,
                                                                 0)
                 # ser.write(send_buff)
-                # print(binascii.hexlify(send_buff))
+                print(binascii.hexlify(send_buff))
                 if conf.is_unix_udp:
                     client1.sendall(send_buff)
                 else:
@@ -181,31 +185,31 @@ def serial_4g_receive():
         rx_buffer = bytearray()
 
 
-        rx_buffer = ser_4G_port2.readline()
-        at_command = str(rx_buffer, encoding = "utf-8")
-        at_command_info = at_command.split( )
+        # rx_buffer = ser_4G_port2.readline()
+        # at_command = str(rx_buffer, encoding = "utf-8")
+        # at_command_info = at_command.split( )
 
 
-        if len(at_command_info) == 2: # csq len
-            if at_command_info[0] == '+CSQ:':
-                csq_value = at_command_info[1].split(",")
-                print('4G port2: ' + at_command_info[0],csq_value[0],csq_value[1])
+        # if len(at_command_info) == 2: # csq len
+        #     if at_command_info[0] == '+CSQ:':
+        #         csq_value = at_command_info[1].split(",")
+        #         print('4G port2: ' + at_command_info[0],csq_value[0],csq_value[1])
                 
-                send_buff, length = avi.pack_4g_module_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
-                                                                int(csq_value[0]),
-                                                                int(csq_value[1]),
-                                                                0,
-                                                                0,
-                                                                0,
-                                                                0)
-                # ser.write(send_buff)
-                # print(binascii.hexlify(send_buff))
-                if conf.is_unix_udp:
-                    client1.sendall(send_buff)
-                else:
-                    client1.sendto(send_buff, client1_address)
-                # mqtt_client1.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=send_buff, qos=2, retain=False)         
-        rx_buffer = bytearray()
+        #         send_buff, length = avi.pack_4g_module_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+        #                                                         int(csq_value[0]),
+        #                                                         int(csq_value[1]),
+        #                                                         0,
+        #                                                         0,
+        #                                                         0,
+        #                                                         0)
+        #         # ser.write(send_buff)
+        #         # print(binascii.hexlify(send_buff))
+        #         if conf.is_unix_udp:
+        #             client1.sendall(send_buff)
+        #         else:
+        #             client1.sendto(send_buff, client1_address)
+        #         # mqtt_client1.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=send_buff, qos=2, retain=False)         
+        # rx_buffer = bytearray()
 
 
 
