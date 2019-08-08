@@ -191,7 +191,7 @@ except:
     print('connection failed')
 
 mqtt_client1.subscribe("Security/mqtt_server/"+conf.device_name+"/avilink")
-mqtt_client1.subscribe("Security/landing_platform")
+# mqtt_client1.subscribe("Security/landing_platform")
 mqtt_client1.subscribe("Security/system_info/time")
 
 mqtt_client1.loop_start()
