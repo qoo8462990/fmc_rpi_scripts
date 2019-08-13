@@ -11,6 +11,7 @@ import avilink
 from multiprocessing import Process
 import time
 
+
 conf = configuration.avicon_computer()
 avi = avilink.Monitor() 
 
@@ -65,28 +66,51 @@ while True:
         print("retrying...")
 
 
-_4g_start_port  = 2
-while True:
-    time.sleep(1)
+if conf.enable_4g:
+    _4g_start_port  = 2
+    while True:
+        time.sleep(1)
 
-    _4g_usb_port = '/dev/ttyUSB'+str(_4g_start_port)
+        _4g_usb_port = '/dev/ttyUSB'+str(_4g_start_port)
+        try:
+            print("trying to open 4G port.." + _4g_usb_port)
+            ser_try_4G_port1 = serial.Serial(
+                    port=_4g_usb_port,
+                    baudrate=115200,
+                    parity=serial.PARITY_NONE,
+                    stopbits=serial.STOPBITS_ONE,
+                    bytesize=serial.EIGHTBITS,
+                    timeout=1
+            )
+            break;
+        except serial.SerialException:
+            _4g_start_port = _4g_start_port+1
+            print("4G connecting retrying...")
+
+def get_ip():
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        print("trying to open 4G port.." + _4g_usb_port)
-        ser_try_4G_port1 = serial.Serial(
-                port=_4g_usb_port,
-                baudrate=115200,
-                parity=serial.PARITY_NONE,
-                stopbits=serial.STOPBITS_ONE,
-                bytesize=serial.EIGHTBITS,
-                timeout=1
-        )
-        break;
-    except serial.SerialException:
-        _4g_start_port = _4g_start_port+1
-        print("4G connecting retrying...")
+        # doesn't even have to be reachable
+        s.connect(('10.255.255.255', 1))
+        IP = s.getsockname()[0]
+    except:
+        IP = '127.0.0.1'
+    finally:
+        s.close()
+    return IP
+
+def replace_line(file_name, line_num, text):
+    lines = open(file_name, 'r').readlines()
+    lines[line_num] = text
+    out = open(file_name, 'w+')
+    out.writelines(lines)
+    out.close()
 
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
+
+def convertIpToInt(ip):
+    return sum([int(ipField) << 8*index for index, ipField in enumerate(reversed(ip.split('.')))])
 
 def listening_from_clients():
     while True:
@@ -116,8 +140,50 @@ def server_send_to_client():
         # print(binascii.hexlify(rx_buffer))
         rx_buffer = bytearray()
 
-print('4g_module_status Broadcast')
+
+
+def serial_wifi_sending():
+    os.system('iwconfig wlan0 txpower 30')
+    os.system('sudo systemctl stop 4g_online.service')
+
+    tic = 0
+    toc = 0
+    while True:
+        # internet_lost_handle
+        toc = get_utc_time()
+        if (toc - tic) > 10000: 
+            ip = os.popen('ip addr show wlan0').read().split("inet")[1].split("/")[0]
+            cmd = "iwconfig wlan0 | grep Signal | /usr/bin/awk '{print $4}' | /usr/bin/cut -d'=' -f2"
+            strDbm = os.popen(cmd).read()
+            if (strDbm):
+                dbm = int(os.popen(cmd).read())
+                quality = 2 * (dbm + 100)
+                print("WIFI:",ip,dbm,quality)
+            else:
+                print ('Not in range or no Wi-Fi signal.')
+
+       
+            send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                                                            convertIpToInt(ip),
+                                                            conf.enable_4g,
+                                                            abs(dbm),
+                                                            quality,
+                                                            0,
+                                                            0)
+            # route internet status to flight control
+            ser.write(send_buff)
+
+            # if conf.is_unix_udp:
+            #     client1.sendall(send_buff)
+            # else:
+            #     client1.sendto(send_buff, client1_address)
+
+            tic = get_utc_time()
+
+
 def serial_4g_send_at():
+    os.system('sudo systemctl stop dhcpcd.service')
+
     tic = 0
     toc = 0
     while True:
@@ -131,11 +197,6 @@ def serial_4g_send_at():
             tic = get_utc_time()
         
 def serial_4g_receive():
-    # mqtt_client1 = mqtt.Client(conf.device_name+"_4g_module_status")
-    # mqtt_client1.username_pw_set(username=conf.device_name,password=conf.device_name)
-    # mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/ca.crt')
-    # mqtt_client1.connect(conf.broker_address,conf.port,keepalive=20)
-    # mqtt_client1.loop_start()
 
     rx_buffer = bytearray()
     while True: 
@@ -150,21 +211,23 @@ def serial_4g_receive():
                 csq_value = at_command_info[1].split(",")
                 # print('4G port1: ' + at_command_info[0],csq_value[0],csq_value[1])
                 
-                send_buff, length = avi.pack_4g_module_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                # ip = os.popen('ip addr show ppp0').read().split("inet ")[1].split("/")[0]
+                # print("4G IP:", ip, int(csq_value[0]),int(csq_value[1]))
+                send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                                                                0,
+                                                                conf.enable_4g,
                                                                 int(csq_value[0]),
                                                                 int(csq_value[1]),
                                                                 0,
-                                                                0,
-                                                                0,
                                                                 0)
-                # ser.write(send_buff)
-                # print(binascii.hexlify(send_buff))
-                if conf.is_unix_udp:
-                    client1.sendall(send_buff)
-                else:
-                    client1.sendto(send_buff, client1_address)
-                # mqtt_client1.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=send_buff, qos=2, retain=False)         
-        
+                # route internet status to flight control
+                ser.write(send_buff)
+
+                # if conf.is_unix_udp:
+                #     client1.sendall(send_buff)
+                # else:
+                #     client1.sendto(send_buff, client1_address)
+           
         if len(at_command_info) == 3: # CM ERROR MSG 
             if at_command_info[0] == '+CME' and at_command_info[1] == 'ERROR:':
                 print('sim card error')
@@ -177,11 +240,19 @@ def serial_4g_receive():
 
 
 
+
 if __name__ == '__main__':
 
     p1 = Process(target=listening_from_clients).start()
     p2 = Process(target=server_send_to_client).start()
-    p3 = Process(target=serial_4g_send_at).start()
-    p4 = Process(target=serial_4g_receive).start()
+
+    if conf.enable_4g:
+        print('4g_module_status Broadcast')
+        p3 = Process(target=serial_4g_send_at).start()
+        p4 = Process(target=serial_4g_receive).start()
+    else:
+        print('wifi mode Broadcast')
+        p5 = Process(target=serial_wifi_sending).start()
+
 
 

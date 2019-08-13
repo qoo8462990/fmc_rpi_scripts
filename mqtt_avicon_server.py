@@ -124,8 +124,8 @@ def listening_from_clients(client):
 
         # internet_lost_handle
         client.toc = get_utc_time()
-        if (client.toc - client.tic) > 50000: 
-            # check internet or server every 5s
+        if (client.toc - client.tic) > 100000: 
+            # check internet or server every 10s
             # because ffmpeg reconnect time = 4s
             client.tic = get_utc_time()
             if not mqtt_client1.server_alive:

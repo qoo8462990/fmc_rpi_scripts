@@ -48,7 +48,7 @@ AVILINK_LINK_GPS_STATUS_ID = 5
 
 AVILINK_GPS_RAW_PKT_ID = 25
 AVILINK_MAG_RAW_PKT_ID = 30
-AVILINK_4G_MODULE_INFO_PKT_ID = 35
+AVILINK_INTERNET_INFO_PKT_ID = 35
 AVILINK_PING_LATENCY_PKT_ID = 21
 AVILINK_SET_CAMERA_RESOLUTION_ID = 24
 
@@ -378,34 +378,34 @@ class Monitor:
 		return final_packet, length
 
 
-	pack_4g_module_info_cnt = 0
-	def pack_4g_module_info_pkt(self,
+	pack_internet_info_cnt = 0
+	def pack_internet_info_pkt(self,
 								comonpent_id,
+								ip,
+								internet_type,
 								rssi,
 								channel_bit_err_rate,
 								reserved1,
-								reserved2,
-								reserved3,
-								reserved4):
+								reserved2):
 
-		self.pack_4g_module_info_cnt+=1
-		if self.pack_4g_module_info_cnt >255:
-			self.pack_4g_module_info_cnt = 0
+		self.pack_internet_info_cnt+=1
+		if self.pack_internet_info_cnt >255:
+			self.pack_internet_info_cnt = 0
 
-		payload = bytearray(pack("<BBBBBB",
+		payload = bytearray(pack("<IBBBBB",
+								ip,
+								internet_type,
 								rssi,
 								channel_bit_err_rate,
 								reserved1,
-								reserved2,
-								reserved3,
-								reserved4))
+								reserved2))
 
 		final_packet, length = self.finalize_packet(AVILINK_OPERATION_BROADCAST,
 							len(payload), 
 							comonpent_id, 
 							AVILINK_COMPONENT_ID_NONE, 
-							AVILINK_4G_MODULE_INFO_PKT_ID,
-							self.pack_4g_module_info_cnt, 
+							AVILINK_INTERNET_INFO_PKT_ID,
+							self.pack_internet_info_cnt, 
 							payload)
 		return final_packet, length
 

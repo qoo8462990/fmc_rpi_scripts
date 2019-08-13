@@ -5,7 +5,7 @@ import configuration
 conf = configuration.avicon_computer()
 time.sleep(20)
 
-if conf.enable_4g_reconnect:
+if conf.enable_4g:
     while True:
         time.sleep(1)
         print('4g_check device')
@@ -18,4 +18,5 @@ if conf.enable_4g_reconnect:
         print(_4g_avlive_port3)
         if _4g_avlive_port1 == False or _4g_avlive_port2 == False or _4g_avlive_port3 == False:
             print('4g usb disconnect')
-            os.system('sudo reboot')
+            if conf.enable_4g_reconnect:
+                os.system('sudo reboot')

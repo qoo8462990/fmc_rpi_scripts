@@ -1,7 +1,7 @@
 [Unit]
 Description=create configuration service
-Require=4g_ppp_replace.service
-After=4g_ppp_replace.service
+Require=rc.local.service
+After=rc.local.service
 [Service]
 Type=oneshot
 ExecStart=/bin/bash -c " cp /home/pi/fmc_rpi_scripts/configuration /dev/shm"
