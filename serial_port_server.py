@@ -10,6 +10,7 @@ import pytz
 import avilink
 from multiprocessing import Process
 import time
+import psutil
 
 
 conf = configuration.avicon_computer()
@@ -143,8 +144,21 @@ def server_send_to_client():
 
 
 def serial_wifi_sending():
+    # enhace wifi power
     os.system('iwconfig wlan0 txpower 30')
+    # stop 4g service
     os.system('sudo systemctl stop 4g_online.service')
+
+    # check wireless interface address
+    addrs = psutil.net_if_addrs()
+    if_addrs = sorted(addrs.keys())
+
+    wireless_interface ='N/A'
+    for addr in if_addrs:
+        if addr[0:2] == 'wl':
+            wireless_interface = addr
+            print('wireless interface address: ',addr)
+            break
 
     tic = 0
     toc = 0
@@ -152,32 +166,34 @@ def serial_wifi_sending():
         # internet_lost_handle
         toc = get_utc_time()
         if (toc - tic) > 10000: 
-            ip = os.popen('ip addr show wlan0').read().split("inet")[1].split("/")[0]
-            cmd = "iwconfig wlan0 | grep Signal | /usr/bin/awk '{print $4}' | /usr/bin/cut -d'=' -f2"
-            strDbm = os.popen(cmd).read()
-            if (strDbm):
-                dbm = int(os.popen(cmd).read())
-                quality = 2 * (dbm + 100)
-                print("WIFI:",ip,dbm,quality)
-            else:
+            try:
+                #this code only for asus wifi dongle
+                ip = os.popen('ip addr show '+wireless_interface).read().split("inet")[1].split("/")[0]
+                cmd = "iwconfig "+wireless_interface+" | grep Signal | /usr/bin/awk '{print $4}' | /usr/bin/cut -d'=' -f2"
+                strDbm = os.popen(cmd).read()
+                if (strDbm):
+                    dbm = int(os.popen(cmd).read())
+                    quality = 2 * (dbm + 100)
+                    print (wireless_interface,ip,dbm,quality)
+                    send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                                                convertIpToInt(ip),
+                                                conf.enable_4g,
+                                                abs(dbm),
+                                                quality,
+                                                0,
+                                                0)
+                    # route internet status to flight control
+                    ser.write(send_buff)
+        
+                    # if conf.is_unix_udp:
+                    #     client1.sendall(send_buff)
+                    # else:
+                    #     client1.sendto(send_buff, client1_address)
+                else:
+                    print ('Not in range or no Wi-Fi signal.')
+            except OSError:
                 print ('Not in range or no Wi-Fi signal.')
-
-       
-            send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
-                                                            convertIpToInt(ip),
-                                                            conf.enable_4g,
-                                                            abs(dbm),
-                                                            quality,
-                                                            0,
-                                                            0)
-            # route internet status to flight control
-            ser.write(send_buff)
-
-            # if conf.is_unix_udp:
-            #     client1.sendall(send_buff)
-            # else:
-            #     client1.sendto(send_buff, client1_address)
-
+            
             tic = get_utc_time()
 
 
