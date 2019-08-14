@@ -172,8 +172,13 @@ def serial_wifi_sending():
                 cmd = "iwconfig "+wireless_interface+" | grep Signal | /usr/bin/awk '{print $4}' | /usr/bin/cut -d'=' -f2"
                 strDbm = os.popen(cmd).read()
                 if (strDbm):
-                    dbm = int(os.popen(cmd).read())
-                    quality = 2 * (dbm + 100)
+                    try: 
+                        dbm = int(os.popen(cmd).read())
+                        quality = 2 * (dbm + 100)
+                    except ValueError:
+                        signal = strDbm.split('/')
+                        dbm=int((int(signal[0])/2)-100)
+                        quality = 2 * (dbm + 100)
                     print (wireless_interface,ip,dbm,quality)
                     send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
                                                 convertIpToInt(ip),
