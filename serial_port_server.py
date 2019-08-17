@@ -147,6 +147,7 @@ if conf.enable_4g:
         else:
             try_times = try_times+1
         pass
+        
 
 def get_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -289,7 +290,7 @@ def serial_wifi_sending():
 
 
 def serial_4g_send_at():
-    os.system('sudo systemctl stop dhcpcd.service')
+    # os.system('sudo systemctl stop dhcpcd.service')
 
 
     GPIO.setmode(GPIO.BCM)

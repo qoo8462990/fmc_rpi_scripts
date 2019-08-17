@@ -122,6 +122,9 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
     elif resolution ==4:
         replace_line('/dev/shm/configuration', 12, '-w 640\n')
         replace_line('/dev/shm/configuration', 13, '-h 480\n')
+    elif resolution ==5:
+        replace_line('/dev/shm/configuration', 12, '-w 320\n')
+        replace_line('/dev/shm/configuration', 13, '-h 240\n')
     os.system('sudo systemctl restart video_streaming.service')
 
     # reset camera
@@ -197,13 +200,13 @@ def listening_from_clients(client):
 
     while True:
         # receive from cam and mqtt_avicon
-        for i in range(0, 200):
+        for i in range(0, 400):
             rx_byte, address = sock.recvfrom(1024) 
             client.rx_buffer += rx_byte
             # rx_buffer.append(int.from_bytes(rx_byte, byteorder='little', signed=False))
             client.num_of_bytes += len(rx_byte)
 
-        if client.num_of_bytes >= 200 - 1:
+        if client.num_of_bytes >= 400 - 1:
             # print(client.num_of_bytes)
             # print(binascii.hexlify(client.rx_buffer))
             GPIO.output(GPIO_PIN_MQ, True)
