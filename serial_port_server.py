@@ -68,25 +68,30 @@ while True:
 
 
 if conf.enable_4g:
-    _4g_start_port  = 2
-    while True:
-        time.sleep(1)
-
-        _4g_usb_port = '/dev/ttyUSB'+str(_4g_start_port)
+    rx_buffer = bytearray()
+    # ckeck 4g uart port
+    list_of_4G = []
+    for i in range(10):
         try:
-            print("trying to open 4G port.." + _4g_usb_port)
-            ser_try_4G_port1 = serial.Serial(
-                    port=_4g_usb_port,
+            check_usb_name = '/dev/ttyUSB'+str(i)
+            print("trying to open 4G ;", check_usb_name)
+            if os.path.exists(check_usb_name):
+                ser_try_4G_port1 = serial.Serial(
+                    port=check_usb_name,
                     baudrate=115200,
                     parity=serial.PARITY_NONE,
                     stopbits=serial.STOPBITS_ONE,
                     bytesize=serial.EIGHTBITS,
-                    timeout=1
-            )
-            break;
-        except serial.SerialException:
-            _4g_start_port = _4g_start_port+1
-            print("4G connecting retrying...")
+                    timeout=1)
+                ser_try_4G_port1.write(bytes(b'AT\r'))
+            
+                rx_buffer = ser_try_4G_port1.read()
+                if len(rx_buffer) > 0:
+                    print('4G USB Port: ', check_usb_name)
+                    break
+            continue
+        except (OSError, serial.SerialException):
+            pass
 
 def get_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -144,8 +149,6 @@ def server_send_to_client():
 
 
 def serial_wifi_sending():
-    # enhace wifi power
-    os.system('iwconfig wlan0 txpower 30')
     # stop 4g service
     os.system('sudo systemctl stop 4g_online.service')
 
@@ -157,6 +160,8 @@ def serial_wifi_sending():
     for addr in if_addrs:
         if addr[0:2] == 'wl':
             wireless_interface = addr
+            # enhace wifi power
+            os.system('iwconfig '+wireless_interface+' txpower 30')
             print('wireless interface address: ',addr)
             break
 

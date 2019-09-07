@@ -54,4 +54,11 @@ sudo chmod 644 /lib/systemd/system/video_streaming_webcam.service
 sudo systemctl daemon-reload
 sudo systemctl start video_streaming_webcam.service
 sudo systemctl enable video_streaming_webcam.service
+echo "depply ntrip_client..."
+sudo systemctl stop ntrip_client.service
+sudo cp ./ntrip_client.service /lib/systemd/system/ntrip_client.service
+sudo chmod 644 /lib/systemd/system/ntrip_client.service
+sudo systemctl daemon-reload
+sudo systemctl start ntrip_client.service
+sudo systemctl enable ntrip_client.service
 

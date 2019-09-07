@@ -1,0 +1,12 @@
+[Unit]
+Description=ntrip client service
+Require=rc.local.service 
+After=rc.local.service
+[Service]
+User=pi
+Type=idle
+ExecStart=/bin/bash -c "/usr/bin/python /home/pi/fmc_rpi_scripts/ntrip_client/ntrip_client.py --verbose -u dragonflyuas01 -p 1234  210.241.63.193 81 Taiwan"
+Restart=always
+RestartSec=3s
+[Install]
+WantedBy=multi-user.target
