@@ -82,12 +82,13 @@ if conf.enable_4g:
                     parity=serial.PARITY_NONE,
                     stopbits=serial.STOPBITS_ONE,
                     bytesize=serial.EIGHTBITS,
+		    write_timeout = 1,
                     timeout=1)
-                ser_try_4G_port1.write(bytes(b'AT\r'))
+                ser_try_4G_port1.write(bytes(b'AT+CSQ\r'))
             
                 rx_buffer = ser_try_4G_port1.read()
-                if len(rx_buffer) > 0:
-                    print('4G USB Port: ', check_usb_name)
+                if len(rx_buffer) > 0 and rx_buffer[0] != 0x00:
+                    print('4G USB Port: ',len(rx_buffer),binascii.hexlify(rx_buffer), check_usb_name)
                     break
             continue
         except (OSError, serial.SerialException):

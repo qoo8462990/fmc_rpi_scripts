@@ -21,6 +21,7 @@ def get_utc_time():
 
 def on_subscribe(client, userdata, mid, granted_qos):
     print("subcribe : ", client,userdata,mid,granted_qos)
+    os.system('sudo systemctl restart ntrip_client.service')
     
 def camera_setting(resolution, reserved1, reserved2, reset_cam):
     # resolution
