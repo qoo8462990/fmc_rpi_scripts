@@ -1,0 +1,12 @@
+[Unit]
+Description=rtk rover correction service
+Require=rc.local.service 
+After=rc.local.service
+[Service]
+User=pi
+Type=idle
+ExecStart=/bin/bash -c "sudo /usr/bin/python3 /home/pi/fmc_rpi_scripts/rtk_correction/rtk_rover_correction.py"
+Restart=always
+RestartSec=3s
+[Install]
+WantedBy=multi-user.target

@@ -35,8 +35,10 @@ AVILINK_COMPONENT_ID_PCU	=	0x02
 AVILINK_COMPONENT_ID_DV	= 0x03
 AVILINK_COMPONENT_ID_RGB_Panel = 0x04
 AVILINK_COMPONENT_ID_Landing_Platform =0x05
-AVILINK_COMPONENT_ID_Vision_Module = 0x06
+AVILINK_COMPONENT_ID_IMU_CALIBRATOR = 0x06
 AVILINK_COMPONENT_ID_AVICON_COMPUTER = 0x07
+AVILINK_COMPONENT_ID_AVISION = 0x08
+AVILINK_COMPONENT_ID_RTK_STATION = 0x09
 
 AVILINK_HEARTBEAT_PKT_LEN = 8
 AVILINK_ATTITUDE_DATA_LEN = 12
@@ -51,6 +53,7 @@ AVILINK_MAG_RAW_PKT_ID = 30
 AVILINK_INTERNET_INFO_PKT_ID = 35
 AVILINK_PING_LATENCY_PKT_ID = 21
 AVILINK_SET_CAMERA_RESOLUTION_ID = 24
+AVILINK_SET_RTK_CORRECTION_BASE_ID = 26
 
 @attr.s
 class AviLinkPacket(object):
@@ -385,20 +388,18 @@ class Monitor:
 								internet_type,
 								rssi,
 								channel_bit_err_rate,
-								reserved1,
-								reserved2):
+								internet_device_voltage):
 
 		self.pack_internet_info_cnt+=1
 		if self.pack_internet_info_cnt >255:
 			self.pack_internet_info_cnt = 0
 
-		payload = bytearray(pack("<IBBBBB",
+		payload = bytearray(pack("<IBBBH",
 								ip,
 								internet_type,
 								rssi,
 								channel_bit_err_rate,
-								reserved1,
-								reserved2))
+								internet_device_voltage))
 
 		final_packet, length = self.finalize_packet(AVILINK_OPERATION_BROADCAST,
 							len(payload), 
@@ -430,6 +431,28 @@ class Monitor:
 							payload)
 		return final_packet, length
 
+	pack_set_rtk_correction_base_cnt = 0
+	def pack_set_rtk_correction_base_pkt(self,
+								comonpent_id,
+								ack):
+
+		self.pack_set_rtk_correction_base_cnt+=1
+		if self.pack_set_rtk_correction_base_cnt >255:
+			self.pack_set_rtk_correction_base_cnt = 0
+
+		payload = bytearray(pack("<B",
+								ack))
+
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_RESPONSE,
+							len(payload), 
+							comonpent_id, 
+							AVILINK_COMPONENT_ID_NONE, 
+							AVILINK_SET_RTK_CORRECTION_BASE_ID,
+							self.pack_set_rtk_correction_base_cnt, 
+							payload)
+		return final_packet, length
+
+
 	def decode_gps_status(self, packet):
 		if isinstance(packet,AviLinkPacket) is not True:
 			print("wrong type!")
@@ -455,3 +478,7 @@ class Monitor:
 			print("wrong type!")
 		return unpack("<BBBB",packet.payload)
 	
+	def decode_set_rtk_correction_base(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		return packet

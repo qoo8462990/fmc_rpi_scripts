@@ -2,9 +2,12 @@ import os
 import time
 import configuration
 
+os.system('sudo systemctl stop ntrip_client.service')
+os.system('sudo systemctl stop rtk_rover_correction.service')
+
 conf = configuration.avicon_computer()
 time.sleep(20)
-
+        
 if conf.enable_4g:
     while True:
         time.sleep(1)

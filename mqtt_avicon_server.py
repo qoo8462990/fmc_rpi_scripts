@@ -11,18 +11,90 @@ import socket
 import crcmod
 import avilink
 from struct import *
+import RPi.GPIO as GPIO
+import atexit
 
 conf = configuration.avicon_computer()
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
 
+GPIO.setmode(GPIO.BCM)
+GPIO_PIN_CM = 12
+GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
+GPIO.output(GPIO_PIN_CM, False)
+
+GPIO.setmode(GPIO.BCM)
+GPIO_PIN_MQ = 17
+GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
+GPIO.output(GPIO_PIN_MQ, False)
+
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 
 def on_subscribe(client, userdata, mid, granted_qos):
+    GPIO.output(GPIO_PIN_CM, True)
     print("subcribe : ", client,userdata,mid,granted_qos)
-    os.system('sudo systemctl restart ntrip_client.service')
     
+                        
+def rtk_correction_base_setting(rtk_base_info):
+    print(rtk_base_info)
+
+    os.system('sudo chmod u+x /dev/shm/configuration')
+
+    # apply avilon rtk station
+    if rtk_base_info[0] != 'NA': # avilon rtk base name
+        replace_line('/dev/shm/configuration', 2, rtk_base_info[0]+"\n")
+        os.system('sudo systemctl stop ntrip_client.service')
+        os.system('sudo systemctl start rtk_rover_correction.service')
+        return
+    else:
+        os.system('sudo systemctl stop rtk_rover_correction.service')
+
+    # apply ntrip
+    if rtk_base_info[1] != 'NA': # ntrip username
+        replace_line('/dev/shm/configuration', 3, rtk_base_info[1]+"\n")
+    else:
+        os.system('sudo systemctl stop ntrip_client.service')
+        return
+
+    if rtk_base_info[2] != 'NA': # ntrip username
+        replace_line('/dev/shm/configuration', 4, rtk_base_info[2]+"\n")
+    else:
+        os.system('sudo systemctl stop ntrip_client.service')
+        return
+
+    if rtk_base_info[3] != 'NA': # ntrip username
+        replace_line('/dev/shm/configuration', 5, rtk_base_info[3]+"\n")
+    else:
+        os.system('sudo systemctl stop ntrip_client.service')
+        return
+
+    if rtk_base_info[4] != 'NA': # ntrip username
+        replace_line('/dev/shm/configuration', 6, rtk_base_info[4]+"\n")
+    else:
+        os.system('sudo systemctl stop ntrip_client.service')
+        return
+
+    if rtk_base_info[5] != 'NA': # ntrip username
+        replace_line('/dev/shm/configuration', 7, rtk_base_info[5]+"\n")
+    else:
+        os.system('sudo systemctl stop ntrip_client.service')
+        return
+
+    if rtk_base_info[6] != 'NA': # ntrip username
+        replace_line('/dev/shm/configuration', 8, rtk_base_info[6]+"\n")
+    else:
+        os.system('sudo systemctl stop ntrip_client.service')
+        return
+
+    if rtk_base_info[7] != 'NA': # ntrip username
+        replace_line('/dev/shm/configuration', 9, rtk_base_info[7]+"\n")
+    else:
+        os.system('sudo systemctl stop ntrip_client.service')
+        return
+    os.system('sudo systemctl start ntrip_client.service')
+    os.system('sudo systemctl stop rtk_rover_correction.service')
+        
 def camera_setting(resolution, reserved1, reserved2, reset_cam):
     # resolution
     # 0: 1920x1080 partial
@@ -81,18 +153,32 @@ def on_message(client, userdata, message):
         for b in message.payload:
             if avi.decode(packet,b) == True:
                 # print("print payload:", packet.payload)
-                if packet.id == avilink.AVILINK_PING_LATENCY_PKT_ID:
-                    ack = avi.decode_ping_latency(packet)
-                    send_buff, length = avi.pack_ping_latency_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
-                    client.rx_buffer += send_buff
-                    client.num_of_bytes += send_buff
+                if packet.op == avilink.AVILINK_OPERATION_COMMAND:
+                    # print("print payload:", packet.id, packet.payload)
+                    if packet.id == avilink.AVILINK_PING_LATENCY_PKT_ID:
+                        ack = avi.decode_ping_latency(packet)
+                        send_buff, length = avi.pack_ping_latency_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
+                        client.rx_buffer += send_buff
+                        client.num_of_bytes += send_buff
 
-                if packet.id == avilink.AVILINK_SET_CAMERA_RESOLUTION_ID:
-                    resolution, reserved1, reserved2, reset_cam = avi.decode_set_camera_resolution(packet)
-                    camera_setting(resolution, reserved1, reserved2, reset_cam)
-                    send_buff, length = avi.pack_set_camera_resolution_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
-                    client.rx_buffer += send_buff
-                    client.num_of_bytes += send_buff
+                    elif packet.id == avilink.AVILINK_SET_CAMERA_RESOLUTION_ID:
+                        resolution, reserved1, reserved2, reset_cam = avi.decode_set_camera_resolution(packet)
+                        camera_setting(resolution, reserved1, reserved2, reset_cam)
+                        send_buff, length = avi.pack_set_camera_resolution_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
+                        client.rx_buffer += send_buff
+                        client.num_of_bytes += send_buff
+
+                    elif packet.id == avilink.AVILINK_SET_RTK_CORRECTION_BASE_ID:
+                        rtk_base_info = packet.payload.decode("utf-8") .split(",")
+                        rtk_correction_base_setting(rtk_base_info)
+                        send_buff, length = avi.pack_set_rtk_correction_base_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
+                        client.rx_buffer += send_buff
+                        client.num_of_bytes += send_buff
+
+                elif packet.op == avilink.AVILINK_OPERATION_RESPONSE:
+                    pass
+                elif packet.op == avilink.AVILINK_OPERATION_BROADCAST:
+                    pass
 
                     
         # pass through to FCU
@@ -100,14 +186,12 @@ def on_message(client, userdata, message):
             udp_client1.sendall(message.payload)
         else:
             udp_client1.sendto(message.payload,udp_client1_address)
-    elif message.topic == 'Security/landing_platform':
-        # pass through to FCU
-        if conf.is_unix_udp:
-            udp_client1.sendall(message.payload)
-        else:
-            udp_client1.sendto(message.payload,udp_client1_address)
+
+    else:
+        print("message topic: ", message.topic)
 
 def listening_from_clients(client):
+
     while True:
         # receive from cam and mqtt_avicon
         for i in range(0, 200):
@@ -119,6 +203,8 @@ def listening_from_clients(client):
         if client.num_of_bytes >= 200 - 1:
             # print(client.num_of_bytes)
             # print(binascii.hexlify(client.rx_buffer))
+            GPIO.output(GPIO_PIN_MQ, True)
+
             client.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=client.rx_buffer, qos=0, retain=False)
             client.rx_buffer = bytearray()
             client.num_of_bytes = 0
@@ -130,6 +216,7 @@ def listening_from_clients(client):
             # because ffmpeg reconnect time = 4s
             client.tic = get_utc_time()
             if not mqtt_client1.server_alive:
+                GPIO.output(GPIO_PIN_MQ, False)
                 print('server_timout or dead or internet lost')
                 os.system('sudo systemctl restart video_streaming_webcam.service')
                 os.system('sudo systemctl restart video_streaming.service')
@@ -206,11 +293,16 @@ mqtt_client1.rx_buffer = bytearray()
 
 mqtt_client1.tic = get_utc_time()
 print('Starting rounting fcu -> server')
+
+
+
+def cleanup_function():
+    GPIO.output(GPIO_PIN_CM, False)
+    GPIO.output(GPIO_PIN_MQ, False)
+
+atexit.register(cleanup_function)
+
 listening_from_clients(mqtt_client1)
-
-
-
-
 
 
 

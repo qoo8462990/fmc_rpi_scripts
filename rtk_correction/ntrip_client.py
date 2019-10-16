@@ -3,7 +3,7 @@
 This is heavily based on the NtripPerlClient program written by BKG.
 Then heavily based on a unavco original.
 """
-# python NtripClient.py -u dragonflyuas01 -p 1234  210.241.63.193 81 Taiwan 
+# python ntrip_client.py -u dragonflyuas01 -p 1234  210.241.63.193 81 Taiwan 
 
 import socket
 import sys
@@ -248,15 +248,37 @@ class NtripClient(object):
             sys.exit()
 
 if __name__ == '__main__':
+
+    f=open('/dev/shm/configuration')
+    lines=f.readlines()
+
+    _ntrip_user = lines[3].split('\n')
+    _ntrip_pass = lines[4].split('\n')
+    _ntrip_ip = lines[5].split('\n')
+    _ntrip_port = lines[6].split('\n')
+    _ntrip_mountpoint = lines[7].split('\n')
+    _ntrip_lat = lines[8].split('\n')
+    _ntrip_lng = lines[9].split('\n')
+
+    ntrip_user = _ntrip_user[0];
+    ntrip_pass = _ntrip_pass[0];
+    ntrip_ip =  _ntrip_ip[0];
+    ntrip_port = _ntrip_port[0];
+    ntrip_mountpoint =  _ntrip_mountpoint[0];
+    ntrip_lat =  _ntrip_lat[0];
+    ntrip_lng =  _ntrip_lng[0];
+
+    print(ntrip_user, ntrip_pass, ntrip_ip, ntrip_port, ntrip_mountpoint, ntrip_lat, ntrip_lng)
+
     usage="NtripClient.py [options] [caster] [port] mountpoint"
     parser=OptionParser(version=version, usage=usage)
-    parser.add_option("-u", "--user", type="string", dest="user", default="IBS", help="The Ntripcaster username.  Default: %default")
-    parser.add_option("-p", "--password", type="string", dest="password", default="IBS", help="The Ntripcaster password. Default: %default")
+    parser.add_option("-u", "--user", type="string", dest="user", default="IBS", help="The Ntripcaster username.  Default: default")
+    parser.add_option("-p", "--password", type="string", dest="password", default="IBS", help="The Ntripcaster password. Default: default")
     parser.add_option("-o", "--org", type="string", dest="org", help="Use IBSS and the provided organization for the user. Caster and Port are not needed in this case Default: %default")
     parser.add_option("-b", "--baseorg", type="string", dest="baseorg", help="The org that the base is in. IBSS Only, assumed to be the user org")
-    parser.add_option("-t", "--latitude", type="float", dest="lat", default=23.01517583, help="Your latitude.  Default: %default")
-    parser.add_option("-g", "--longitude", type="float", dest="lon", default=120.25519833, help="Your longitude.  Default: %default")
-    parser.add_option("-e", "--height", type="float", dest="height", default=19.29, help="Your ellipsoid height.  Default: %default")
+    parser.add_option("-t", "--latitude", type="float", dest="lat", default= ntrip_lat, help="Your latitude.  Default: default")
+    parser.add_option("-g", "--longitude", type="float", dest="lon", default= ntrip_lng, help="Your longitude.  Default: default")
+    parser.add_option("-e", "--height", type="float", dest="height", default=19.29, help="Your ellipsoid height.  Default: default")
     parser.add_option("-v", "--verbose", action="store_true", dest="verbose", default=False, help="Verbose")
     parser.add_option("-s", "--ssl", action="store_true", dest="ssl", default=False, help="Use SSL for the connection")
     parser.add_option("-H", "--host", action="store_true", dest="host", default=False, help="Include host header, should be on for IBSS")
@@ -269,11 +291,12 @@ if __name__ == '__main__':
     parser.add_option("--Header", action="store_true", dest="headerOutput", default=False, help="Write headers to stderr")
     parser.add_option("--HeaderFile", type="string", dest="headerFile", default=None, help="Write headers to this file, instead of stderr.")
     (options, args) = parser.parse_args()
+
     ntripArgs = {}
-    ntripArgs['lat']=options.lat
-    ntripArgs['lon']=options.lon
-    ntripArgs['height']=options.height
-    ntripArgs['host']=options.host
+    ntripArgs['lat'] = options.lat
+    ntripArgs['lon'] = options.lon
+    ntripArgs['height'] = options.height
+    ntripArgs['host'] = options.host
 
     if options.ssl:
         import ssl
@@ -282,10 +305,10 @@ if __name__ == '__main__':
         ntripArgs['ssl']=False
 
     if options.org:
-        if len(args) != 1 :
-            print "Incorrect number of arguments for IBSS\n"
-            parser.print_help()
-            sys.exit(1)
+        # if len(args) != 1 :
+        #     print "Incorrect number of arguments for IBSS\n"
+        #     parser.print_help()
+        #     sys.exit(1)
         ntripArgs['user']=options.user+"."+options.org + ":" + options.password
         if options.baseorg:
             ntripArgs['caster']=options.baseorg + ".ibss.trimbleos.com"
@@ -298,14 +321,18 @@ if __name__ == '__main__':
         ntripArgs['mountpoint']=args[0]
 
     else:
-        if len(args) != 3 :
-            print "Incorrect number of arguments for NTRIP\n"
-            parser.print_help()
-            sys.exit(1)
-        ntripArgs['user']=options.user+":"+options.password
-        ntripArgs['caster']=args[0]
-        ntripArgs['port']=int(args[1])
-        ntripArgs['mountpoint']=args[2]
+        # if len(args) != 3 :
+        #     print "Incorrect number of arguments for NTRIP\n"
+        #     parser.print_help()
+        #     sys.exit(1)
+        # ntripArgs['user']=options.user+":"+options.password
+        # ntripArgs['caster']=args[0]
+        # ntripArgs['port']=int(args[1])
+        # ntripArgs['mountpoint']=args[2]
+        ntripArgs['user']= ntrip_user+":"+ ntrip_pass
+        ntripArgs['caster'] = ntrip_ip
+        ntripArgs['port'] = int( ntrip_port)
+        ntripArgs['mountpoint'] = ntrip_mountpoint
 
     if ntripArgs['mountpoint'][0:1] !="/":
         ntripArgs['mountpoint'] = "/"+ntripArgs['mountpoint']

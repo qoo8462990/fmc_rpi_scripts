@@ -11,10 +11,12 @@ import avilink
 from multiprocessing import Process
 import time
 import psutil
-
+import RPi.GPIO as GPIO
+import atexit
 
 conf = configuration.avicon_computer()
 avi = avilink.Monitor() 
+
 
 # start internal commmunication service
 if conf.is_unix_udp:
@@ -120,22 +122,39 @@ def convertIpToInt(ip):
     return sum([int(ipField) << 8*index for index, ipField in enumerate(reversed(ip.split('.')))])
 
 def listening_from_clients():
+
+    GPIO.setmode(GPIO.BCM)
+    GPIO_PIN_U1_TX = 23
+    GPIO_PIN_U1_TX_ledState = False
+    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
+    GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
+
     while True:
         # receive from cam and mqtt_avicon
         message, address = sock.recvfrom(1024)
         # print("ip:",address,"data:", binascii.hexlify(message))
         try:
             ser.write(message)
+            GPIO_PIN_U1_TX_ledState = not GPIO_PIN_U1_TX_ledState
+            GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
         except serial.SerialException:
             os.system('sudo systemctl restart mqtt_avicon.service')
             os.system('sudo systemctl stop serial_port.service')
 def server_send_to_client():
+
+    GPIO.setmode(GPIO.BCM)
+    GPIO_PIN_U1_RX = 27
+    GPIO_PIN_U1_RX_ledState = False
+    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
+    GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
   
     rx_buffer = bytearray()
     while True: 
         # receive from fcu serial port to mqtt_avicon
         try:
             rx_byte = int.from_bytes(ser.read(), byteorder='little', signed=False)
+            GPIO_PIN_U1_RX_ledState = not GPIO_PIN_U1_RX_ledState
+            GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
         except serial.SerialException:
             os.system('sudo systemctl restart mqtt_avicon.service')
             os.system('sudo systemctl stop serial_port.service')
@@ -191,7 +210,6 @@ def serial_wifi_sending():
                                                 conf.enable_4g,
                                                 abs(dbm),
                                                 quality,
-                                                0,
                                                 0)
                     # route internet status to flight control
                     ser.write(send_buff)
@@ -245,7 +263,6 @@ def serial_4g_receive():
                                                                 conf.enable_4g,
                                                                 int(csq_value[0]),
                                                                 int(csq_value[1]),
-                                                                0,
                                                                 0)
                 # route internet status to flight control
                 ser.write(send_buff)
@@ -268,6 +285,20 @@ def serial_4g_receive():
 
 
 
+
+def cleanup_function():
+    GPIO.setmode(GPIO.BCM)
+    GPIO_PIN_CM = 12
+    GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
+    GPIO.output(GPIO_PIN_CM, False)
+    
+    GPIO.setmode(GPIO.BCM)
+    GPIO_PIN_MQ = 17
+    GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
+    GPIO.output(GPIO_PIN_MQ, False)
+
+atexit.register(cleanup_function)
+
 if __name__ == '__main__':
 
     p1 = Process(target=listening_from_clients).start()
@@ -280,6 +311,4 @@ if __name__ == '__main__':
     else:
         print('wifi mode Broadcast')
         p5 = Process(target=serial_wifi_sending).start()
-
-
 
