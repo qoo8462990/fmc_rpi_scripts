@@ -172,6 +172,12 @@ def serial_wifi_sending():
     # stop 4g service
     os.system('sudo systemctl stop 4g_online.service')
 
+    GPIO.setmode(GPIO.BCM)
+    GPIO_PIN_U1_TX = 23
+    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
+    GPIO_PIN_U1_RX = 27
+    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
+
     # check wireless interface address
     addrs = psutil.net_if_addrs()
     if_addrs = sorted(addrs.keys())
@@ -191,6 +197,10 @@ def serial_wifi_sending():
         # internet_lost_handle
         toc = get_utc_time()
         if (toc - tic) > 10000: 
+
+            # closing led while data idle @tx rx
+            GPIO.output(GPIO_PIN_U1_TX, False)
+            GPIO.output(GPIO_PIN_U1_RX, False)
             try:
                 #this code only for asus wifi dongle
                 ip = os.popen('ip addr show '+wireless_interface).read().split("inet")[1].split("/")[0]
@@ -229,6 +239,13 @@ def serial_wifi_sending():
 def serial_4g_send_at():
     os.system('sudo systemctl stop dhcpcd.service')
 
+
+    GPIO.setmode(GPIO.BCM)
+    GPIO_PIN_U1_TX = 23
+    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
+    GPIO_PIN_U1_RX = 27
+    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
+
     tic = 0
     toc = 0
     while True:
@@ -238,6 +255,10 @@ def serial_4g_send_at():
 
             ser_try_4G_port1.write(bytes(b'AT+CSQ\r'))
             ser_try_4G_port1.write(bytes(b'AT+CPIN?\r'))
+
+            # closing led while data idle @tx rx
+            GPIO.output(GPIO_PIN_U1_TX, False)
+            GPIO.output(GPIO_PIN_U1_RX, False)
          
             tic = get_utc_time()
         
