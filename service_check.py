@@ -23,3 +23,9 @@ if conf.enable_4g:
             print('4g usb disconnect')
             if conf.enable_4g_reconnect:
                 os.system('sudo reboot')
+
+else:
+    while True:
+        time.sleep(1)
+        print('wifi check device')
+

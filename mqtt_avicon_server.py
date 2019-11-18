@@ -18,6 +18,9 @@ conf = configuration.avicon_computer()
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
 
+os.system('sudo systemctl restart video_streaming_webcam.service')
+os.system('sudo systemctl restart video_streaming.service')
+
 GPIO.setmode(GPIO.BCM)
 GPIO_PIN_CM = 12
 GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
