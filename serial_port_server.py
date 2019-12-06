@@ -84,7 +84,7 @@ if conf.enable_4g:
                     parity=serial.PARITY_NONE,
                     stopbits=serial.STOPBITS_ONE,
                     bytesize=serial.EIGHTBITS,
-		    write_timeout = 1,
+		          write_timeout = 1,
                     timeout=1)
                 ser_try_4G_port1.write(bytes(b'AT+CSQ\r'))
             
@@ -95,6 +95,58 @@ if conf.enable_4g:
             continue
         except (OSError, serial.SerialException):
             pass
+
+    try_times = 0
+    ser_try_4G_port1.write(bytes(b'AT+CGSN\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = ser_try_4G_port1.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        at_command_info = at_command.split( )
+        if try_times > 5:
+            print("ME ERROR")
+            ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
+            if conf.enable_4g_reconnect:
+                os.system('sudo reboot')
+            else:
+                os.system('sudo systemctl restart deploy.service')
+
+        if len(at_command_info) == 1:
+            if at_command_info[0] != 'OK':
+                IMEI = int(at_command_info[0])
+                print("IMEI:",IMEI)
+                break;
+            else:
+                try_times = try_times+1
+        else:
+            try_times = try_times+1
+        pass
+
+    try_times = 0
+    ser_try_4G_port1.write(bytes(b'AT+CIMI\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = ser_try_4G_port1.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        at_command_info = at_command.split( )
+        if try_times > 5:
+            print("ME ERROR")
+            ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
+            if conf.enable_4g_reconnect:
+                os.system('sudo reboot')
+            else:
+                os.system('sudo systemctl restart deploy.service')
+
+        if len(at_command_info) == 1:
+            if at_command_info[0] != 'OK':
+                CIMI = int(at_command_info[0])
+                print("CIMI:",CIMI)
+                break;
+            else:
+                try_times = try_times+1
+        else:
+            try_times = try_times+1
+        pass
 
 def get_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -255,7 +307,7 @@ def serial_4g_send_at():
 
             ser_try_4G_port1.write(bytes(b'AT+CSQ\r'))
             ser_try_4G_port1.write(bytes(b'AT+CPIN?\r'))
-
+         
             # closing led while data idle @tx rx
             GPIO.output(GPIO_PIN_U1_TX, False)
             GPIO.output(GPIO_PIN_U1_RX, False)
@@ -265,12 +317,12 @@ def serial_4g_send_at():
 def serial_4g_receive():
 
     rx_buffer = bytearray()
+    IMEI = 0
     while True: 
         rx_buffer = ser_try_4G_port1.readline()
         at_command = str(rx_buffer, encoding = "utf-8")
         at_command_info = at_command.split( )
-        print(at_command)
-
+        # print(at_command)
 
         if len(at_command_info) == 2: # csq len
             if at_command_info[0] == '+CSQ:':
@@ -293,7 +345,7 @@ def serial_4g_receive():
                 # else:
                 #     client1.sendto(send_buff, client1_address)
            
-        if len(at_command_info) == 3: # CM ERROR MSG 
+        elif len(at_command_info) == 3: # CM ERROR MSG 
             if at_command_info[0] == '+CME' and at_command_info[1] == 'ERROR:':
                 print('sim card error')
                 ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
@@ -301,6 +353,7 @@ def serial_4g_receive():
                     os.system('sudo reboot')
                 else:
                     os.system('sudo systemctl restart deploy.service')
+        
         rx_buffer = bytearray()
 
 
