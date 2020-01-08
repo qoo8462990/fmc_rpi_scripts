@@ -13,6 +13,13 @@ import time
 import psutil
 import RPi.GPIO as GPIO
 import atexit
+import os 
+
+#Get CPU temperature using 'vcgencmd measure_temp'                                      
+def measure_temp():
+    temp = os.popen('vcgencmd measure_temp').readline()
+    return(temp.replace("temp=","").replace("'C\n",""))
+
 
 conf = configuration.avicon_computer()
 avi = avilink.Monitor() 
@@ -276,11 +283,25 @@ def serial_wifi_sending():
                                                 0)
                     # route internet status to flight control
                     ser.write(send_buff)
-        
-                    # if conf.is_unix_udp:
-                    #     client1.sendall(send_buff)
-                    # else:
-                    #     client1.sendto(send_buff, client1_address)
+
+                    send_buff, length = avi.pack_fmu_status_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                                                conf.version,
+                                                conf.device_name,
+                                                "",
+                                                "",
+                                                measure_temp(),
+                                                "",
+                                                "",
+                                                "",
+                                                "")
+                    # route internet status to flight control
+                    # ser.write(send_buff)
+
+                    if conf.is_unix_udp:
+                        client1.sendall(send_buff)
+                    else:
+                        client1.sendto(send_buff, client1_address)
+                        
                 else:
                     print ('Not in range or no Wi-Fi signal.')
             except OSError:
@@ -318,7 +339,7 @@ def serial_4g_send_at():
 def serial_4g_receive():
 
     rx_buffer = bytearray()
-    IMEI = 0
+
     while True: 
         rx_buffer = ser_try_4G_port1.readline()
         at_command = str(rx_buffer, encoding = "utf-8")
@@ -341,10 +362,23 @@ def serial_4g_receive():
                 # route internet status to flight control
                 ser.write(send_buff)
 
-                # if conf.is_unix_udp:
-                #     client1.sendall(send_buff)
-                # else:
-                #     client1.sendto(send_buff, client1_address)
+
+                send_buff, length = avi.pack_fmu_status_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                                            conf.version,
+                                            conf.device_name,
+                                            IMEI,
+                                            CIMI,
+                                            measure_temp(),
+                                            "",
+                                            "",
+                                            "",
+                                            "")
+                # route internet status to flight control
+
+                if conf.is_unix_udp:
+                    client1.sendall(send_buff)
+                else:
+                    client1.sendto(send_buff, client1_address)
            
         elif len(at_command_info) == 3: # CM ERROR MSG 
             if at_command_info[0] == '+CME' and at_command_info[1] == 'ERROR:':

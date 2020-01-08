@@ -54,6 +54,7 @@ AVILINK_INTERNET_INFO_PKT_ID = 35
 AVILINK_PING_LATENCY_PKT_ID = 21
 AVILINK_SET_CAMERA_RESOLUTION_ID = 24
 AVILINK_SET_RTK_CORRECTION_BASE_ID = 26
+AVILINK_FMU_STATUS_PKT_ID = 50
 
 @attr.s
 class AviLinkPacket(object):
@@ -400,6 +401,7 @@ class Monitor:
 								rssi,
 								channel_bit_err_rate,
 								internet_device_voltage))
+		print(payload)
 
 		final_packet, length = self.finalize_packet(AVILINK_OPERATION_BROADCAST,
 							len(payload), 
@@ -408,6 +410,45 @@ class Monitor:
 							AVILINK_INTERNET_INFO_PKT_ID,
 							self.pack_internet_info_cnt, 
 							payload)
+		return final_packet, length
+
+	pack_fmu_status_cnt = 0
+	def pack_fmu_status_pkt(self,
+								comonpent_id,
+								version,
+								serial,
+								imei,
+								cimi,
+								temperature,
+								reserved1,
+								reserved2,
+								reserved3,
+								reserved4):
+
+		self.pack_fmu_status_cnt+=1
+		if self.pack_fmu_status_cnt >255:
+			self.pack_fmu_status_cnt = 0
+
+		str_string = "".join([str(version),",",
+							  str(serial),",",
+							  str(imei),",",
+							  str(cimi),",",
+							  str(temperature),",",
+							  str(reserved1),",",
+							  str(reserved2),",",
+							  str(reserved3),",",
+							  str(reserved4)])
+
+		# payload= bytearray(str_string.encode())
+		payload = bytearray(str_string.encode('ascii'))
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_BROADCAST,
+							len(payload), 
+							comonpent_id, 
+							AVILINK_COMPONENT_ID_NONE, 
+							AVILINK_FMU_STATUS_PKT_ID,
+							self.pack_fmu_status_cnt, 
+							payload)
+		print(len(payload),binascii.hexlify(final_packet))
 		return final_packet, length
 
 	pack_set_camera_resolution_cnt = 0
