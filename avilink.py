@@ -54,7 +54,7 @@ AVILINK_INTERNET_INFO_PKT_ID = 35
 AVILINK_PING_LATENCY_PKT_ID = 21
 AVILINK_SET_CAMERA_RESOLUTION_ID = 24
 AVILINK_SET_RTK_CORRECTION_BASE_ID = 26
-AVILINK_FMU_STATUS_PKT_ID = 50
+AVILINK_COMPUTER_MODULE_STATUS_PKT_ID = 50
 
 @attr.s
 class AviLinkPacket(object):
@@ -412,8 +412,8 @@ class Monitor:
 							payload)
 		return final_packet, length
 
-	pack_fmu_status_cnt = 0
-	def pack_fmu_status_pkt(self,
+	pack_computer_module_status_cnt = 0
+	def pack_computer_module_status_pkt(self,
 								comonpent_id,
 								version,
 								serial,
@@ -425,9 +425,9 @@ class Monitor:
 								reserved3,
 								reserved4):
 
-		self.pack_fmu_status_cnt+=1
-		if self.pack_fmu_status_cnt >255:
-			self.pack_fmu_status_cnt = 0
+		self.pack_computer_module_status_cnt+=1
+		if self.pack_computer_module_status_cnt >255:
+			self.pack_computer_module_status_cnt = 0
 
 		str_string = "".join([str(version),",",
 							  str(serial),",",
@@ -445,8 +445,8 @@ class Monitor:
 							len(payload), 
 							comonpent_id, 
 							AVILINK_COMPONENT_ID_NONE, 
-							AVILINK_FMU_STATUS_PKT_ID,
-							self.pack_fmu_status_cnt, 
+							AVILINK_COMPUTER_MODULE_STATUS_PKT_ID,
+							self.pack_computer_module_status_cnt, 
 							payload)
 		print(len(payload),binascii.hexlify(final_packet))
 		return final_packet, length

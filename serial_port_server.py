@@ -284,18 +284,19 @@ def serial_wifi_sending():
                     # route internet status to flight control
                     ser.write(send_buff)
 
-                    send_buff, length = avi.pack_fmu_status_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                    send_buff, length = avi.pack_computer_module_status_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
                                                 conf.version,
                                                 conf.device_name,
-                                                "",
-                                                "",
+                                                " ",
+                                                " ",
                                                 measure_temp(),
-                                                "",
-                                                "",
-                                                "",
-                                                "")
-                    # route internet status to flight control
-                    # ser.write(send_buff)
+                                                " ",
+                                                " ",
+                                                " ",
+                                                " ")
+
+                    # # route internet status to flight control
+                    # # ser.write(send_buff)
 
                     if conf.is_unix_udp:
                         client1.sendall(send_buff)
@@ -363,16 +364,16 @@ def serial_4g_receive():
                 ser.write(send_buff)
 
 
-                send_buff, length = avi.pack_fmu_status_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                send_buff, length = avi.pack_computer_module_status_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
                                             conf.version,
                                             conf.device_name,
                                             IMEI,
                                             CIMI,
                                             measure_temp(),
-                                            "",
-                                            "",
-                                            "",
-                                            "")
+                                            " ",
+                                            " ",
+                                            " ",
+                                            " ")
                 # route internet status to flight control
 
                 if conf.is_unix_udp:
