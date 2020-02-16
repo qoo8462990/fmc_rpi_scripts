@@ -8,7 +8,7 @@ User=pi
 Type=idle
 ExecStart=/bin/bash -c "sudo /usr/bin/python3 /home/pi/fmc_rpi_scripts/serial_port_server.py"
 Restart=always
-RestartSec=3s
+RestartSec=1s
 [Install]
 WantedBy=multi-user.target
 

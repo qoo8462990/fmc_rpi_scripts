@@ -282,6 +282,7 @@ mqtt_client1.on_subscribe = on_subscribe
 try:
     mqtt_client1.connect(conf.broker_address, conf.port,keepalive=20) #connect to broker
 except:
+    os.system('sudo systemctl restart mqtt_avicon.service')
     print('connection failed')
 
 mqtt_client1.subscribe("Security/mqtt_server/"+conf.device_name+"/avilink")

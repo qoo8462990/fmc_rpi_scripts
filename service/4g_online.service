@@ -4,7 +4,7 @@ Require=rc.local.service
 After=rc.local.service
 [Service]
 Type=idle
-ExecStart=/bin/bash -c "sudo pppd call gprs"
+ExecStart=/bin/bash -c "sudo wvdial EC25"
 Restart=always
 RestartSec=3s
 [Install]

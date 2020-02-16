@@ -67,7 +67,6 @@ else:
 
 print("start running!")
 while True:
-    time.sleep(1)
     try:
         print("trying to open serial port..")
         ser = serial.Serial(port = '/dev/ttyS0', baudrate = 921600, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
@@ -79,11 +78,11 @@ while True:
 if conf.enable_4g:
     rx_buffer = bytearray()
     # ckeck 4g uart port
-    list_of_4G = []
-    for i in range(10):
+    for i in range(2,5):
         try:
+            
             check_usb_name = '/dev/ttyUSB'+str(i)
-            print("trying to open 4G ;", check_usb_name)
+            print("trying to open 4G ", check_usb_name)
             if os.path.exists(check_usb_name):
                 ser_try_4G_port1 = serial.Serial(
                     port=check_usb_name,
@@ -91,70 +90,105 @@ if conf.enable_4g:
                     parity=serial.PARITY_NONE,
                     stopbits=serial.STOPBITS_ONE,
                     bytesize=serial.EIGHTBITS,
-		          write_timeout = 1,
+                    write_timeout = 1,
                     timeout=1)
+                ser_try_4G_port1.flush();
                 ser_try_4G_port1.write(bytes(b'AT+CSQ\r'))
             
                 rx_buffer = ser_try_4G_port1.read()
                 if len(rx_buffer) > 0 and rx_buffer[0] != 0x00:
                     print('4G USB Port: ',len(rx_buffer),binascii.hexlify(rx_buffer), check_usb_name)
                     break
+                else:
+                    continue
+
+                if i==5:
+                    if conf.enable_4g_reconnect:
+                        os.system('sudo reboot')
+                    else:
+                        os.system('sudo systemctl restart mqtt_avicon.service')
+                        os.system('sudo systemctl stop serial_port.service')
+
             continue
         except (OSError, serial.SerialException):
             pass
+        except multiprocessing.TimeoutError:
+            pass
 
-    try_times = 0
-    ser_try_4G_port1.write(bytes(b'AT+CGSN\r'))
-    while True:
-        time.sleep(0.2)
-        rx_buffer = ser_try_4G_port1.readline()
-        at_command = str(rx_buffer, encoding = "utf-8")
-        at_command_info = at_command.split( )
-        if try_times > 5:
-            print("ME ERROR")
-            ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
-            if conf.enable_4g_reconnect:
-                os.system('sudo reboot')
-            else:
-                os.system('sudo systemctl restart deploy.service')
+    # ser_try_4G_port1.flush()
+    # ser_try_4G_port1.write(bytes(b'ATE0\r'))
+    # while True:
+    #     time.sleep(0.2)
+    #     rx_buffer = ser_try_4G_port1.readline()
+    #     at_command = str(rx_buffer, encoding = "utf-8")
+    #     break
 
-        if len(at_command_info) == 1:
-            if at_command_info[0] != 'OK':
-                IMEI = int(at_command_info[0])
-                print("IMEI:",IMEI)
-                break;
-            else:
-                try_times = try_times+1
-        else:
-            try_times = try_times+1
-        pass
+    # ser_try_4G_port1.flush()
+    # ser_try_4G_port1.readline()
+    
+    # try_times = 0
+    # ser_try_4G_port1.write(bytes(b'AT+CGSN\r'))
+    # while True:
+    #     time.sleep(0.2)
+    #     rx_buffer = ser_try_4G_port1.readline()
+    #     at_command = str(rx_buffer, encoding = "utf-8")
+    #     print(try_times,at_command)
 
-    try_times = 0
-    ser_try_4G_port1.write(bytes(b'AT+CIMI\r'))
-    while True:
-        time.sleep(0.2)
-        rx_buffer = ser_try_4G_port1.readline()
-        at_command = str(rx_buffer, encoding = "utf-8")
-        at_command_info = at_command.split( )
-        if try_times > 5:
-            print("ME ERROR")
-            ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
-            if conf.enable_4g_reconnect:
-                os.system('sudo reboot')
-            else:
-                os.system('sudo systemctl restart deploy.service')
+    #     at_command_info = at_command.split( )
+    #     if try_times > 20:
+    #         print("ME ERROR")
+    #         ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
+    #         if conf.enable_4g_reconnect:
+    #             os.system('sudo reboot')
+    #         else:
+    #             os.system('sudo systemctl restart mqtt_avicon.service')
+    #             os.system('sudo systemctl stop serial_port.service')
 
-        if len(at_command_info) == 1:
-            if at_command_info[0] != 'OK':
-                CIMI = int(at_command_info[0])
-                print("CIMI:",CIMI)
-                break;
-            else:
-                try_times = try_times+1
-        else:
-            try_times = try_times+1
-        pass
-        
+    #     if len(at_command_info) == 1:
+    #         if at_command_info[0] != 'OK':
+    #             IMEI = int(at_command_info[0])
+    #             print("IMEI:",IMEI)
+    #             break;
+    #         else:
+    #             ser_try_4G_port1.flush()
+    #             try_times = try_times+1
+    #     else:
+    #         ser_try_4G_port1.flush()
+    #         try_times = try_times+1
+    #     pass
+
+    # try_times = 0
+    # ser_try_4G_port1.flush()
+    
+    # ser_try_4G_port1.write(bytes(b'AT+CIMI\r'))
+    # while True:
+    #     time.sleep(0.2)
+    #     rx_buffer = ser_try_4G_port1.readline()
+    #     at_command = str(rx_buffer, encoding = "utf-8")
+
+    #     print(try_times,at_command)
+    #     at_command_info = at_command.split( )
+    #     if try_times > 20:
+    #         print("ME ERROR")
+    #         ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
+    #         if conf.enable_4g_reconnect:
+    #             os.system('sudo reboot')
+    #         else:
+    #             os.system('sudo systemctl restart mqtt_avicon.service')
+    #             os.system('sudo systemctl stop serial_port.service')
+
+    #     if len(at_command_info) == 1:
+    #         if at_command_info[0] != 'OK':
+    #             CIMI = int(at_command_info[0])
+    #             print("CIMI:",CIMI)
+    #             break;
+    #         else:
+    #             ser_try_4G_port1.flush()
+    #             try_times = try_times+1
+    #     else:
+    #         ser_try_4G_port1.flush()
+    #         try_times = try_times+1
+    #     pass
 
 def get_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -184,6 +218,7 @@ def convertIpToInt(ip):
 def listening_from_clients():
 
     GPIO.setmode(GPIO.BCM)
+    GPIO.setwarnings(False)
     GPIO_PIN_U1_TX = 23
     GPIO_PIN_U1_TX_ledState = False
     GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
@@ -203,6 +238,7 @@ def listening_from_clients():
 def server_send_to_client():
 
     GPIO.setmode(GPIO.BCM)
+    GPIO.setwarnings(False)
     GPIO_PIN_U1_RX = 27
     GPIO_PIN_U1_RX_ledState = False
     GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
@@ -233,6 +269,7 @@ def serial_wifi_sending():
     os.system('sudo systemctl stop 4g_online.service')
 
     GPIO.setmode(GPIO.BCM)
+    GPIO.setwarnings(False)
     GPIO_PIN_U1_TX = 23
     GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
     GPIO_PIN_U1_RX = 27
@@ -316,6 +353,7 @@ def serial_4g_send_at():
 
 
     GPIO.setmode(GPIO.BCM)
+    GPIO.setwarnings(False)
     GPIO_PIN_U1_TX = 23
     GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
     GPIO_PIN_U1_RX = 27
@@ -335,17 +373,103 @@ def serial_4g_send_at():
             GPIO.output(GPIO_PIN_U1_TX, False)
             GPIO.output(GPIO_PIN_U1_RX, False)
          
+
             tic = get_utc_time()
         
 def serial_4g_receive():
 
     rx_buffer = bytearray()
 
+    # set echo mode
+    ser_try_4G_port1.flush()
+    ser_try_4G_port1.write(bytes(b'ATE0\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = ser_try_4G_port1.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        break
+
+    ser_try_4G_port1.flush()
+    ser_try_4G_port1.readline()
+    
+    # request IMEI
+    try_times = 0
+    ser_try_4G_port1.write(bytes(b'AT+CGSN\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = ser_try_4G_port1.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        print(try_times,at_command)
+
+        at_command_info = at_command.split( )
+        if try_times > 20:
+            print("ME ERROR")
+            ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
+            if conf.enable_4g_reconnect:
+                os.system('sudo reboot')
+            else:
+                os.system('sudo systemctl restart mqtt_avicon.service')
+                os.system('sudo systemctl stop serial_port.service')
+
+        if len(at_command_info) == 1:
+            if at_command_info[0] != 'OK':
+                try:
+                    IMEI = int(at_command_info[0])
+                    print("IMEI:",IMEI)
+                    break;
+                except ValueError:
+                   pass
+            else:
+                ser_try_4G_port1.flush()
+                try_times = try_times+1
+        else:
+            ser_try_4G_port1.flush()
+            try_times = try_times+1
+        pass
+
+    try_times = 0
+    ser_try_4G_port1.flush()
+    
+    # request CIMI
+    ser_try_4G_port1.write(bytes(b'AT+CIMI\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = ser_try_4G_port1.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+
+        print(try_times,at_command)
+        at_command_info = at_command.split( )
+        if try_times > 20:
+            print("ME ERROR")
+            ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
+            if conf.enable_4g_reconnect:
+                os.system('sudo reboot')
+            else:
+                os.system('sudo systemctl restart mqtt_avicon.service')
+                os.system('sudo systemctl stop serial_port.service')
+
+        if len(at_command_info) == 1:
+            if at_command_info[0] != 'OK':
+                try:
+                    CIMI = int(at_command_info[0])
+                    print("CIMI:",CIMI)
+                    break;
+                except ValueError:
+                   pass
+            else:
+                ser_try_4G_port1.flush()
+                try_times = try_times+1
+        else:
+            ser_try_4G_port1.flush()
+            try_times = try_times+1
+        pass
+
+    # start 4g signal
     while True: 
         rx_buffer = ser_try_4G_port1.readline()
         at_command = str(rx_buffer, encoding = "utf-8")
         at_command_info = at_command.split( )
-        # print(at_command)
+        print(at_command)
 
         if len(at_command_info) == 2: # csq len
             if at_command_info[0] == '+CSQ:':
@@ -354,16 +478,21 @@ def serial_4g_receive():
                 
                 # ip = os.popen('ip addr show ppp0').read().split("inet ")[1].split("/")[0]
                 # print("4G IP:", ip, int(csq_value[0]),int(csq_value[1]))
+                rssi = int(csq_value[0])
+                err_bit_rate = int(csq_value[1])
+                if rssi < 2:
+                    print('restart 4G')
+                    os.system('sudo systemctl restart 4g_online.service')
+
                 send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
                                                                 0,
                                                                 conf.enable_4g,
-                                                                int(csq_value[0]),
-                                                                int(csq_value[1]),
+                                                                rssi,
+                                                                err_bit_rate,
                                                                 0)
                 # route internet status to flight control
                 ser.write(send_buff)
-
-
+                
                 send_buff, length = avi.pack_computer_module_status_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
                                             conf.version,
                                             conf.device_name,
@@ -398,6 +527,7 @@ def serial_4g_receive():
 
 def cleanup_function():
     GPIO.setmode(GPIO.BCM)
+    GPIO.setwarnings(False)
     GPIO_PIN_CM = 12
     GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
     GPIO.output(GPIO_PIN_CM, False)
@@ -416,8 +546,9 @@ if __name__ == '__main__':
 
     if conf.enable_4g:
         print('4g_module_status Broadcast')
-        p3 = Process(target=serial_4g_send_at).start()
         p4 = Process(target=serial_4g_receive).start()
+        time.sleep(5)
+        p3 = Process(target=serial_4g_send_at).start()
     else:
         print('wifi mode Broadcast')
         p5 = Process(target=serial_wifi_sending).start()

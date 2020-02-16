@@ -33,13 +33,13 @@ sudo chmod 644 /lib/systemd/system/service_check.service
 sudo systemctl daemon-reload
 sudo systemctl start service_check.service
 sudo systemctl enable service_check.service
-echo "depply 4g_ppp_replace..."
-sudo systemctl stop 4g_ppp_replace.service
-sudo cp ./4g_ppp_replace.service /lib/systemd/system/4g_ppp_replace.service
-sudo chmod 644 /lib/systemd/system/4g_ppp_replace.service
-sudo systemctl daemon-reload
-sudo systemctl start 4g_ppp_replace.service
-sudo systemctl enable 4g_ppp_replace.service
+# echo "depply 4g_ppp_replace..."
+# sudo systemctl stop 4g_ppp_replace.service
+# sudo cp ./4g_ppp_replace.service /lib/systemd/system/4g_ppp_replace.service
+# sudo chmod 644 /lib/systemd/system/4g_ppp_replace.service
+# sudo systemctl daemon-reload
+# sudo systemctl start 4g_ppp_replace.service
+# sudo systemctl enable 4g_ppp_replace.service
 echo "depply video_streaming..."
 sudo systemctl stop video_streaming.service
 sudo cp ./video_streaming.service /lib/systemd/system/video_streaming.service
