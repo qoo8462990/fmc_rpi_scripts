@@ -12,8 +12,8 @@ dronenet-tw.avilon.io
 -ISO 400
 -w 640
 -h 480
--b 8000000
--fps 20
+-b 10000000
+-fps 24
 
 
 

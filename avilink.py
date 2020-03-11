@@ -143,7 +143,6 @@ class Monitor:
 			self.idx = self.idx +1
 			if verbose == 1:
 				print("AVILINK_PARSE_STATE_GOT_LENGTH_LOW_BYTE")
-				print("len:", self.payload_length)
 
 		elif self.parser_state == AVILINK_PARSE_STATE_GOT_LENGTH_HIGH_BYTE:
 
@@ -401,7 +400,7 @@ class Monitor:
 								rssi,
 								channel_bit_err_rate,
 								internet_device_voltage))
-		print(payload)
+
 
 		final_packet, length = self.finalize_packet(AVILINK_OPERATION_BROADCAST,
 							len(payload), 
@@ -448,7 +447,7 @@ class Monitor:
 							AVILINK_COMPUTER_MODULE_STATUS_PKT_ID,
 							self.pack_computer_module_status_cnt, 
 							payload)
-		print(len(payload),binascii.hexlify(final_packet))
+
 		return final_packet, length
 
 	pack_set_camera_resolution_cnt = 0

@@ -108,16 +108,16 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
     print(resolution)
     os.system('sudo chmod u+x /dev/shm/configuration')
     if resolution == 0:
-        replace_line('/dev/shm/configuration', 12, '-w 1920\n')
-        replace_line('/dev/shm/configuration', 13, '-h 1080\n')
+        replace_line('/dev/shm/configuration', 12, '-w 1640\n')
+        replace_line('/dev/shm/configuration', 13, '-h 1232\n')
     elif resolution ==1:
         replace_line('/dev/shm/configuration', 12, '-w 1440\n')
         replace_line('/dev/shm/configuration', 13, '-h 1080\n')
     elif resolution ==2:
-        replace_line('/dev/shm/configuration', 12, '-w 1640\n')
-        replace_line('/dev/shm/configuration', 13, '-h 1232\n')
-    elif resolution ==3:
         replace_line('/dev/shm/configuration', 12, '-w 1280\n')
+        replace_line('/dev/shm/configuration', 13, '-h 960\n')
+    elif resolution ==3:
+        replace_line('/dev/shm/configuration', 12, '-w 960\n')
         replace_line('/dev/shm/configuration', 13, '-h 720\n')
     elif resolution ==4:
         replace_line('/dev/shm/configuration', 12, '-w 640\n')
@@ -201,7 +201,7 @@ def listening_from_clients(client):
     while True:
         # receive from cam and mqtt_avicon
         for i in range(0, 400):
-            rx_byte, address = sock.recvfrom(1024) 
+            rx_byte, address = sock.recvfrom(5200) 
             client.rx_buffer += rx_byte
             # rx_buffer.append(int.from_bytes(rx_byte, byteorder='little', signed=False))
             client.num_of_bytes += len(rx_byte)
@@ -231,7 +231,7 @@ def listening_from_clients(client):
             client.server_alive = False
 
 # start serial port service
-os.system('sudo systemctl restart serial_port.service')
+# os.system('sudo systemctl restart serial_port.service')
 
 # start internal commmunication service
 if conf.is_unix_udp:

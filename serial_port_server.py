@@ -69,7 +69,7 @@ print("start running!")
 while True:
     try:
         print("trying to open serial port..")
-        ser = serial.Serial(port = '/dev/ttyS0', baudrate = 921600, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+        ser = serial.Serial(port = '/dev/ttyS0', baudrate = 460800, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
         break;
     except serial.SerialException:
         print("retrying...")
@@ -226,8 +226,8 @@ def listening_from_clients():
 
     while True:
         # receive from cam and mqtt_avicon
-        message, address = sock.recvfrom(1024)
-        # print("ip:",address,"data:", binascii.hexlify(message))
+        message, address = sock.recvfrom(5200)
+        print("ip:",address,"data:", binascii.hexlify(message))
         try:
             ser.write(message)
             GPIO_PIN_U1_TX_ledState = not GPIO_PIN_U1_TX_ledState
