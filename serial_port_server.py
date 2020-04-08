@@ -14,16 +14,41 @@ import psutil
 import RPi.GPIO as GPIO
 import atexit
 import os 
+from numpy import base_repr
+
+conf = configuration.avicon_computer()
+avi = avilink.Monitor() 
+packet = avilink.AviLinkPacket()
+
+def base36encode(number, alphabet='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'):
+    """Converts an integer to a base36 string."""
+    if not isinstance(number, (int)):
+        raise TypeError('number must be an integer')
+
+    base36 = ''
+    sign = ''
+
+    if number < 0:
+        sign = '-'
+        number = -number
+
+    if 0 <= number < len(alphabet):
+        return sign + alphabet[number]
+
+    while number != 0:
+        number, i = divmod(number, len(alphabet))
+        base36 = alphabet[i] + base36
+
+    return sign + base36
+
+def base36decode(number):
+    return int(number, 36)
+
 
 #Get CPU temperature using 'vcgencmd measure_temp'                                      
 def measure_temp():
     temp = os.popen('vcgencmd measure_temp').readline()
     return(temp.replace("temp=","").replace("'C\n",""))
-
-
-conf = configuration.avicon_computer()
-avi = avilink.Monitor() 
-
 
 # start internal commmunication service
 if conf.is_unix_udp:
@@ -66,6 +91,61 @@ else:
     client1_address = ('localhost', mqtt_avicon_addr)
 
 print("start running!")
+with serial.Serial('/dev/ttyS0', 460800) as ser:
+    param_id = 0
+    param_type = 4
+    ack = 0
+    _payload,length = avi.pack_cmd_request_fc_ver_and_id(avilink.AVILINK_COMPONENT_ID_APP, 1 )
+    print(_payload)
+    ser.write(_payload)
+    start_time = 0
+
+    got_resp = False
+    param_counts = 0
+    while not got_resp:
+
+        if (time.time() - start_time ) >0.05:
+            start_time = time.time()
+            ser.write(_payload)
+            print("resending...")
+
+        bs = ser.read(ser.in_waiting)
+        for b in bs:
+            if avi.decode(packet, b) == True:
+                # print("got it",packet)
+                if packet.op == avilink.AVILINK_OPERATION_RESPONSE:
+                    
+                    if packet.id == avilink.AVILINK_CMD_REQUEST_FC_VER_AND_ID:
+                        print("got it")
+                        firmware_ver = []
+                        core_id = []
+                        display_id = []
+                        ack,firmware_ver,boot_ver,core_id,display_id= avi.decode_resp_request_fc_ver_and_id(packet) 
+                        print("ack:", ack)
+                        print("firmware_ver:",firmware_ver )
+                        print("boot ver:",boot_ver)
+                        print("core_id:", binascii.hexlify(core_id) )
+                        print("display_id:",binascii.hexlify(display_id) )
+
+                        firmware_ver_str  = firmware_ver.decode('utf-8')
+                        boot_ver_str  = boot_ver.decode('utf-8')
+
+                        print("firmware_ver:",firmware_ver_str )
+                        print("boot ver:",boot_ver_str)
+                        
+                        display_id_int  = int.from_bytes( display_id, byteorder='little', signed=False )
+                        core_id_int  = int.from_bytes( core_id, byteorder='little', signed=False )
+                        print("order is LSB")
+                        print("core id(hex):", hex(core_id_int),"len:",len(core_id))
+                        print("core id(base10):", core_id_int)
+                        print("core id(base36):", base36encode(core_id_int))
+                        print("core id(base36 numpy)", base_repr(core_id_int, 36))
+                        print("display id(hex):", hex(display_id_int),"len:",len(display_id))
+                        print("display id(base10):", display_id_int)
+                        print("display id(base36):", base36encode(display_id_int))
+                        print("display id(numpy base36):", base_repr(display_id_int, 36))
+                        got_resp = True
+
 while True:
     try:
         print("trying to open serial port..")
@@ -75,6 +155,7 @@ while True:
         print("retrying...")
 
 
+print("checking 4G AT Command Port")
 if conf.enable_4g:
     rx_buffer = bytearray()
     # ckeck 4g uart port
@@ -114,81 +195,6 @@ if conf.enable_4g:
             pass
         except multiprocessing.TimeoutError:
             pass
-
-    # ser_try_4G_port1.flush()
-    # ser_try_4G_port1.write(bytes(b'ATE0\r'))
-    # while True:
-    #     time.sleep(0.2)
-    #     rx_buffer = ser_try_4G_port1.readline()
-    #     at_command = str(rx_buffer, encoding = "utf-8")
-    #     break
-
-    # ser_try_4G_port1.flush()
-    # ser_try_4G_port1.readline()
-    
-    # try_times = 0
-    # ser_try_4G_port1.write(bytes(b'AT+CGSN\r'))
-    # while True:
-    #     time.sleep(0.2)
-    #     rx_buffer = ser_try_4G_port1.readline()
-    #     at_command = str(rx_buffer, encoding = "utf-8")
-    #     print(try_times,at_command)
-
-    #     at_command_info = at_command.split( )
-    #     if try_times > 20:
-    #         print("ME ERROR")
-    #         ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
-    #         if conf.enable_4g_reconnect:
-    #             os.system('sudo reboot')
-    #         else:
-    #             os.system('sudo systemctl restart mqtt_avicon.service')
-    #             os.system('sudo systemctl stop serial_port.service')
-
-    #     if len(at_command_info) == 1:
-    #         if at_command_info[0] != 'OK':
-    #             IMEI = int(at_command_info[0])
-    #             print("IMEI:",IMEI)
-    #             break;
-    #         else:
-    #             ser_try_4G_port1.flush()
-    #             try_times = try_times+1
-    #     else:
-    #         ser_try_4G_port1.flush()
-    #         try_times = try_times+1
-    #     pass
-
-    # try_times = 0
-    # ser_try_4G_port1.flush()
-    
-    # ser_try_4G_port1.write(bytes(b'AT+CIMI\r'))
-    # while True:
-    #     time.sleep(0.2)
-    #     rx_buffer = ser_try_4G_port1.readline()
-    #     at_command = str(rx_buffer, encoding = "utf-8")
-
-    #     print(try_times,at_command)
-    #     at_command_info = at_command.split( )
-    #     if try_times > 20:
-    #         print("ME ERROR")
-    #         ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
-    #         if conf.enable_4g_reconnect:
-    #             os.system('sudo reboot')
-    #         else:
-    #             os.system('sudo systemctl restart mqtt_avicon.service')
-    #             os.system('sudo systemctl stop serial_port.service')
-
-    #     if len(at_command_info) == 1:
-    #         if at_command_info[0] != 'OK':
-    #             CIMI = int(at_command_info[0])
-    #             print("CIMI:",CIMI)
-    #             break;
-    #         else:
-    #             ser_try_4G_port1.flush()
-    #             try_times = try_times+1
-    #     else:
-    #         ser_try_4G_port1.flush()
-    #         try_times = try_times+1
-    #     pass
 
 def get_ip():
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -327,10 +333,10 @@ def serial_wifi_sending():
                                                 " ",
                                                 " ",
                                                 measure_temp(),
-                                                " ",
-                                                " ",
-                                                " ",
-                                                " ")
+                                                firmware_ver_str,
+                                                boot_ver_str,
+                                                base_repr(core_id_int, 36),
+                                                base_repr(display_id_int, 36))
 
                     # # route internet status to flight control
                     # # ser.write(send_buff)
@@ -499,10 +505,10 @@ def serial_4g_receive():
                                             IMEI,
                                             CIMI,
                                             measure_temp(),
-                                            " ",
-                                            " ",
-                                            " ",
-                                            " ")
+                                            firmware_ver_str,
+                                            boot_ver_str,
+                                            base_repr(core_id_int, 36),
+                                            base_repr(display_id_int, 36))
                 # route internet status to flight control
 
                 if conf.is_unix_udp:

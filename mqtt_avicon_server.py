@@ -10,9 +10,11 @@ import datetime
 import socket
 import crcmod
 import avilink
+import serial
 from struct import *
 import RPi.GPIO as GPIO
 import atexit
+from numpy import base_repr
 
 conf = configuration.avicon_computer()
 packet = avilink.AviLinkPacket()
@@ -30,6 +32,30 @@ GPIO.setmode(GPIO.BCM)
 GPIO_PIN_MQ = 17
 GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
 GPIO.output(GPIO_PIN_MQ, False)
+
+def base36encode(number, alphabet='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'):
+    """Converts an integer to a base36 string."""
+    if not isinstance(number, (int)):
+        raise TypeError('number must be an integer')
+
+    base36 = ''
+    sign = ''
+
+    if number < 0:
+        sign = '-'
+        number = -number
+
+    if 0 <= number < len(alphabet):
+        return sign + alphabet[number]
+
+    while number != 0:
+        number, i = divmod(number, len(alphabet))
+        base36 = alphabet[i] + base36
+
+    return sign + base36
+
+def base36decode(number):
+    return int(number, 36)
 
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
@@ -196,42 +222,64 @@ def on_message(client, userdata, message):
     else:
         print("message topic: ", message.topic)
 
-def listening_from_clients(client):
+with serial.Serial('/dev/ttyS0', 460800) as ser:
+    param_id = 0
+    param_type = 4
+    ack = 0
+    _payload,length = avi.pack_cmd_request_fc_ver_and_id(avilink.AVILINK_COMPONENT_ID_APP, 1 )
+    print(_payload)
+    ser.write(_payload)
+    start_time = 0
 
-    while True:
-        # receive from cam and mqtt_avicon
-        for i in range(0, 400):
-            rx_byte, address = sock.recvfrom(5200) 
-            client.rx_buffer += rx_byte
-            # rx_buffer.append(int.from_bytes(rx_byte, byteorder='little', signed=False))
-            client.num_of_bytes += len(rx_byte)
+    got_resp = False
+    param_counts = 0
+    while not got_resp:
 
-        if client.num_of_bytes >= 400 - 1:
-            # print(client.num_of_bytes)
-            # print(binascii.hexlify(client.rx_buffer))
-            GPIO.output(GPIO_PIN_MQ, True)
+        if (time.time() - start_time ) >0.05:
+            start_time = time.time()
+            ser.write(_payload)
+            print("resending...")
 
-            client.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=client.rx_buffer, qos=0, retain=False)
-            client.rx_buffer = bytearray()
-            client.num_of_bytes = 0
+        bs = ser.read(ser.in_waiting)
+        for b in bs:
+            if avi.decode(packet, b) == True:
+                # print("got it",packet)
+                if packet.op == avilink.AVILINK_OPERATION_RESPONSE:
+                    
+                    if packet.id == avilink.AVILINK_CMD_REQUEST_FC_VER_AND_ID:
+                        print("got it")
+                        firmware_ver = []
+                        core_id = []
+                        display_id = []
+                        ack,firmware_ver,boot_ver,core_id,display_id= avi.decode_resp_request_fc_ver_and_id(packet) 
+                        print("ack:", ack)
+                        print("firmware_ver:",firmware_ver )
+                        print("boot ver:",boot_ver)
+                        print("core_id:", binascii.hexlify(core_id) )
+                        print("display_id:",binascii.hexlify(display_id) )
+                        
 
-        # internet_lost_handle
-        client.toc = get_utc_time()
-        if (client.toc - client.tic) > 50000: 
-            # check internet or server every 10s
-            # because ffmpeg reconnect time = 4s
-            client.tic = get_utc_time()
-            if not mqtt_client1.server_alive:
-                GPIO.output(GPIO_PIN_MQ, False)
-                print('server_timout or dead or internet lost')
-                os.system('sudo systemctl restart video_streaming_webcam.service')
-                os.system('sudo systemctl restart video_streaming.service')
-                # os.system('sudo systemctl restart avision.service')s
-                os.system('sudo systemctl restart mqtt_avicon.service')
-            client.server_alive = False
+                        firmware_ver_str  = firmware_ver.decode('utf-8')
+                        boot_ver_str  = boot_ver.decode('utf-8')
+
+                        print("firmware_ver:",firmware_ver_str )
+                        print("boot ver:",boot_ver_str)
+                        
+                        display_id_int  = int.from_bytes( display_id, byteorder='little', signed=False )
+                        core_id_int  = int.from_bytes( core_id, byteorder='little', signed=False )
+                        print("order is LSB")
+                        print("core id(hex):", hex(core_id_int),"len:",len(core_id))
+                        print("core id(base10):", core_id_int)
+                        print("core id(base36):", base36encode(core_id_int))
+                        print("core id(base36 numpy)", base_repr(core_id_int, 36))
+                        print("display id(hex):", hex(display_id_int),"len:",len(display_id))
+                        print("display id(base10):", display_id_int)
+                        print("display id(base36):", base36encode(display_id_int))
+                        print("display id(numpy base36):", base_repr(display_id_int, 36))
+                        got_resp = True
 
 # start serial port service
-# os.system('sudo systemctl restart serial_port.service')
+os.system('sudo systemctl restart serial_port.service')
 
 # start internal commmunication service
 if conf.is_unix_udp:
@@ -308,6 +356,42 @@ def cleanup_function():
     GPIO.output(GPIO_PIN_MQ, False)
 
 atexit.register(cleanup_function)
+
+
+def listening_from_clients(client):
+
+    while True:
+        # receive from cam and mqtt_avicon
+        for i in range(0, 400):
+            rx_byte, address = sock.recvfrom(5200) 
+            client.rx_buffer += rx_byte
+            # rx_buffer.append(int.from_bytes(rx_byte, byteorder='little', signed=False))
+            client.num_of_bytes += len(rx_byte)
+
+        if client.num_of_bytes >= 400 - 1:
+            # print(client.num_of_bytes)
+            # print(binascii.hexlify(client.rx_buffer))
+            GPIO.output(GPIO_PIN_MQ, True)
+
+            client.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=client.rx_buffer, qos=0, retain=False)
+            client.rx_buffer = bytearray()
+            client.num_of_bytes = 0
+
+        # internet_lost_handle
+        client.toc = get_utc_time()
+        if (client.toc - client.tic) > 50000: 
+            # check internet or server every 10s
+            # because ffmpeg reconnect time = 4s
+            client.tic = get_utc_time()
+            if not mqtt_client1.server_alive:
+                GPIO.output(GPIO_PIN_MQ, False)
+                print('server_timout or dead or internet lost')
+                os.system('sudo systemctl restart video_streaming_webcam.service')
+                os.system('sudo systemctl restart video_streaming.service')
+                # os.system('sudo systemctl restart avision.service')s
+                os.system('sudo systemctl restart mqtt_avicon.service')
+            client.server_alive = False
+
 
 listening_from_clients(mqtt_client1)
 

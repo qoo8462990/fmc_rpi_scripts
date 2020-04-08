@@ -40,20 +40,31 @@ AVILINK_COMPONENT_ID_AVICON_COMPUTER = 0x07
 AVILINK_COMPONENT_ID_AVISION = 0x08
 AVILINK_COMPONENT_ID_RTK_STATION = 0x09
 
-AVILINK_HEARTBEAT_PKT_LEN = 8
-AVILINK_ATTITUDE_DATA_LEN = 12
-AVILINK_GPS_RAW_PKT_LEN =  40
+
+AVILINK_REQ_FW_UPDATE_LEN = 4
+AVILINK_REQ_FW_UPDATE_ID = 6
+AVILINK_RES_FW_UPDATE_ID = 7
+AVILINK_REQ_FW_TRANSFER_INIT_ID = 7
+AVILINK_REQ_FW_TRANSFER_PAYLOAD_ID = 8
+AVILINK_REQ_PARAMETER_ID = 1
 
 AVILINK_HEARTBEAT_PKT_ID = 1
 AVILINK_LINK_ATTITUDE_DATA_ID = 4
 AVILINK_LINK_GPS_STATUS_ID = 5
-
-AVILINK_GPS_RAW_PKT_ID = 25
-AVILINK_MAG_RAW_PKT_ID = 30
-AVILINK_INTERNET_INFO_PKT_ID = 35
+AVILINK_HEARTBEAT_PKT_LEN = 8
+AVILINK_ATTITUDE_DATA_LEN = 12
+AVILINK_CMD_LOGGER_INFO_ID = 19
 AVILINK_PING_LATENCY_PKT_ID = 21
 AVILINK_SET_CAMERA_RESOLUTION_ID = 24
+AVILINK_GPS_RAW_PKT_ID = 25
 AVILINK_SET_RTK_CORRECTION_BASE_ID = 26
+AVILINK_CMD_REQUEST_FC_VER_AND_ID = 28
+AVILINK_RESP_REQUEST_FC_VER_AND_ID = 28
+AVILINK_MAG_RAW_PKT_ID = 30
+AVILINK_lOGGER_STATUS_ID=32
+AVILINK_INTERNET_INFO_PKT_ID = 35
+AVILINK_FC_LOG = 39
+AVILINK_GPS_RAW_PKT_LEN =  40
 AVILINK_COMPUTER_MODULE_STATUS_PKT_ID = 50
 
 @attr.s
@@ -492,6 +503,124 @@ class Monitor:
 							payload)
 		return final_packet, length
 
+	ext_logger_status_cnt = 0
+	def pack_logger_status(self,
+							comonpent_id,
+							device_id,
+							size,
+							section_num,
+							usage_percentage
+							):
+		self.ext_logger_status_cnt+=1
+		if self.ext_logger_status_cnt >255:
+			self.ext_logger_status_cnt = 0
+		
+
+		payload = bytearray(pack("<BIHH",
+								comonpent_id,
+								size,
+								section_num,
+								usage_percentage))
+
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_BROADCAST,
+							len(payload), 
+							comonpent_id, 
+							AVILINK_COMPONENT_ID_AVICON, 
+							AVILINK_lOGGER_STATUS_ID,
+							self.ext_logger_status_cnt, 
+							payload)
+		return final_packet, length
+
+	logger_info_cmd_cnt = 0
+	def pack_logger_info_cmd(self,
+								comonpent_id,
+								section_number,
+								trigger
+								):
+
+
+		self.logger_info_cmd_cnt+=1
+		if self.logger_info_cmd_cnt >255:
+			self.logger_info_cmd_cnt = 0
+		
+
+		payload = bytearray(pack("<IB",
+								section_number,
+								trigger))
+
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_COMMAND,
+							len(payload), 
+							comonpent_id, 
+							AVILINK_COMPONENT_ID_AVICON, 
+							AVILINK_CMD_LOGGER_INFO_ID,
+							self.logger_info_cmd_cnt, 
+							payload)
+		return final_packet, length
+
+	ext_flash_erase_cnt = 0
+	def pack_ext_flash_erase_cmd(self,
+								comonpent_id,
+								device_id
+								):
+
+
+		self.ext_flash_erase_cnt+=1
+		if self.ext_flash_erase_cnt >255:
+			self.ext_flash_erase_cnt = 0
+		
+
+		payload = bytearray(pack("<BBBB",
+								device_id,
+								device_id,
+								device_id,
+								device_id))
+
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_COMMAND,
+							len(payload), 
+							comonpent_id, 
+							AVILINK_COMPONENT_ID_AVICON, 
+							AVILINK_CMD_EXT_FLASH_ERASE_ID,
+							self.ext_flash_erase_cnt, 
+							payload)
+		return final_packet, length
+
+	pack_cmd_request_fc_ver_and_id_cnt = 0
+	def pack_cmd_request_fc_ver_and_id(self, comonpent_id,type ):
+		self.pack_cmd_request_fc_ver_and_id_cnt+=1
+		if self.pack_cmd_request_fc_ver_and_id_cnt >255:
+			self.pack_cmd_request_fc_ver_and_id_cnt = 0
+			
+
+		payload = bytearray(pack("<I", type))
+
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_COMMAND,
+							len(payload), 
+							comonpent_id, 
+							AVILINK_COMPONENT_ID_AVICON, 
+							AVILINK_CMD_REQUEST_FC_VER_AND_ID,
+							self.pack_cmd_request_fc_ver_and_id_cnt, 
+							payload)
+		return final_packet, length
+
+	pack_firmware_update_request_cnt = 0
+	def pack_firmware_update_request(self,comonpent_id,key):
+
+		self.pack_firmware_update_request_cnt+=1
+		if self.pack_firmware_update_request_cnt >255:
+			self.pack_firmware_update_request_cnt = 0
+			
+
+		payload = bytearray(pack("<I",key))
+
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_COMMAND,
+							len(payload), 
+							comonpent_id, 
+							AVILINK_COMPONENT_ID_AVICON, 
+							AVILINK_REQ_FW_UPDATE_ID,
+							self.pack_firmware_update_request_cnt, 
+							payload)
+		return final_packet, length
+
 
 	def decode_gps_status(self, packet):
 		if isinstance(packet,AviLinkPacket) is not True:
@@ -522,3 +651,53 @@ class Monitor:
 		if isinstance(packet,AviLinkPacket) is not True:
 			print("wrong type!")
 		return packet
+
+	def decode_bc_logger_section_lines_data(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		return unpack("<HffffffffffffffffffffffffffffffffffffffffffffffffffH",packet.payload)
+
+	def decode_logger_status(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		return unpack("<BIHH",packet.payload)
+
+	def decode_fc_log(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		return unpack("<Ifffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",packet.payload)
+
+	def decode_resp_request_fc_ver_and_id(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		print("pkt len:",packet.length)
+		return unpack("<B40s40s22s8s",packet.payload)
+
+	def decode_firmware_update_request(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		return unpack("<I",packet.payload)
+
+	def decode_response_firmware_status(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		print("p:", binascii.hexlify(packet.payload))
+		return unpack("<II392s",packet.payload)
+
+	def decode_firmware_transfer_init(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		
+		return unpack("<II",packet.payload)
+	
+	
+	def decode_firmware_transfer_payload(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+
+		return unpack("<I2048s")
+
+	def decode_resp_param(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		return unpack("<IHBB",packet.payload)
