@@ -20,8 +20,8 @@ conf = configuration.avicon_computer()
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
 
-os.system('sudo systemctl restart video_streaming_webcam.service')
-os.system('sudo systemctl restart video_streaming.service')
+# os.system('sudo systemctl restart video_streaming_webcam.service')
+# os.system('sudo systemctl restart video_streaming.service')
 
 GPIO.setmode(GPIO.BCM)
 GPIO_PIN_CM = 12
@@ -151,20 +151,20 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
     elif resolution ==5:
         replace_line('/dev/shm/configuration', 12, '-w 320\n')
         replace_line('/dev/shm/configuration', 13, '-h 240\n')
-    os.system('sudo systemctl restart video_streaming.service')
+    # os.system('sudo systemctl restart video_streaming.service')
 
     # reset camera
     # 0: NONE
     # 1: RGB
     # 2: THERMAL
     # 3: BOTH
-    if reset_cam ==1:
-        os.system('sudo systemctl restart video_streaming.service')
-    elif reset_cam ==2:
-        os.system('sudo systemctl restart video_streaming_webcam.service')
-    elif reset_cam ==3:
-        os.system('sudo systemctl restart video_streaming_webcam.service')
-        os.system('sudo systemctl restart video_streaming.service')
+    # if reset_cam ==1:
+    #     os.system('sudo systemctl restart video_streaming.service')
+    # elif reset_cam ==2:
+    #     os.system('sudo systemctl restart video_streaming_webcam.service')
+    # elif reset_cam ==3:
+    #     os.system('sudo systemctl restart video_streaming_webcam.service')
+    #     os.system('sudo systemctl restart video_streaming.service')
 
 def replace_line(file_name, line_num, text):
     lines = open(file_name, 'r').readlines()
@@ -276,6 +276,8 @@ with serial.Serial('/dev/ttyS0', 460800) as ser:
                         print("display id(base10):", display_id_int)
                         print("display id(base36):", base36encode(display_id_int))
                         print("display id(numpy base36):", base_repr(display_id_int, 36))
+
+
                         got_resp = True
 
 # start serial port service
@@ -321,6 +323,13 @@ else:
     udp_client1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     udp_client1_address = ('localhost', serial_port_addr)
 
+
+os.system('sudo chmod u+x /dev/shm/configuration')
+replace_line('/dev/shm/configuration', 27, str(core_id_int)+"\n")
+replace_line('/dev/shm/configuration', 28, base36encode(core_id_int)+"\n")
+replace_line('/dev/shm/configuration', 29,  str(display_id_int)+"\n")
+replace_line('/dev/shm/configuration', 30,  base36encode(display_id_int)+"\n")
+                        
 # start mqtt service
 mqtt_client1 = mqtt.Client(conf.device_name)
 mqtt_client1.username_pw_set(username=conf.device_name,password=conf.device_name)
@@ -386,8 +395,8 @@ def listening_from_clients(client):
             if not mqtt_client1.server_alive:
                 GPIO.output(GPIO_PIN_MQ, False)
                 print('server_timout or dead or internet lost')
-                os.system('sudo systemctl restart video_streaming_webcam.service')
-                os.system('sudo systemctl restart video_streaming.service')
+                # os.system('sudo systemctl restart video_streaming_webcam.service')
+                # os.system('sudo systemctl restart video_streaming.service')
                 # os.system('sudo systemctl restart avision.service')s
                 os.system('sudo systemctl restart mqtt_avicon.service')
             client.server_alive = False

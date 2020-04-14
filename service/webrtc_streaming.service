@@ -1,0 +1,18 @@
+[Unit]
+Description= webrtc streaming service
+Require=create_configuration.service
+After=create_configuration.service
+[Service]
+Type=idle
+ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/avilon_streamer/rk3399-video-to-janus  \
+ -fr $(sed -n '37p' /dev/shm/configuration) \
+ -r $(sed -n '38p' /dev/shm/configuration) \
+ -pub $(sed -n '39p' /dev/shm/configuration) \
+ -room $(sed -n '30p' /dev/shm/configuration) \
+ -pin $(sed -n '29p' /dev/shm/configuration)"
+Restart=always
+RestartSec=3s
+[Install]
+WantedBy=multi-user.target
+
+

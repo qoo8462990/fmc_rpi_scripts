@@ -1,0 +1,3 @@
+[submodule "rk3399-video-to-janus"]
+	path = rk3399-video-to-janus
+	url = https://qoo8462990@bitbucket.org/wattanakorn/rk3399-video-to-janus.git

@@ -40,20 +40,28 @@ sudo systemctl enable service_check.service
 # sudo systemctl daemon-reload
 # sudo systemctl start 4g_ppp_replace.service
 # sudo systemctl enable 4g_ppp_replace.service
-echo "depply video_streaming..."
-sudo systemctl stop video_streaming.service
-sudo cp ./video_streaming.service /lib/systemd/system/video_streaming.service
-sudo chmod 644 /lib/systemd/system/video_streaming.service
+# echo "depply video_streaming..."
+# sudo systemctl stop video_streaming.service
+# sudo cp ./video_streaming.service /lib/systemd/system/video_streaming.service
+# sudo chmod 644 /lib/systemd/system/video_streaming.service
+# sudo systemctl daemon-reload
+# sudo systemctl start video_streaming.service
+# sudo systemctl enable video_streaming.service
+# echo "depply video_webcam_streaming..."
+# sudo systemctl stop video_streaming_webcam.service
+# sudo cp ./video_streaming_webcam.service /lib/systemd/system/video_streaming_webcam.service
+# sudo chmod 644 /lib/systemd/system/video_streaming_webcam.service
+# sudo systemctl daemon-reload
+# sudo systemctl start video_streaming_webcam.service
+# sudo systemctl enable video_streaming_webcam.service
+
+echo "depply webrtc_streaming..."
+sudo systemctl stop webrtc_streaming.service
+sudo cp ./webrtc_streaming.service /lib/systemd/system/webrtc_streaming.service
+sudo chmod 644 /lib/systemd/system/webrtc_streaming.service
 sudo systemctl daemon-reload
-sudo systemctl start video_streaming.service
-sudo systemctl enable video_streaming.service
-echo "depply video_webcam_streaming..."
-sudo systemctl stop video_streaming_webcam.service
-sudo cp ./video_streaming_webcam.service /lib/systemd/system/video_streaming_webcam.service
-sudo chmod 644 /lib/systemd/system/video_streaming_webcam.service
-sudo systemctl daemon-reload
-sudo systemctl start video_streaming_webcam.service
-sudo systemctl enable video_streaming_webcam.service
+sudo systemctl start webrtc_streaming.service
+sudo systemctl enable webrtc_streaming.service
 
 echo "depply rtk_rover_correction..."
 sudo systemctl stop rtk_rover_correction.service
