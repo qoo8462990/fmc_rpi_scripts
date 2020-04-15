@@ -63,6 +63,7 @@ def get_utc_time():
 def on_subscribe(client, userdata, mid, granted_qos):
     GPIO.output(GPIO_PIN_CM, True)
     print("subcribe : ", client,userdata,mid,granted_qos)
+    os.system('sudo systemctl start webrtc_streaming.service')    
     
                         
 def rtk_correction_base_setting(rtk_base_info):
@@ -282,6 +283,7 @@ with serial.Serial('/dev/ttyS0', 460800) as ser:
 
 # start serial port service
 os.system('sudo systemctl restart serial_port.service')
+time.sleep(1)
 
 # start internal commmunication service
 if conf.is_unix_udp:
@@ -397,7 +399,8 @@ def listening_from_clients(client):
                 print('server_timout or dead or internet lost')
                 # os.system('sudo systemctl restart video_streaming_webcam.service')
                 # os.system('sudo systemctl restart video_streaming.service')
-                # os.system('sudo systemctl restart avision.service')s
+                # os.system('sudo systemctl restart avision.service')
+                os.system('sudo systemctl stop webrtc_streaming.service')
                 os.system('sudo systemctl restart mqtt_avicon.service')
             client.server_alive = False
 

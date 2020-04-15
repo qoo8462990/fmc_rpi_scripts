@@ -12,6 +12,13 @@ sudo chmod 644 /lib/systemd/system/create_configuration.service
 sudo systemctl daemon-reload
 sudo systemctl start create_configuration.service
 sudo systemctl enable create_configuration.service
+echo "depply serial_port..."
+sudo systemctl stop serial_port.service
+sudo cp ./serial_port.service /lib/systemd/system/serial_port.service
+sudo chmod 644 /lib/systemd/system/serial_port.service
+sudo systemctl daemon-reload
+sudo systemctl stop serial_port.service
+sudo systemctl enable serial_port.service
 echo "depply mqtt_avicon..."
 sudo systemctl stop mqtt_avicon.service
 sudo cp ./mqtt_avicon.service /lib/systemd/system/mqtt_avicon.service
@@ -19,13 +26,6 @@ sudo chmod 644 /lib/systemd/system/mqtt_avicon.service
 sudo systemctl daemon-reload
 sudo systemctl start mqtt_avicon.service
 sudo systemctl enable mqtt_avicon.service
-echo "depply serial_port..."
-sudo systemctl stop serial_port.service
-sudo cp ./serial_port.service /lib/systemd/system/serial_port.service
-sudo chmod 644 /lib/systemd/system/serial_port.service
-sudo systemctl daemon-reload
-sudo systemctl start serial_port.service
-sudo systemctl enable serial_port.service
 echo "depply service_check..."
 sudo systemctl stop service_check.service
 sudo cp ./service_check.service /lib/systemd/system/service_check.service

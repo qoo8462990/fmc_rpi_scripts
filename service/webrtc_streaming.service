@@ -4,12 +4,16 @@ Require=create_configuration.service
 After=create_configuration.service
 [Service]
 Type=idle
-ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/avilon_streamer/rk3399-video-to-janus  \
- -fr $(sed -n '37p' /dev/shm/configuration) \
- -r $(sed -n '38p' /dev/shm/configuration) \
- -pub $(sed -n '39p' /dev/shm/configuration) \
+ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/rk3399-video-to-janus/rk3399-video-to-janus  \
+ -ip $(sed -n '37p' /dev/shm/configuration) \
+ -id $(sed -n '38p' /dev/shm/configuration) \
+ -fr $(sed -n '38p' /dev/shm/configuration) \
+ -r $(sed -n '39p' /dev/shm/configuration) \
+ -pub $(sed -n '40p' /dev/shm/configuration) \
+ -br $(sed -n '41p' /dev/shm/configuration) \
  -room $(sed -n '30p' /dev/shm/configuration) \
- -pin $(sed -n '29p' /dev/shm/configuration)"
+ -pin $(sed -n '29p' /dev/shm/configuration) \
+ -rec $(sed -n '42p' /dev/shm/configuration)"
 Restart=always
 RestartSec=3s
 [Install]
