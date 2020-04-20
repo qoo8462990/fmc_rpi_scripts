@@ -35,11 +35,13 @@ display id base36
 
 //////WebRTC Configuration//////
 104.199.202.23
-30
+123
+60
 720
 5
 2000000
 true
+2000ms
 
 
 

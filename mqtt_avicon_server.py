@@ -327,11 +327,18 @@ else:
 
 
 os.system('sudo chmod u+x /dev/shm/configuration')
+# base10 core id
 replace_line('/dev/shm/configuration', 27, str(core_id_int)+"\n")
+# base36 core id
 replace_line('/dev/shm/configuration', 28, base36encode(core_id_int)+"\n")
+# base10 display id
 replace_line('/dev/shm/configuration', 29,  str(display_id_int)+"\n")
+# base36 display id
 replace_line('/dev/shm/configuration', 30,  base36encode(display_id_int)+"\n")
-                        
+# # webrtc room id
+# replace_line('/dev/shm/configuration', 31, str(core_id_int)[0:9]+"\n")
+# print(str(core_id_int)[0:9])
+
 # start mqtt service
 mqtt_client1 = mqtt.Client(conf.device_name)
 mqtt_client1.username_pw_set(username=conf.device_name,password=conf.device_name)
