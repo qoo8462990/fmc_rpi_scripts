@@ -126,14 +126,28 @@ def rtk_correction_base_setting(rtk_base_info):
     os.system('sudo systemctl stop rtk_rover_correction.service')
         
 def camera_setting(resolution, reserved1, reserved2, reset_cam):
-    # resolution
+
+    # webrtc resolution setting
+    print(resolution)
+    os.system('sudo chmod u+x /dev/shm/configuration')
+    if resolution == 0:
+        replace_line('/dev/shm/configuration', 38, '30\n')
+        replace_line('/dev/shm/configuration', 39, '1080\n')
+    elif resolution ==1:
+        replace_line('/dev/shm/configuration', 38, '60\n')
+        replace_line('/dev/shm/configuration', 39, '720\n')
+    elif resolution ==2:
+        replace_line('/dev/shm/configuration', 38, '60\n')
+        replace_line('/dev/shm/configuration', 39, '480\n')
+    os.system('sudo systemctl restart webrtc_streaming.service')
+
+    # rtmp resolution setting
     # 0: 1920x1080 partial
     # 1: 1440x1080 partial
     # 2: 1640x1324 full
     # 3: 1280x720 full
     # 4: 640x480 full
-    print(resolution)
-    os.system('sudo chmod u+x /dev/shm/configuration')
+
     if resolution == 0:
         replace_line('/dev/shm/configuration', 12, '-w 1640\n')
         replace_line('/dev/shm/configuration', 13, '-h 1232\n')
@@ -181,7 +195,7 @@ def on_message(client, userdata, message):
         client.server_alive = True
 
         # print('latency:',abs(client.server_latency))
-    elif message.topic == 'Security/mqtt_server/'+conf.device_name+'/avilink':
+    elif message.topic == 'Security/mqtt_server/'+mqtt_username+'/avilink':
         # decode message from app
         for b in message.payload:
             if avi.decode(packet,b) == True:
@@ -332,16 +346,18 @@ replace_line('/dev/shm/configuration', 27, str(core_id_int)+"\n")
 # base36 core id
 replace_line('/dev/shm/configuration', 28, base36encode(core_id_int)+"\n")
 # base10 display id
-replace_line('/dev/shm/configuration', 29,  str(display_id_int)+"\n")
+replace_line('/dev/shm/configuration', 29, str(display_id_int)+"\n")
 # base36 display id
-replace_line('/dev/shm/configuration', 30,  base36encode(display_id_int)+"\n")
+replace_line('/dev/shm/configuration', 30, base36encode(display_id_int)+"\n")
 # # webrtc room id
 # replace_line('/dev/shm/configuration', 31, str(core_id_int)[0:9]+"\n")
 # print(str(core_id_int)[0:9])
 
+mqtt_username = 'avicon'+base36encode(display_id_int)
+
 # start mqtt service
-mqtt_client1 = mqtt.Client(conf.device_name)
-mqtt_client1.username_pw_set(username=conf.device_name,password=conf.device_name)
+mqtt_client1 = mqtt.Client(mqtt_username)
+mqtt_client1.username_pw_set(username=mqtt_username,password=base36encode(core_id_int))
 mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/key/'+conf.broker_address+'.crt')
 mqtt_client1.on_message = on_message
 mqtt_client1.on_subscribe = on_subscribe
@@ -351,7 +367,7 @@ except:
     os.system('sudo systemctl restart mqtt_avicon.service')
     print('connection failed')
 
-mqtt_client1.subscribe("Security/mqtt_server/"+conf.device_name+"/avilink")
+mqtt_client1.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink")
 # mqtt_client1.subscribe("Security/landing_platform")
 mqtt_client1.subscribe("Security/system_info/time")
 
@@ -391,7 +407,7 @@ def listening_from_clients(client):
             # print(binascii.hexlify(client.rx_buffer))
             GPIO.output(GPIO_PIN_MQ, True)
 
-            client.publish(topic="Security/"+conf.device_name+"/mqtt_server/avilink", payload=client.rx_buffer, qos=0, retain=False)
+            client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink", payload=client.rx_buffer, qos=0, retain=False)
             client.rx_buffer = bytearray()
             client.num_of_bytes = 0
 
