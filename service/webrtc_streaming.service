@@ -6,7 +6,7 @@ After=create_configuration.service
 Type=idle
 ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/rk3399-video-to-janus/rk3399-video-to-janus  \
  -room $(sed -n '30p' /dev/shm/configuration) \
- -pin  $(sed -n '29p' /dev/shm/configuration) \
+ -pin  $(sed -n '30p' /dev/shm/configuration) \
  -userid $(sed -n '30p' /dev/shm/configuration) \
  -ip   $(sed -n '37p' /dev/shm/configuration) \
  -d    $(sed -n '30p' /dev/shm/configuration) \
