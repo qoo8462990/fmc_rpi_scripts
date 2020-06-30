@@ -3,6 +3,7 @@ sudo systemctl status serial_port.service
 sudo systemctl status service_check.service
 # sudo systemctl status video_streaming.service
 # sudo systemctl status video_streaming_webcam.service
+sudo systemctl status video_player.service
 sudo systemctl status rtk_rover_correction.service
 sudo systemctl status ntrip_client.service
 sudo systemctl status webrtc_streaming.service

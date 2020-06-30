@@ -55,6 +55,14 @@ sudo systemctl enable service_check.service
 # sudo systemctl start video_streaming_webcam.service
 # sudo systemctl enable video_streaming_webcam.service
 
+echo "depply video_player..."
+sudo systemctl stop video_player.service
+sudo cp ./video_player.service /lib/systemd/system/video_player.service
+sudo chmod 644 /lib/systemd/system/video_player.service
+sudo systemctl daemon-reload
+sudo systemctl start video_player.service
+sudo systemctl enable video_player.service
+
 echo "depply webrtc_streaming..."
 sudo systemctl stop webrtc_streaming.service
 sudo cp ./webrtc_streaming.service /lib/systemd/system/webrtc_streaming.service
