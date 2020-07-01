@@ -353,7 +353,12 @@ replace_line('/dev/shm/configuration', 30, base36encode(display_id_int)+"\n")
 # replace_line('/dev/shm/configuration', 31, str(core_id_int)[0:9]+"\n")
 # print(str(core_id_int)[0:9])
 
-mqtt_username = 'avicon'+base36encode(display_id_int)
+f=open('/home/pi/fmc_rpi_scripts/configuration')
+lines=f.readlines()
+
+_device_name = lines[0].split('\n')
+
+mqtt_username = _device_name[0]+base36encode(display_id_int)
 
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username)
