@@ -16,6 +16,9 @@ import atexit
 import os 
 from numpy import base_repr
 
+IMEI_TRY_TIME = 10
+CIMI_TRY_TIME = 5
+
 conf = configuration.avicon_computer()
 avi = avilink.Monitor() 
 packet = avilink.AviLinkPacket()
@@ -90,61 +93,61 @@ else:
     client1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     client1_address = ('localhost', mqtt_avicon_addr)
 
-print("start running!")
-with serial.Serial('/dev/ttyS0', 460800) as ser:
-    param_id = 0
-    param_type = 4
-    ack = 0
-    _payload,length = avi.pack_cmd_request_fc_ver_and_id(avilink.AVILINK_COMPONENT_ID_APP, 1 )
-    print(_payload)
-    ser.write(_payload)
-    start_time = 0
+# print("start running!")
+# with serial.Serial('/dev/ttyS0', 460800) as ser:
+#     param_id = 0
+#     param_type = 4
+#     ack = 0
+#     _payload,length = avi.pack_cmd_request_fc_ver_and_id(avilink.AVILINK_COMPONENT_ID_APP, 1 )
+#     print(_payload)
+#     ser.write(_payload)
+#     start_time = 0
 
-    got_resp = False
-    param_counts = 0
-    while not got_resp:
+#     got_resp = False
+#     param_counts = 0
+#     while not got_resp:
 
-        if (time.time() - start_time ) >0.05:
-            start_time = time.time()
-            ser.write(_payload)
-            print("resending...")
+#         if (time.time() - start_time ) >0.05:
+#             start_time = time.time()
+#             ser.write(_payload)
+#             print("resending...")
 
-        bs = ser.read(ser.in_waiting)
-        for b in bs:
-            if avi.decode(packet, b) == True:
-                # print("got it",packet)
-                if packet.op == avilink.AVILINK_OPERATION_RESPONSE:
+#         bs = ser.read(ser.in_waiting)
+#         for b in bs:
+#             if avi.decode(packet, b) == True:
+#                 # print("got it",packet)
+#                 if packet.op == avilink.AVILINK_OPERATION_RESPONSE:
                     
-                    if packet.id == avilink.AVILINK_CMD_REQUEST_FC_VER_AND_ID:
-                        print("got it")
-                        firmware_ver = []
-                        core_id = []
-                        display_id = []
-                        ack,firmware_ver,boot_ver,core_id,display_id= avi.decode_resp_request_fc_ver_and_id(packet) 
-                        print("ack:", ack)
-                        print("firmware_ver:",firmware_ver )
-                        print("boot ver:",boot_ver)
-                        print("core_id:", binascii.hexlify(core_id) )
-                        print("display_id:",binascii.hexlify(display_id) )
+#                     if packet.id == avilink.AVILINK_CMD_REQUEST_FC_VER_AND_ID:
+#                         print("got it")
+#                         firmware_ver = []
+#                         core_id = []
+#                         display_id = []
+#                         ack,firmware_ver,boot_ver,core_id,display_id= avi.decode_resp_request_fc_ver_and_id(packet) 
+#                         print("ack:", ack)
+#                         print("firmware_ver:",firmware_ver )
+#                         print("boot ver:",boot_ver)
+#                         print("core_id:", binascii.hexlify(core_id) )
+#                         print("display_id:",binascii.hexlify(display_id) )
 
-                        firmware_ver_str  = firmware_ver.decode('utf-8')
-                        boot_ver_str  = boot_ver.decode('utf-8')
+#                         firmware_ver_str  = firmware_ver.decode('utf-8')
+#                         boot_ver_str  = boot_ver.decode('utf-8')
 
-                        print("firmware_ver:",firmware_ver_str )
-                        print("boot ver:",boot_ver_str)
+#                         print("firmware_ver:",firmware_ver_str )
+#                         print("boot ver:",boot_ver_str)
                         
-                        display_id_int  = int.from_bytes( display_id, byteorder='little', signed=False )
-                        core_id_int  = int.from_bytes( core_id, byteorder='little', signed=False )
-                        print("order is LSB")
-                        print("core id(hex):", hex(core_id_int),"len:",len(core_id))
-                        print("core id(base10):", core_id_int)
-                        print("core id(base36):", base36encode(core_id_int))
-                        print("core id(base36 numpy)", base_repr(core_id_int, 36))
-                        print("display id(hex):", hex(display_id_int),"len:",len(display_id))
-                        print("display id(base10):", display_id_int)
-                        print("display id(base36):", base36encode(display_id_int))
-                        print("display id(numpy base36):", base_repr(display_id_int, 36))
-                        got_resp = True
+#                         display_id_int  = int.from_bytes( display_id, byteorder='little', signed=False )
+#                         core_id_int  = int.from_bytes( core_id, byteorder='little', signed=False )
+#                         print("order is LSB")
+#                         print("core id(hex):", hex(core_id_int),"len:",len(core_id))
+#                         print("core id(base10):", core_id_int)
+#                         print("core id(base36):", base36encode(core_id_int))
+#                         print("core id(base36 numpy)", base_repr(core_id_int, 36))
+#                         print("display id(hex):", hex(display_id_int),"len:",len(display_id))
+#                         print("display id(base10):", display_id_int)
+#                         print("display id(base36):", base36encode(display_id_int))
+#                         print("display id(numpy base36):", base_repr(display_id_int, 36))
+#                         got_resp = True
 
 while True:
     try:
@@ -296,10 +299,18 @@ def serial_wifi_sending():
 
     tic = 0
     toc = 0
+    f=open('/dev/shm/configuration')
+    lines=f.readlines()
+    core_id_36 = lines[28].split('\n')
+    display_id_36 = lines[30].split('\n')
+    firmware_ver_str = lines[31].split('\n')
+    boot_ver_str = lines[32].split('\n')
+
     while True:
         # internet_lost_handle
         toc = get_utc_time()
         if (toc - tic) > 10000: 
+            print(lines[28].split('\n'),lines[30].split('\n'))
 
             # closing led while data idle @tx rx
             GPIO.output(GPIO_PIN_U1_TX, False)
@@ -333,10 +344,10 @@ def serial_wifi_sending():
                                                 " ",
                                                 " ",
                                                 measure_temp(),
-                                                firmware_ver_str,
-                                                boot_ver_str,
-                                                base_repr(core_id_int, 36),
-                                                base_repr(display_id_int, 36))
+                                                firmware_ver_str[0],
+                                                boot_ver_str[0],
+                                                core_id_36[0],
+                                                display_id_36[0])
 
                     # # route internet status to flight control
                     # # ser.write(send_buff)
@@ -371,16 +382,19 @@ def serial_4g_send_at():
         # internet_lost_handle
         toc = get_utc_time()
         if (toc - tic) > 10000: 
-
-            ser_try_4G_port1.write(bytes(b'AT+CSQ\r'))
-            ser_try_4G_port1.write(bytes(b'AT+CPIN?\r'))
-         
-            # closing led while data idle @tx rx
-            GPIO.output(GPIO_PIN_U1_TX, False)
-            GPIO.output(GPIO_PIN_U1_RX, False)
-         
-
-            tic = get_utc_time()
+            try:
+                ser_try_4G_port1.write(bytes(b'AT+CSQ\r'))
+                ser_try_4G_port1.write(bytes(b'AT+CPIN?\r'))
+                # closing led while data idle @tx rx
+                GPIO.output(GPIO_PIN_U1_TX, False)
+                GPIO.output(GPIO_PIN_U1_RX, False)
+                tic = get_utc_time()
+            except SerialException:
+                if conf.enable_4g_reconnect:
+                    os.system('sudo reboot')
+                else:
+                    os.system('sudo systemctl restart mqtt_avicon.service')
+                    os.system('sudo systemctl stop serial_port.service')
         
 def serial_4g_receive():
 
@@ -408,7 +422,7 @@ def serial_4g_receive():
         print(try_times,at_command)
 
         at_command_info = at_command.split( )
-        if try_times > 20:
+        if try_times > IMEI_TRY_TIME:
             print("ME ERROR")
             ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
             if conf.enable_4g_reconnect:
@@ -445,8 +459,8 @@ def serial_4g_receive():
 
         print(try_times,at_command)
         at_command_info = at_command.split( )
-        if try_times > 20:
-            print("ME ERROR")
+        if try_times > CIMI_TRY_TIME:
+            print("SIM ERROR")
             ser_try_4G_port1.write(bytes(b'AT+QPOWD\r'))
             if conf.enable_4g_reconnect:
                 os.system('sudo reboot')
@@ -469,6 +483,13 @@ def serial_4g_receive():
             ser_try_4G_port1.flush()
             try_times = try_times+1
         pass
+
+    f=open('/dev/shm/configuration')
+    lines=f.readlines()
+    core_id_36 = lines[28].split('\n')
+    display_id_36 = lines[30].split('\n')
+    firmware_ver_str = lines[31].split('\n')
+    boot_ver_str = lines[32].split('\n')
 
     # start 4g signal
     while True: 
@@ -505,10 +526,10 @@ def serial_4g_receive():
                                             IMEI,
                                             CIMI,
                                             measure_temp(),
-                                            firmware_ver_str,
-                                            boot_ver_str,
-                                            base_repr(core_id_int, 36),
-                                            base_repr(display_id_int, 36))
+                                            firmware_ver_str[0],
+                                            boot_ver_str[0],
+                                            core_id_36[0],
+                                            display_id_36[0])
                 # route internet status to flight control
 
                 if conf.is_unix_udp:

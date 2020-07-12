@@ -29,8 +29,8 @@ core id base10
 core id base36
 display id base10
 display id base36
-
-
+firmware_ver_str
+boot_ver_str
 
 
 //////WebRTC Configuration//////

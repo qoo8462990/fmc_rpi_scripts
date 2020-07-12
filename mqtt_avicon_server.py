@@ -238,6 +238,22 @@ def on_message(client, userdata, message):
         print("message topic: ", message.topic)
 
 with serial.Serial('/dev/ttyS0', 460800) as ser:
+
+    got_heartbeat = False
+    while not got_heartbeat:
+
+        bs = ser.read(ser.in_waiting)
+        for b in bs:
+            if avi.decode(packet, b) == True:
+                if packet.op == avilink.AVILINK_OPERATION_BROADCAST:
+                    if packet.id == avilink.AVILINK_HEARTBEAT_PKT_ID:
+                        print("got heartbeat")
+
+                        system_time, state,  error, uav_type= avi.decode_heartbeat(packet) 
+
+                        print("heartbeat state:",system_time, state,  error, uav_type)
+                        got_heartbeat = True
+
     param_id = 0
     param_type = 4
     ack = 0
@@ -246,9 +262,8 @@ with serial.Serial('/dev/ttyS0', 460800) as ser:
     ser.write(_payload)
     start_time = 0
 
-    got_resp = False
-    param_counts = 0
-    while not got_resp:
+    got_fc_ver_resp = False
+    while not got_fc_ver_resp :
 
         if (time.time() - start_time ) >0.05:
             start_time = time.time()
@@ -262,7 +277,7 @@ with serial.Serial('/dev/ttyS0', 460800) as ser:
                 if packet.op == avilink.AVILINK_OPERATION_RESPONSE:
                     
                     if packet.id == avilink.AVILINK_CMD_REQUEST_FC_VER_AND_ID:
-                        print("got it")
+                        print("got fc version")
                         firmware_ver = []
                         core_id = []
                         display_id = []
@@ -293,7 +308,9 @@ with serial.Serial('/dev/ttyS0', 460800) as ser:
                         print("display id(numpy base36):", base_repr(display_id_int, 36))
 
 
-                        got_resp = True
+                        got_fc_ver_resp = True
+
+                
 
 # start serial port service
 os.system('sudo systemctl restart serial_port.service')
@@ -349,6 +366,8 @@ replace_line('/dev/shm/configuration', 28, base36encode(core_id_int)+"\n")
 replace_line('/dev/shm/configuration', 29, str(display_id_int)+"\n")
 # base36 display id
 replace_line('/dev/shm/configuration', 30, base36encode(display_id_int)+"\n")
+replace_line('/dev/shm/configuration', 31, firmware_ver_str+"\n")
+replace_line('/dev/shm/configuration', 32, boot_ver_str+"\n")
 # # webrtc room id
 # replace_line('/dev/shm/configuration', 31, str(core_id_int)[0:9]+"\n")
 # print(str(core_id_int)[0:9])
@@ -358,7 +377,13 @@ lines=f.readlines()
 
 _device_name = lines[0].split('\n')
 
-mqtt_username = _device_name[0]+base36encode(display_id_int)
+if uav_type == 0 or uav_type == 1: # heli and drone series
+   mqtt_username = 'avicon'+base36encode(display_id_int)
+   print("Recognize device as Drone series")
+
+elif uav_type == 2: # heli and drone series
+   mqtt_username = 'rovicon'+base36encode(display_id_int)
+   print("Recognize device as Rover series")
 
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username)
@@ -369,6 +394,7 @@ mqtt_client1.on_subscribe = on_subscribe
 try:
     mqtt_client1.connect(conf.broker_address, conf.port,keepalive=20) #connect to broker
 except:
+    time.sleep(10)
     os.system('sudo systemctl restart mqtt_avicon.service')
     print('connection failed')
 
