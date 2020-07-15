@@ -45,8 +45,9 @@ true
 
 
 
-
-
+//////Audio Control Setting//////
+audio_control_type=0
+audio_play_file=
 
 
 

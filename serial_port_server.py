@@ -56,7 +56,7 @@ def measure_temp():
 # start internal commmunication service
 if conf.is_unix_udp:
     # Create serial port rx
-    server_address = '/dev/shm/serial_server'
+    server_address = '/dev/shm/configuration/serial_server'
     # Make sure the socket does not already exist
     try:
         os.unlink(server_address)
@@ -72,7 +72,7 @@ if conf.is_unix_udp:
     
     # serial port tx to mqtt avicon 
     client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    client1_address = '/dev/shm/mqtt_avicon_server'
+    client1_address = '/dev/shm/configuration/mqtt_avicon_server'
     try:
         client1.connect(client1_address)
     except socket.error as msg:
@@ -299,7 +299,7 @@ def serial_wifi_sending():
 
     tic = 0
     toc = 0
-    f=open('/dev/shm/configuration')
+    f=open('/dev/shm/configuration/configuration')
     lines=f.readlines()
     core_id_36 = lines[28].split('\n')
     display_id_36 = lines[30].split('\n')
@@ -484,7 +484,7 @@ def serial_4g_receive():
             try_times = try_times+1
         pass
 
-    f=open('/dev/shm/configuration')
+    f=open('/dev/shm/configuration/configuration')
     lines=f.readlines()
     core_id_36 = lines[28].split('\n')
     display_id_36 = lines[30].split('\n')

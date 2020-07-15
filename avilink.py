@@ -58,6 +58,7 @@ AVILINK_PING_LATENCY_PKT_ID = 21
 AVILINK_SET_CAMERA_RESOLUTION_ID = 24
 AVILINK_GPS_RAW_PKT_ID = 25
 AVILINK_SET_RTK_CORRECTION_BASE_ID = 26
+AVILINK_SET_AUDIO_CONTROL_ID = 32
 AVILINK_CMD_REQUEST_FC_VER_AND_ID = 28
 AVILINK_RESP_REQUEST_FC_VER_AND_ID = 28
 AVILINK_MAG_RAW_PKT_ID = 30
@@ -503,6 +504,28 @@ class Monitor:
 							payload)
 		return final_packet, length
 
+	pack_set_audio_control_cnt = 0
+	def pack_set_audio_control_pkt(self,
+								comonpent_id,
+								ack):
+
+		self.pack_set_audio_control_cnt+=1
+		if self.pack_set_audio_control_cnt >255:
+			self.pack_set_audio_control_cnt = 0
+
+		payload = bytearray(pack("<B",
+								ack))
+
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_RESPONSE,
+							len(payload), 
+							comonpent_id, 
+							AVILINK_COMPONENT_ID_NONE, 
+							AVILINK_SET_AUDIO_CONTROL_ID,
+							self.pack_set_audio_control_cnt, 
+							payload)
+		return final_packet, length
+
+
 	ext_logger_status_cnt = 0
 	def pack_logger_status(self,
 							comonpent_id,
@@ -646,7 +669,12 @@ class Monitor:
 		if isinstance(packet,AviLinkPacket) is not True:
 			print("wrong type!")
 		return unpack("<BBBB",packet.payload)
-	
+
+	def decode_set_audio_control(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		return packet
+
 	def decode_set_rtk_correction_base(self, packet):
 		if isinstance(packet,AviLinkPacket) is not True:
 			print("wrong type!")

@@ -69,11 +69,11 @@ def on_subscribe(client, userdata, mid, granted_qos):
 def rtk_correction_base_setting(rtk_base_info):
     print(rtk_base_info)
 
-    os.system('sudo chmod u+x /dev/shm/configuration')
+    os.system('sudo chmod u+x /dev/shm/configuration/configuration')
 
     # apply avilon rtk station
     if rtk_base_info[0] != 'NA': # avilon rtk base name
-        replace_line('/dev/shm/configuration', 2, rtk_base_info[0]+"\n")
+        replace_line('/dev/shm/configuration/configuration', 2, rtk_base_info[0]+"\n")
         os.system('sudo systemctl stop ntrip_client.service')
         os.system('sudo systemctl start rtk_rover_correction.service')
         return
@@ -82,63 +82,80 @@ def rtk_correction_base_setting(rtk_base_info):
 
     # apply ntrip
     if rtk_base_info[1] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration', 3, rtk_base_info[1]+"\n")
+        replace_line('/dev/shm/configuration/configuration', 3, rtk_base_info[1]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[2] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration', 4, rtk_base_info[2]+"\n")
+        replace_line('/dev/shm/configuration/configuration', 4, rtk_base_info[2]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[3] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration', 5, rtk_base_info[3]+"\n")
+        replace_line('/dev/shm/configuration/configuration', 5, rtk_base_info[3]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[4] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration', 6, rtk_base_info[4]+"\n")
+        replace_line('/dev/shm/configuration/configuration', 6, rtk_base_info[4]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[5] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration', 7, rtk_base_info[5]+"\n")
+        replace_line('/dev/shm/configuration/configuration', 7, rtk_base_info[5]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[6] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration', 8, rtk_base_info[6]+"\n")
+        replace_line('/dev/shm/configuration/configuration', 8, rtk_base_info[6]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[7] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration', 9, rtk_base_info[7]+"\n")
+        replace_line('/dev/shm/configuration/configuration', 9, rtk_base_info[7]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
     os.system('sudo systemctl start ntrip_client.service')
     os.system('sudo systemctl stop rtk_rover_correction.service')
-        
+
+def audio_control_setting(audio_control_info):
+    print(audio_control_info)
+
+    os.system('sudo chmod u+x /dev/shm/configuration/configuration')
+    replace_line('/dev/shm/configuration/configuration', 48, "audio_control_type="+audio_control_info[0]+"\n")
+    replace_line('/dev/shm/configuration/configuration', 49, "audio_play_file="+audio_control_info[2]+"\n")
+
+    print(audio_control_info[1])
+    if audio_control_info[1] == 'start':
+        os.system('sudo systemctl restart video_player.service')
+    elif audio_control_info[1] == 'stop':
+        os.system('sudo systemctl stop video_player.service')
+    else:
+        print('Error audio control command.')
+
+
+
 def camera_setting(resolution, reserved1, reserved2, reset_cam):
 
     # webrtc resolution setting
     print(resolution)
-    os.system('sudo chmod u+x /dev/shm/configuration')
+    os.system('sudo chmod u+x /dev/shm/configuration/configuration')
     if resolution == 0:
-        replace_line('/dev/shm/configuration', 38, '30\n')
-        replace_line('/dev/shm/configuration', 39, '1080\n')
+        replace_line('/dev/shm/configuration/configuration', 38, '30\n')
+        replace_line('/dev/shm/configuration/configuration', 39, '1080\n')
     elif resolution ==1:
-        replace_line('/dev/shm/configuration', 38, '60\n')
-        replace_line('/dev/shm/configuration', 39, '720\n')
+        replace_line('/dev/shm/configuration/configuration', 38, '60\n')
+        replace_line('/dev/shm/configuration/configuration', 39, '720\n')
     elif resolution ==2:
-        replace_line('/dev/shm/configuration', 38, '60\n')
-        replace_line('/dev/shm/configuration', 39, '480\n')
+        replace_line('/dev/shm/configuration/configuration', 38, '60\n')
+        replace_line('/dev/shm/configuration/configuration', 39, '480\n')
     os.system('sudo systemctl restart webrtc_streaming.service')
 
     # rtmp resolution setting
@@ -149,23 +166,23 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
     # 4: 640x480 full
 
     if resolution == 0:
-        replace_line('/dev/shm/configuration', 12, '-w 1640\n')
-        replace_line('/dev/shm/configuration', 13, '-h 1232\n')
+        replace_line('/dev/shm/configuration/configuration', 12, '-w 1640\n')
+        replace_line('/dev/shm/configuration/configuration', 13, '-h 1232\n')
     elif resolution ==1:
-        replace_line('/dev/shm/configuration', 12, '-w 1440\n')
-        replace_line('/dev/shm/configuration', 13, '-h 1080\n')
+        replace_line('/dev/shm/configuration/configuration', 12, '-w 1440\n')
+        replace_line('/dev/shm/configuration/configuration', 13, '-h 1080\n')
     elif resolution ==2:
-        replace_line('/dev/shm/configuration', 12, '-w 1280\n')
-        replace_line('/dev/shm/configuration', 13, '-h 960\n')
+        replace_line('/dev/shm/configuration/configuration', 12, '-w 1280\n')
+        replace_line('/dev/shm/configuration/configuration', 13, '-h 960\n')
     elif resolution ==3:
-        replace_line('/dev/shm/configuration', 12, '-w 960\n')
-        replace_line('/dev/shm/configuration', 13, '-h 720\n')
+        replace_line('/dev/shm/configuration/configuration', 12, '-w 960\n')
+        replace_line('/dev/shm/configuration/configuration', 13, '-h 720\n')
     elif resolution ==4:
-        replace_line('/dev/shm/configuration', 12, '-w 640\n')
-        replace_line('/dev/shm/configuration', 13, '-h 480\n')
+        replace_line('/dev/shm/configuration/configuration', 12, '-w 640\n')
+        replace_line('/dev/shm/configuration/configuration', 13, '-h 480\n')
     elif resolution ==5:
-        replace_line('/dev/shm/configuration', 12, '-w 320\n')
-        replace_line('/dev/shm/configuration', 13, '-h 240\n')
+        replace_line('/dev/shm/configuration/configuration', 12, '-w 320\n')
+        replace_line('/dev/shm/configuration/configuration', 13, '-h 240\n')
     # os.system('sudo systemctl restart video_streaming.service')
 
     # reset camera
@@ -189,53 +206,102 @@ def replace_line(file_name, line_num, text):
     out.close()
 
 def on_message(client, userdata, message):
-    # print("message topic: ", message.topic)
-    if message.topic == 'Security/system_info/time':
+
+    topic_sub = str(message.topic)
+    topic_info = topic_sub.split('/', 10)
+    # print('MQTT: ' , topic_info)
+  
+    server_topic = '/'.join([topic_info[0], topic_info[1], topic_info[2]])
+    # print('MQTT: ' , server_topic)
+    if server_topic == 'Security/system_info/time':
         client.server_latency = get_utc_time()-int(message.payload)
         client.server_alive = True
 
-        # print('latency:',abs(client.server_latency))
-    elif message.topic == 'Security/mqtt_server/'+mqtt_username+'/avilink':
-        # decode message from app
-        for b in message.payload:
-            if avi.decode(packet,b) == True:
-                # print("print payload:", packet.payload)
-                if packet.op == avilink.AVILINK_OPERATION_COMMAND:
-                    # print("print payload:", packet.id, packet.payload)
-                    if packet.id == avilink.AVILINK_PING_LATENCY_PKT_ID:
-                        ack = avi.decode_ping_latency(packet)
-                        send_buff, length = avi.pack_ping_latency_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
-                        client.rx_buffer += send_buff
-                        client.num_of_bytes += send_buff
+        print('Server Time: ', int(message.payload) , 'Client Time: ',get_utc_time(), 'Latency: ', client.server_latency)
+        return
 
-                    elif packet.id == avilink.AVILINK_SET_CAMERA_RESOLUTION_ID:
-                        resolution, reserved1, reserved2, reset_cam = avi.decode_set_camera_resolution(packet)
-                        camera_setting(resolution, reserved1, reserved2, reset_cam)
-                        send_buff, length = avi.pack_set_camera_resolution_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
-                        client.rx_buffer += send_buff
-                        client.num_of_bytes += send_buff
+    client_topic = '/'.join([topic_info[0], topic_info[1], topic_info[2], topic_info[3]])
+    # print('MQTT: ' , client_topic)
+    if client_topic == 'Security/mqtt_server/'+mqtt_username+'/avilink':
+        link_main_type =  topic_info[4]
 
-                    elif packet.id == avilink.AVILINK_SET_RTK_CORRECTION_BASE_ID:
-                        rtk_base_info = packet.payload.decode("utf-8") .split(",")
-                        rtk_correction_base_setting(rtk_base_info)
-                        send_buff, length = avi.pack_set_rtk_correction_base_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
-                        client.rx_buffer += send_buff
-                        client.num_of_bytes += send_buff
+        if link_main_type == 'file':
+            link_file_type =  topic_info[5]
+            if len(topic_info) > 6:  # audio file transfer
+                link_file_name =  topic_info[6]
+                print('MQTT: GOT FILE TRANSFER -> ' , link_file_type , '->', link_file_name)
+                
+                # print(len(message.payload), binascii.hexlify(message.payload))
+                os.system(str('sudo chmod u+x /dev/shm/configuration/'+link_main_type+'/'+link_file_type+'/'+link_file_name))
+                f = open('/dev/shm/configuration/'+link_main_type+'/'+link_file_type+'/'+link_file_name, 'w+b')
+                f.write(message.payload)
+                f.close()
 
-                elif packet.op == avilink.AVILINK_OPERATION_RESPONSE:
-                    pass
-                elif packet.op == avilink.AVILINK_OPERATION_BROADCAST:
-                    pass
+                # response file tpye folder
+                arr = os.listdir('/dev/shm/configuration/file/'+link_file_type)
+                print(arr,str(arr))
+                client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/"+str(link_main_type)+"/"+str(link_file_type), payload=str(arr), qos=0, retain=False)
+          
+                
+            else : # audio file request
 
-                    
-        # pass through to FCU
-        if conf.is_unix_udp:
-            udp_client1.sendall(message.payload)
-        else:
-            udp_client1.sendto(message.payload,udp_client1_address)
+                # response file tpye folder
+                arr = os.listdir('/dev/shm/configuration/file/'+link_file_type)
+                print(arr,str(arr))
+                client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/"+str(link_main_type)+"/"+str(link_file_type), payload=str(arr), qos=0, retain=False)
+          
+
+        elif link_main_type == 'data':
+            link_data_type =  topic_info[5]
+            if link_data_type == 'telemetry':
+                if message.topic == 'Security/mqtt_server/'+mqtt_username+'/avilink/data/telemetry':
+                    # decode message from app
+                    for b in message.payload:
+                        if avi.decode(packet,b) == True:
+                            # print("print payload:", packet.payload)
+                            if packet.op == avilink.AVILINK_OPERATION_COMMAND:
+                                # print("print payload:", packet.id, packet.payload)
+                                if packet.id == avilink.AVILINK_PING_LATENCY_PKT_ID:
+                                    ack = avi.decode_ping_latency(packet)
+                                    send_buff, length = avi.pack_ping_latency_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
+                                    client.rx_buffer += send_buff
+                                    client.num_of_bytes += length
+
+                                elif packet.id == avilink.AVILINK_SET_CAMERA_RESOLUTION_ID:
+                                    resolution, reserved1, reserved2, reset_cam = avi.decode_set_camera_resolution(packet)
+                                    camera_setting(resolution, reserved1, reserved2, reset_cam)
+                                    send_buff, length = avi.pack_set_camera_resolution_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
+                                    client.rx_buffer += send_buff
+                                    client.num_of_bytes += length
+
+                                elif packet.id == avilink.AVILINK_SET_RTK_CORRECTION_BASE_ID:
+                                    rtk_base_info = packet.payload.decode("utf-8") .split(",")
+                                    rtk_correction_base_setting(rtk_base_info)
+                                    send_buff, length = avi.pack_set_rtk_correction_base_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
+                                    client.rx_buffer += send_buff
+                                    client.num_of_bytes += length
+
+                                elif packet.id == avilink.AVILINK_SET_AUDIO_CONTROL_ID:
+                                    audio_control_info = packet.payload.decode("utf-8") .split(",")
+                                    audio_control_setting(audio_control_info)
+
+                                    send_buff, length = avi.pack_set_audio_control_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
+                                    client.rx_buffer += send_buff
+                                    client.num_of_bytes += length
+
+                            elif packet.op == avilink.AVILINK_OPERATION_RESPONSE:
+                                pass
+                            elif packet.op == avilink.AVILINK_OPERATION_BROADCAST:
+                                pass
+                        
+                    # pass through to FCU
+                    if conf.is_unix_udp:
+                        udp_client1.sendall(message.payload)
+                    else:
+                        udp_client1.sendto(message.payload,udp_client1_address)
 
     else:
-        print("message topic: ", message.topic)
+        print("unknown message topic: ", message.topic)
 
 with serial.Serial('/dev/ttyS0', 460800) as ser:
 
@@ -319,7 +385,7 @@ time.sleep(1)
 # start internal commmunication service
 if conf.is_unix_udp:
     #create mqtt avicon udp rx
-    server_address = '/dev/shm/mqtt_avicon_server'
+    server_address = '/dev/shm/configuration/mqtt_avicon_server'
     # Make sure the socket does not already exist
     try:
         os.unlink(server_address)
@@ -335,7 +401,7 @@ if conf.is_unix_udp:
     
     #create mqtt avicon tx to serial port
     udp_client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    udp_client1_address = '/dev/shm/serial_server'
+    udp_client1_address = '/dev/shm/configuration/serial_server'
     try:
         udp_client1.connect(udp_client1_address)
     except socket.error as msg:
@@ -357,25 +423,20 @@ else:
     udp_client1_address = ('localhost', serial_port_addr)
 
 
-os.system('sudo chmod u+x /dev/shm/configuration')
+os.system('sudo chmod u+x /dev/shm/configuration/configuration')
 # base10 core id
-replace_line('/dev/shm/configuration', 27, str(core_id_int)+"\n")
+replace_line('/dev/shm/configuration/configuration', 27, str(core_id_int)+"\n")
 # base36 core id
-replace_line('/dev/shm/configuration', 28, base36encode(core_id_int)+"\n")
+replace_line('/dev/shm/configuration/configuration', 28, base36encode(core_id_int)+"\n")
 # base10 display id
-replace_line('/dev/shm/configuration', 29, str(display_id_int)+"\n")
+replace_line('/dev/shm/configuration/configuration', 29, str(display_id_int)+"\n")
 # base36 display id
-replace_line('/dev/shm/configuration', 30, base36encode(display_id_int)+"\n")
-replace_line('/dev/shm/configuration', 31, firmware_ver_str+"\n")
-replace_line('/dev/shm/configuration', 32, boot_ver_str+"\n")
+replace_line('/dev/shm/configuration/configuration', 30, base36encode(display_id_int)+"\n")
+replace_line('/dev/shm/configuration/configuration', 31, firmware_ver_str+"\n")
+replace_line('/dev/shm/configuration/configuration', 32, boot_ver_str+"\n")
 # # webrtc room id
-# replace_line('/dev/shm/configuration', 31, str(core_id_int)[0:9]+"\n")
+# replace_line('/dev/shm/configuration/configuration', 31, str(core_id_int)[0:9]+"\n")
 # print(str(core_id_int)[0:9])
-
-f=open('/home/pi/fmc_rpi_scripts/configuration')
-lines=f.readlines()
-
-_device_name = lines[0].split('\n')
 
 if uav_type == 0 or uav_type == 1: # heli and drone series
    mqtt_username = 'avicon'+base36encode(display_id_int)
@@ -384,6 +445,8 @@ if uav_type == 0 or uav_type == 1: # heli and drone series
 elif uav_type == 2: # heli and drone series
    mqtt_username = 'rovicon'+base36encode(display_id_int)
    print("Recognize device as Rover series")
+   
+replace_line('/dev/shm/configuration/configuration', 0, mqtt_username+"\n")
 
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username)
@@ -398,7 +461,7 @@ except:
     os.system('sudo systemctl restart mqtt_avicon.service')
     print('connection failed')
 
-mqtt_client1.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink")
+mqtt_client1.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/#")
 # mqtt_client1.subscribe("Security/landing_platform")
 mqtt_client1.subscribe("Security/system_info/time")
 
@@ -438,7 +501,7 @@ def listening_from_clients(client):
             # print(binascii.hexlify(client.rx_buffer))
             GPIO.output(GPIO_PIN_MQ, True)
 
-            client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink", payload=client.rx_buffer, qos=0, retain=False)
+            client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/data/telemetry", payload=client.rx_buffer, qos=0, retain=False)
             client.rx_buffer = bytearray()
             client.num_of_bytes = 0
 

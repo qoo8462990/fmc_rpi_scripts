@@ -5,18 +5,18 @@ After=create_configuration.service
 [Service]
 Type=idle
 ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/rk3399-video-to-janus/rk3399-video-to-janus  \
- -room $(sed -n '30p' /dev/shm/configuration) \
- -pin  $(sed -n '30p' /dev/shm/configuration) \
- -userid $(sed -n '30p' /dev/shm/configuration) \
- -ip   $(sed -n '37p' /dev/shm/configuration) \
- -d    $(sed -n '30p' /dev/shm/configuration) \
- -fr   $(sed -n '39p' /dev/shm/configuration) \
- -r    $(sed -n '40p' /dev/shm/configuration) \
- -pub  $(sed -n '41p' /dev/shm/configuration) \
- -br   $(sed -n '42p' /dev/shm/configuration) \
- -timeout $(sed -n '44p' /dev/shm/configuration) \
- -red-dir  /opt/janus/rec/$(sed -n '30p' /dev/shm/configuration) \
- -rec $(sed -n '43p' /dev/shm/configuration) "
+ -room $(sed -n '30p' /dev/shm/configuration/configuration) \
+ -pin  $(sed -n '30p' /dev/shm/configuration/configuration) \
+ -userid $(sed -n '30p' /dev/shm/configuration/configuration) \
+ -ip   $(sed -n '37p' /dev/shm/configuration/configuration) \
+ -d    $(sed -n '30p' /dev/shm/configuration/configuration) \
+ -fr   $(sed -n '39p' /dev/shm/configuration/configuration) \
+ -r    $(sed -n '40p' /dev/shm/configuration/configuration) \
+ -pub  $(sed -n '41p' /dev/shm/configuration/configuration) \
+ -br   $(sed -n '42p' /dev/shm/configuration/configuration) \
+ -timeout $(sed -n '44p' /dev/shm/configuration/configuration) \
+ -red-dir  /opt/janus/rec/$(sed -n '30p' /dev/shm/configuration/configuration) \
+ -rec $(sed -n '43p' /dev/shm/configuration/configuration) "
 Restart=always
 RestartSec=3s
 [Install]

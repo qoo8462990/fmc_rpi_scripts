@@ -18,16 +18,18 @@ import numpy as np
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 
-f=open('/dev/shm/configuration')
+f=open('/dev/shm/configuration/configuration')
 lines=f.readlines()
 _device_name = lines[0].split('\n')
 _broker_address = lines[1].split('\n')
 _rtk_station = lines[2].split('\n')
+_password = lines[28].split('\n')
 
 broker_address = _broker_address[0]
 port = 8883
 device_name = _device_name[0]
 rtk_station = _rtk_station[0]
+password = _password[0]
 
 
 print(broker_address, port, device_name, rtk_station)
@@ -50,7 +52,7 @@ def on_message(client, userdata, message):
     
 
 mqtt_client1 = mqtt.Client(device_name+'_rtk_correction')
-mqtt_client1.username_pw_set(username=device_name,password=device_name)
+mqtt_client1.username_pw_set(username=device_name,password=password)
 mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/key/'+broker_address+'.crt')
 mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.on_message = on_message

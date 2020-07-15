@@ -249,7 +249,7 @@ class NtripClient(object):
 
 if __name__ == '__main__':
 
-    f=open('/dev/shm/configuration')
+    f=open('/dev/shm/configuration/configuration')
     lines=f.readlines()
 
     _ntrip_user = lines[3].split('\n')

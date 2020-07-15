@@ -4,7 +4,7 @@ Require=create_configuration.service
 After=create_configuration.service
 [Service]
 Type=idle
-ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/video_streaming/video_player.sh"
+ExecStart=/bin/bash /home/pi/fmc_rpi_scripts/video_streaming/video_player.sh
 Restart=always
 RestartSec=3s
 [Install]
