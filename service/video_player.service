@@ -1,7 +1,7 @@
 [Unit]
 Description= rpi cam video video_player service
-Require=create_configuration.service
-After=create_configuration.service
+Require=rc.local.service
+After=rc.local.service
 [Service]
 Type=idle
 ExecStart=/bin/bash /home/pi/fmc_rpi_scripts/video_streaming/video_player.sh

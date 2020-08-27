@@ -126,13 +126,12 @@ def rtk_correction_base_setting(rtk_base_info):
     os.system('sudo systemctl stop rtk_rover_correction.service')
 
 def audio_control_setting(audio_control_info):
-    print(audio_control_info)
+    # print(audio_control_info)
 
     os.system('sudo chmod u+x /dev/shm/configuration/configuration')
     replace_line('/dev/shm/configuration/configuration', 48, "audio_control_type="+audio_control_info[0]+"\n")
     replace_line('/dev/shm/configuration/configuration', 49, "audio_play_file="+audio_control_info[2]+"\n")
 
-    print(audio_control_info[1])
     if audio_control_info[1] == 'start':
         os.system('sudo systemctl restart video_player.service')
     elif audio_control_info[1] == 'stop':
@@ -221,33 +220,38 @@ def on_message(client, userdata, message):
         return
 
     client_topic = '/'.join([topic_info[0], topic_info[1], topic_info[2], topic_info[3]])
-    # print('MQTT: ' , client_topic)
+   
     if client_topic == 'Security/mqtt_server/'+mqtt_username+'/avilink':
         link_main_type =  topic_info[4]
 
         if link_main_type == 'file':
+        # print('MQTT: ' , client_topic)
             link_file_type =  topic_info[5]
             if len(topic_info) > 6:  # audio file transfer
-                link_file_name =  topic_info[6]
-                print('MQTT: GOT FILE TRANSFER -> ' , link_file_type , '->', link_file_name)
+                link_file_name_action =  topic_info[6]
+                link_file_name =  topic_info[7]
                 
-                # print(len(message.payload), binascii.hexlify(message.payload))
-                os.system(str('sudo chmod u+x /dev/shm/configuration/'+link_main_type+'/'+link_file_type+'/'+link_file_name))
-                f = open('/dev/shm/configuration/'+link_main_type+'/'+link_file_type+'/'+link_file_name, 'w+b')
-                f.write(message.payload)
-                f.close()
-
-                # response file tpye folder
-                arr = os.listdir('/dev/shm/configuration/file/'+link_file_type)
-                print(arr,str(arr))
-                client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/"+str(link_main_type)+"/"+str(link_file_type), payload=str(arr), qos=0, retain=False)
+                if link_file_name_action == 'start':
+                    print('MQTT: FILE TRANSFER Starting -> ' , link_file_type , '->', link_file_name)
+                elif link_file_name_action == 'transfer':
+                    print('MQTT: GOT FILE TRANSFER -> ' , link_file_type , '->', link_file_name)
+                    # print(len(message.payload), binascii.hexlify(message.payload))
+                    os.system(str('sudo chmod u+x /dev/shm/configuration/'+link_main_type+'/'+link_file_type+'/'+link_file_name))
+                    f = open('/dev/shm/configuration/'+link_main_type+'/'+link_file_type+'/'+link_file_name, 'w+b')
+                    f.write(message.payload)
+                    f.close()
+                elif link_file_name_action == 'end':
+                    print('MQTT: FILE TRANSFER END -> ' , link_file_type , '->', link_file_name)
+                    # response file tpye folder
+                    arr = os.listdir('/dev/shm/configuration/file/'+link_file_type)
+                    print("Audio File List: ",str(arr))
+                    client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/"+str(link_main_type)+"/"+str(link_file_type), payload=str(arr), qos=0, retain=False)
           
-                
             else : # audio file request
 
                 # response file tpye folder
                 arr = os.listdir('/dev/shm/configuration/file/'+link_file_type)
-                print(arr,str(arr))
+                print("Audio File List Req: ", str(arr))
                 client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/"+str(link_main_type)+"/"+str(link_file_type), payload=str(arr), qos=0, retain=False)
           
 
