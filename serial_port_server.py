@@ -228,7 +228,7 @@ def listening_from_clients():
 
     GPIO.setmode(GPIO.BCM)
     GPIO.setwarnings(False)
-    GPIO_PIN_U1_TX = 23
+    GPIO_PIN_U1_TX = 2
     GPIO_PIN_U1_TX_ledState = False
     GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
     GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
@@ -244,11 +244,12 @@ def listening_from_clients():
         except serial.SerialException:
             os.system('sudo systemctl restart mqtt_avicon.service')
             os.system('sudo systemctl stop serial_port.service')
+
 def server_send_to_client():
 
     GPIO.setmode(GPIO.BCM)
     GPIO.setwarnings(False)
-    GPIO_PIN_U1_RX = 27
+    GPIO_PIN_U1_RX = 3
     GPIO_PIN_U1_RX_ledState = False
     GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
     GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
@@ -279,9 +280,9 @@ def serial_wifi_sending():
 
     GPIO.setmode(GPIO.BCM)
     GPIO.setwarnings(False)
-    GPIO_PIN_U1_TX = 23
+    GPIO_PIN_U1_TX = 2
     GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-    GPIO_PIN_U1_RX = 27
+    GPIO_PIN_U1_RX = 3
     GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
 
     # check wireless interface address
@@ -328,13 +329,14 @@ def serial_wifi_sending():
                         signal = strDbm.split('/')
                         dbm=int((int(signal[0])/2)-100)
                         quality = 2 * (dbm + 100)
-                    print (wireless_interface,ip,dbm,quality)
+                    temp = int(float(measure_temp())*100)
+                    print (wireless_interface,ip,dbm,quality,temp)
                     send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
                                                 convertIpToInt(ip),
                                                 conf.enable_4g,
                                                 abs(dbm),
-                                                quality,
-                                                0)
+                                                0,
+                                                temp)
                     # route internet status to flight control
                     ser.write(send_buff)
 
@@ -371,9 +373,9 @@ def serial_4g_send_at():
 
     GPIO.setmode(GPIO.BCM)
     GPIO.setwarnings(False)
-    GPIO_PIN_U1_TX = 23
+    GPIO_PIN_U1_TX = 2
     GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-    GPIO_PIN_U1_RX = 27
+    GPIO_PIN_U1_RX = 3
     GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
 
     tic = 0
@@ -511,12 +513,14 @@ def serial_4g_receive():
                     print('restart 4G')
                     os.system('sudo systemctl restart 4g_online.service')
 
+                temp = int(float(measure_temp())*100)
+                print (wireless_interface,ip,dbm,quality,temp)
                 send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
                                                                 0,
                                                                 conf.enable_4g,
                                                                 rssi,
                                                                 err_bit_rate,
-                                                                0)
+                                                                temp)
                 # route internet status to flight control
                 ser.write(send_buff)
                 
@@ -555,12 +559,12 @@ def serial_4g_receive():
 def cleanup_function():
     GPIO.setmode(GPIO.BCM)
     GPIO.setwarnings(False)
-    GPIO_PIN_CM = 12
+    GPIO_PIN_CM = 1
     GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
     GPIO.output(GPIO_PIN_CM, False)
     
     GPIO.setmode(GPIO.BCM)
-    GPIO_PIN_MQ = 17
+    GPIO_PIN_MQ = 0
     GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
     GPIO.output(GPIO_PIN_MQ, False)
 

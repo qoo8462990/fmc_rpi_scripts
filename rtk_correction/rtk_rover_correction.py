@@ -40,13 +40,13 @@ def on_subscribe(client, userdata, mid, granted_qos):
     print("subcribe : ", client,userdata,mid,granted_qos)
 
 def on_message(client, userdata, message):
-    # print("message topic: ", message.topic)
+    print("message topic: ", message.topic)
     if message.topic == 'Security/system_info/time':
         client.server_latency = get_utc_time()-int(message.payload)
         client.server_alive = True
     elif message.topic == 'rtk/'+ rtk_station+'/mqtt_server/correction':
         ser.write(message.payload)
-        print(binascii.hexlify(message.payload))
+        # print(binascii.hexlify(message.payload))
         # print("message topic: ", message.topic)
 
     
@@ -59,8 +59,8 @@ mqtt_client1.on_message = on_message
 mqtt_client1.connect(broker_address, port,keepalive=20)
 
 
-# mqtt_client1.subscribe("Security/system_info/time")
-mqtt_client1.subscribe('rtk/'+ rtk_station +'/mqtt_server/correction')
+mqtt_client1.subscribe("Security/system_info/time/#")
+mqtt_client1.subscribe('rtk/'+ rtk_station +'/mqtt_server/correction/#')
 
 mqtt_client1.loop_start()
 mqtt_client1.server_alive = True
@@ -79,7 +79,7 @@ while True:
 
     # internet_lost_handle
     mqtt_client1.toc = get_utc_time()
-    if (mqtt_client1.toc - mqtt_client1.tic) > 200000: 
+    if (mqtt_client1.toc - mqtt_client1.tic) > 50000: 
         # print('mqtt service checking')
         # check internet or server every 20s
         # because ffmpeg reconnect time = 4s

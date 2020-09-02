@@ -16,6 +16,11 @@ import RPi.GPIO as GPIO
 import atexit
 from numpy import base_repr
 
+#GPIO0 -> MQ
+#GPIO1 -> CM
+#GPIO2 -> DATA IN
+#GPIO3 -> DATA OUT
+
 conf = configuration.avicon_computer()
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
@@ -24,12 +29,12 @@ avi = avilink.Monitor()
 # os.system('sudo systemctl restart video_streaming.service')
 
 GPIO.setmode(GPIO.BCM)
-GPIO_PIN_CM = 12
+GPIO_PIN_CM = 1
 GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
 GPIO.output(GPIO_PIN_CM, False)
 
 GPIO.setmode(GPIO.BCM)
-GPIO_PIN_MQ = 17
+GPIO_PIN_MQ = 0
 GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
 GPIO.output(GPIO_PIN_MQ, False)
 
