@@ -32,9 +32,15 @@ GPIO.setmode(GPIO.BCM)
 GPIO_PIN_CM = 1
 GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
 GPIO.output(GPIO_PIN_CM, False)
+GPIO_PIN_CM = 12
+GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
+GPIO.output(GPIO_PIN_CM, False)
 
 GPIO.setmode(GPIO.BCM)
 GPIO_PIN_MQ = 0
+GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
+GPIO.output(GPIO_PIN_MQ, False)
+GPIO_PIN_MQ = 17
 GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
 GPIO.output(GPIO_PIN_MQ, False)
 
@@ -66,6 +72,9 @@ def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 
 def on_subscribe(client, userdata, mid, granted_qos):
+    GPIO_PIN_CM = 1
+    GPIO.output(GPIO_PIN_CM, True)
+    GPIO_PIN_CM = 12
     GPIO.output(GPIO_PIN_CM, True)
     print("subcribe : ", client,userdata,mid,granted_qos)
     os.system('sudo systemctl start webrtc_streaming.service')    
@@ -489,7 +498,15 @@ print('Starting rounting fcu -> server')
 
 
 def cleanup_function():
+
+    GPIO_PIN_CM = 1
     GPIO.output(GPIO_PIN_CM, False)
+    GPIO_PIN_CM = 12
+    GPIO.output(GPIO_PIN_CM, False)
+
+    GPIO_PIN_CM = 0
+    GPIO.output(GPIO_PIN_MQ, False)
+    GPIO_PIN_CM = 17
     GPIO.output(GPIO_PIN_MQ, False)
 
 atexit.register(cleanup_function)
@@ -508,6 +525,10 @@ def listening_from_clients(client):
         if client.num_of_bytes >= 400 - 1:
             # print(client.num_of_bytes)
             # print(binascii.hexlify(client.rx_buffer))
+
+            GPIO_PIN_MQ = 0
+            GPIO.output(GPIO_PIN_MQ, True)
+            GPIO_PIN_MQ = 17
             GPIO.output(GPIO_PIN_MQ, True)
 
             client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/data/telemetry", payload=client.rx_buffer, qos=0, retain=False)
@@ -516,12 +537,16 @@ def listening_from_clients(client):
 
         # internet_lost_handle
         client.toc = get_utc_time()
-        if (client.toc - client.tic) > 50000: 
+        if (client.toc - client.tic) > 100000: 
             # check internet or server every 10s
             # because ffmpeg reconnect time = 4s
             client.tic = get_utc_time()
             if not mqtt_client1.server_alive:
+                GPIO_PIN_MQ = 0
                 GPIO.output(GPIO_PIN_MQ, False)
+                GPIO_PIN_MQ = 17
+                GPIO.output(GPIO_PIN_MQ, False)
+                
                 print('server_timout or dead or internet lost')
                 # os.system('sudo systemctl restart video_streaming_webcam.service')
                 # os.system('sudo systemctl restart video_streaming.service')

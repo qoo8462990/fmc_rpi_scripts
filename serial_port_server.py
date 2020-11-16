@@ -228,8 +228,11 @@ def listening_from_clients():
 
     GPIO.setmode(GPIO.BCM)
     GPIO.setwarnings(False)
-    GPIO_PIN_U1_TX = 2
     GPIO_PIN_U1_TX_ledState = False
+    GPIO_PIN_U1_TX = 2
+    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
+    GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
+    GPIO_PIN_U1_TX = 23
     GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
     GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
 
@@ -240,6 +243,9 @@ def listening_from_clients():
         try:
             ser.write(message)
             GPIO_PIN_U1_TX_ledState = not GPIO_PIN_U1_TX_ledState
+            GPIO_PIN_U1_TX = 2
+            GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
+            GPIO_PIN_U1_TX = 23
             GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
         except serial.SerialException:
             os.system('sudo systemctl restart mqtt_avicon.service')
@@ -249,8 +255,11 @@ def server_send_to_client():
 
     GPIO.setmode(GPIO.BCM)
     GPIO.setwarnings(False)
-    GPIO_PIN_U1_RX = 3
     GPIO_PIN_U1_RX_ledState = False
+    GPIO_PIN_U1_RX = 3
+    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
+    GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
+    GPIO_PIN_U1_RX = 27
     GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
     GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
   
@@ -260,7 +269,11 @@ def server_send_to_client():
         try:
             rx_byte = int.from_bytes(ser.read(), byteorder='little', signed=False)
             GPIO_PIN_U1_RX_ledState = not GPIO_PIN_U1_RX_ledState
+            GPIO_PIN_U1_RX = 3
             GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
+            GPIO_PIN_U1_RX = 27
+            GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
+
         except serial.SerialException:
             os.system('sudo systemctl restart mqtt_avicon.service')
             os.system('sudo systemctl stop serial_port.service')
@@ -282,7 +295,11 @@ def serial_wifi_sending():
     GPIO.setwarnings(False)
     GPIO_PIN_U1_TX = 2
     GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
+    GPIO_PIN_U1_TX = 23
+    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
     GPIO_PIN_U1_RX = 3
+    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
+    GPIO_PIN_U1_RX = 27
     GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
 
     # check wireless interface address
@@ -314,7 +331,13 @@ def serial_wifi_sending():
             print(lines[28].split('\n'),lines[30].split('\n'))
 
             # closing led while data idle @tx rx
+            GPIO_PIN_U1_TX = 2
             GPIO.output(GPIO_PIN_U1_TX, False)
+            GPIO_PIN_U1_TX = 23
+            GPIO.output(GPIO_PIN_U1_TX, False)
+            GPIO_PIN_U1_TX = 3
+            GPIO.output(GPIO_PIN_U1_RX, False)
+            GPIO_PIN_U1_TX = 27
             GPIO.output(GPIO_PIN_U1_RX, False)
             try:
                 #this code only for asus wifi dongle
@@ -375,7 +398,12 @@ def serial_4g_send_at():
     GPIO.setwarnings(False)
     GPIO_PIN_U1_TX = 2
     GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
+    GPIO_PIN_U1_TX = 23
+    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
+
     GPIO_PIN_U1_RX = 3
+    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
+    GPIO_PIN_U1_RX = 27
     GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
 
     tic = 0
@@ -388,7 +416,14 @@ def serial_4g_send_at():
                 ser_try_4G_port1.write(bytes(b'AT+CSQ\r'))
                 ser_try_4G_port1.write(bytes(b'AT+CPIN?\r'))
                 # closing led while data idle @tx rx
+                GPIO_PIN_U1_TX = 2
                 GPIO.output(GPIO_PIN_U1_TX, False)
+                GPIO_PIN_U1_TX = 23
+                GPIO.output(GPIO_PIN_U1_TX, False)
+
+                GPIO_PIN_U1_RX = 3
+                GPIO.output(GPIO_PIN_U1_RX, False)
+                GPIO_PIN_U1_RX = 27
                 GPIO.output(GPIO_PIN_U1_RX, False)
                 tic = get_utc_time()
             except SerialException:
@@ -514,7 +549,7 @@ def serial_4g_receive():
                     os.system('sudo systemctl restart 4g_online.service')
 
                 temp = int(float(measure_temp())*100)
-                print (wireless_interface,ip,dbm,quality,temp)
+                # print (wireless_interface,ip,dbm,quality,temp)
                 send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
                                                                 0,
                                                                 conf.enable_4g,
@@ -562,9 +597,15 @@ def cleanup_function():
     GPIO_PIN_CM = 1
     GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
     GPIO.output(GPIO_PIN_CM, False)
+    GPIO_PIN_CM = 12
+    GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
+    GPIO.output(GPIO_PIN_CM, False)
     
     GPIO.setmode(GPIO.BCM)
     GPIO_PIN_MQ = 0
+    GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
+    GPIO.output(GPIO_PIN_MQ, False)
+    GPIO_PIN_MQ = 17
     GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
     GPIO.output(GPIO_PIN_MQ, False)
 
