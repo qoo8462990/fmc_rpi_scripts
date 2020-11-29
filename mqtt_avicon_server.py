@@ -171,8 +171,12 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
     elif resolution ==2:
         replace_line('/dev/shm/configuration/configuration', 38, '60\n')
         replace_line('/dev/shm/configuration/configuration', 39, '480\n')
-        os.system('sudo systemctl restart webrtc_streaming.service')    
+        os.system('sudo systemctl restart webrtc_streaming.service')
     elif resolution ==3:
+        replace_line('/dev/shm/configuration/configuration', 38, '60\n')
+        replace_line('/dev/shm/configuration/configuration', 39, '4801\n')
+        os.system('sudo systemctl restart webrtc_streaming.service')      
+    elif resolution ==4:
         replace_line('/dev/shm/configuration/configuration', 38, '0\n')
         replace_line('/dev/shm/configuration/configuration', 39, '0\n')
         os.system('sudo systemctl stop webrtc_streaming.service')   
