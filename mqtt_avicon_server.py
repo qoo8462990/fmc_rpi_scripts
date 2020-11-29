@@ -163,13 +163,19 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
     if resolution == 0:
         replace_line('/dev/shm/configuration/configuration', 38, '30\n')
         replace_line('/dev/shm/configuration/configuration', 39, '1080\n')
+        os.system('sudo systemctl restart webrtc_streaming.service')
     elif resolution ==1:
         replace_line('/dev/shm/configuration/configuration', 38, '60\n')
         replace_line('/dev/shm/configuration/configuration', 39, '720\n')
+        os.system('sudo systemctl restart webrtc_streaming.service')
     elif resolution ==2:
         replace_line('/dev/shm/configuration/configuration', 38, '60\n')
         replace_line('/dev/shm/configuration/configuration', 39, '480\n')
-    os.system('sudo systemctl restart webrtc_streaming.service')
+        os.system('sudo systemctl restart webrtc_streaming.service')    
+    elif resolution ==3:
+        replace_line('/dev/shm/configuration/configuration', 38, '0\n')
+        replace_line('/dev/shm/configuration/configuration', 39, '0\n')
+        os.system('sudo systemctl stop webrtc_streaming.service')   
 
     # rtmp resolution setting
     # 0: 1920x1080 partial
@@ -460,9 +466,13 @@ if uav_type == 0 or uav_type == 1: # heli and drone series
    mqtt_username = 'avicon'+base36encode(display_id_int)
    print("Recognize device as Drone series")
 
-elif uav_type == 2: # heli and drone series
+elif uav_type == 2: # rover series
    mqtt_username = 'rovicon'+base36encode(display_id_int)
    print("Recognize device as Rover series")
+
+elif uav_type == 3: # landing_platform  series
+   mqtt_username = 'landing_platform'+base36encode(display_id_int)
+   print("Recognize device as landing_platform series")
    
 replace_line('/dev/shm/configuration/configuration', 0, mqtt_username+"\n")
 
