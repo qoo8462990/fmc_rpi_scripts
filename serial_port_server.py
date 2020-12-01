@@ -286,7 +286,86 @@ def server_send_to_client():
         rx_buffer = bytearray()
 
 
+def serial_ethernet_sending():
+    # stop 4g service
+    os.system('sudo systemctl stop 4g_online.service')
 
+    GPIO.setmode(GPIO.BCM)
+    GPIO.setwarnings(False)
+    GPIO_PIN_U1_TX = 2
+    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
+    GPIO_PIN_U1_TX = 23
+    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
+    GPIO_PIN_U1_RX = 3
+    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
+    GPIO_PIN_U1_RX = 27
+    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
+
+    tic = 0
+    toc = 0
+    f=open('/dev/shm/configuration/configuration')
+    lines=f.readlines()
+    fmu_rounting_device = lines[0].split('\n')
+    core_id_36 = lines[28].split('\n')
+    display_id_36 = lines[30].split('\n')
+    firmware_ver_str = lines[31].split('\n')
+    boot_ver_str = lines[32].split('\n')
+
+    if fmu_rounting_device[0][0:16] == "landing_platform":
+        component_id = avilink.AVILINK_COMPONENT_ID_Landing_Platform
+    else:
+        component_id = avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER
+
+    while True:
+        # internet_lost_handle
+        toc = get_utc_time()
+        if (toc - tic) > 10000: 
+            print(lines[28].split('\n'),lines[30].split('\n'))
+
+            # closing led while data idle @tx rx
+            GPIO_PIN_U1_TX = 2
+            GPIO.output(GPIO_PIN_U1_TX, False)
+            GPIO_PIN_U1_TX = 23
+            GPIO.output(GPIO_PIN_U1_TX, False)
+            GPIO_PIN_U1_TX = 3
+            GPIO.output(GPIO_PIN_U1_RX, False)
+            GPIO_PIN_U1_TX = 27
+            GPIO.output(GPIO_PIN_U1_RX, False)
+            try:
+                ip_ethernet = os.popen('ip addr show eth0').read().split("inet")[1].split("/")[0]
+                print("Ethernet: ", ip_ethernet)
+                temp = int(float(measure_temp())*100)
+                send_buff, length = avi.pack_internet_info_pkt(component_id,
+                                            convertIpToInt(ip_ethernet),
+                                            conf.enable_4g,
+                                            0,
+                                            0,
+                                            temp)
+                # route internet status to flight control
+                ser.write(send_buff)
+
+                send_buff, length = avi.pack_computer_module_status_pkt(component_id,
+                                            conf.version,
+                                            conf.device_name,
+                                            " ",
+                                            " ",
+                                            measure_temp(),
+                                            firmware_ver_str[0],
+                                            boot_ver_str[0],
+                                            core_id_36[0],
+                                            display_id_36[0])
+
+                # # route internet status to flight control
+                # # ser.write(send_buff)
+
+                if conf.is_unix_udp:
+                    client1.sendall(send_buff)
+                else:
+                    client1.sendto(send_buff, client1_address)
+            except OSError:
+                print ('Not in range or no ethernet signal.')
+            
+            tic = get_utc_time()
 def serial_wifi_sending():
     # stop 4g service
     os.system('sudo systemctl stop 4g_online.service')
@@ -319,10 +398,16 @@ def serial_wifi_sending():
     toc = 0
     f=open('/dev/shm/configuration/configuration')
     lines=f.readlines()
+    fmu_rounting_device = lines[0].split('\n')
     core_id_36 = lines[28].split('\n')
     display_id_36 = lines[30].split('\n')
     firmware_ver_str = lines[31].split('\n')
     boot_ver_str = lines[32].split('\n')
+
+    if fmu_rounting_device[0][0:16] == "landing_platform":
+        component_id = avilink.AVILINK_COMPONENT_ID_Landing_Platform
+    else:
+        component_id = avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER
 
     while True:
         # internet_lost_handle
@@ -354,7 +439,7 @@ def serial_wifi_sending():
                         quality = 2 * (dbm + 100)
                     temp = int(float(measure_temp())*100)
                     print (wireless_interface,ip,dbm,quality,temp)
-                    send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                    send_buff, length = avi.pack_internet_info_pkt(component_id,
                                                 convertIpToInt(ip),
                                                 conf.enable_4g,
                                                 abs(dbm),
@@ -363,7 +448,7 @@ def serial_wifi_sending():
                     # route internet status to flight control
                     ser.write(send_buff)
 
-                    send_buff, length = avi.pack_computer_module_status_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                    send_buff, length = avi.pack_computer_module_status_pkt(component_id,
                                                 conf.version,
                                                 conf.device_name,
                                                 " ",
@@ -523,10 +608,18 @@ def serial_4g_receive():
 
     f=open('/dev/shm/configuration/configuration')
     lines=f.readlines()
+    fmu_rounting_device = lines[0].split('\n')
     core_id_36 = lines[28].split('\n')
     display_id_36 = lines[30].split('\n')
     firmware_ver_str = lines[31].split('\n')
     boot_ver_str = lines[32].split('\n')
+
+
+
+    if fmu_rounting_device[0][0:16] == "landing_platform":
+        component_id = avilink.AVILINK_COMPONENT_ID_Landing_Platform
+    else:
+        component_id = avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER
 
     # start 4g signal
     while True: 
@@ -534,6 +627,7 @@ def serial_4g_receive():
         at_command = str(rx_buffer, encoding = "utf-8")
         at_command_info = at_command.split( )
         print(at_command)
+        temp = int(float(measure_temp())*100)
 
         if len(at_command_info) == 2: # csq len
             if at_command_info[0] == '+CSQ:':
@@ -548,9 +642,8 @@ def serial_4g_receive():
                     print('restart 4G')
                     os.system('sudo systemctl restart 4g_online.service')
 
-                temp = int(float(measure_temp())*100)
                 # print (wireless_interface,ip,dbm,quality,temp)
-                send_buff, length = avi.pack_internet_info_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                send_buff, length = avi.pack_internet_info_pkt(component_id,
                                                                 0,
                                                                 conf.enable_4g,
                                                                 rssi,
@@ -559,7 +652,7 @@ def serial_4g_receive():
                 # route internet status to flight control
                 ser.write(send_buff)
                 
-                send_buff, length = avi.pack_computer_module_status_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,
+                send_buff, length = avi.pack_computer_module_status_pkt(component_id,
                                             conf.version,
                                             conf.device_name,
                                             IMEI,
@@ -611,17 +704,27 @@ def cleanup_function():
 
 atexit.register(cleanup_function)
 
+try:
+    ip_ethernet = os.popen('ip addr show eth0').read().split("inet")[1].split("/")[0]
+    print(ip_ethernet)
+    conf.enable_4g = 2
+except Exception as e:
+    print("not ethernet")
+
 if __name__ == '__main__':
 
     p1 = Process(target=listening_from_clients).start()
     p2 = Process(target=server_send_to_client).start()
 
-    if conf.enable_4g:
+    if conf.enable_4g == 1:
         print('4g_module_status Broadcast')
         p4 = Process(target=serial_4g_receive).start()
         time.sleep(5)
         p3 = Process(target=serial_4g_send_at).start()
-    else:
+    elif conf.enable_4g == 0:
         print('wifi mode Broadcast')
         p5 = Process(target=serial_wifi_sending).start()
+    elif conf.enable_4g == 2:
+        print("Check Ethernet",ip_ethernet)
+        p6 = Process(target=serial_ethernet_sending).start()
 
