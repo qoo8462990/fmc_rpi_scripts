@@ -232,7 +232,9 @@ def on_message(client, userdata, message):
 
     topic_sub = str(message.topic)
     topic_info = topic_sub.split('/', 10)
-    # print('MQTT: ' , topic_info)
+    if len(message.payload) > 1000:
+        print('MQTT: ' , topic_info, len(message.payload))
+        # return
   
     server_topic = '/'.join([topic_info[0], topic_info[1], topic_info[2]])
     # print('MQTT: ' , server_topic)
