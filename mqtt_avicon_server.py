@@ -232,10 +232,7 @@ def on_message(client, userdata, message):
 
     topic_sub = str(message.topic)
     topic_info = topic_sub.split('/', 10)
-    if len(message.payload) > 1000:
-        print('MQTT: ' , topic_info, len(message.payload))
-        # return
-  
+
     server_topic = '/'.join([topic_info[0], topic_info[1], topic_info[2]])
     # print('MQTT: ' , server_topic)
     if server_topic == 'Security/system_info/time':
@@ -282,6 +279,10 @@ def on_message(client, userdata, message):
           
 
         elif link_main_type == 'data':
+            if len(message.payload) > 2100:
+                print('MQTT PKT TOO BIG: ' , topic_info, len(message.payload))
+                return
+
             link_data_type =  topic_info[5]
             if link_data_type == 'telemetry':
                 if message.topic == 'Security/mqtt_server/'+mqtt_username+'/avilink/data/telemetry':
@@ -293,9 +294,9 @@ def on_message(client, userdata, message):
                                 # print("print payload:", packet.id, packet.payload)
                                 if packet.id == avilink.AVILINK_PING_LATENCY_PKT_ID:
                                     ack = avi.decode_ping_latency(packet)
-                                    send_buff, length = avi.pack_ping_latency_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
-                                    client.rx_buffer += send_buff
-                                    client.num_of_bytes += length
+                                    # send_buff, length = avi.pack_ping_latency_pkt(avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER,1)
+                                    # client.rx_buffer += send_buff
+                                    # client.num_of_bytes += length
 
                                 elif packet.id == avilink.AVILINK_SET_CAMERA_RESOLUTION_ID:
                                     resolution, reserved1, reserved2, reset_cam = avi.decode_set_camera_resolution(packet)

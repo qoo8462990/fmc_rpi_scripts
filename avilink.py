@@ -161,7 +161,7 @@ class Monitor:
 			if verbose == 1:
 				print("AVILINK_PARSE_STATE_GOT_LENGTH_HIGH_BYTE")
 
-			if (self.payload_length != 0) and (self.payload_length <= 1024) :
+			if (self.payload_length != 0) and (self.payload_length <= 2100) :
 				self.buffer.append(b)
 				self.idx = self.idx + 1
 
