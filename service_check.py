@@ -25,7 +25,7 @@ if conf.enable_4g == 1:
                 os.system('sudo reboot')
 
 elif conf.enable_4g == 3:
-    time.sleep(5)
+    time.sleep(10)
     while True:
         time.sleep(1)
         print('4g_check device')

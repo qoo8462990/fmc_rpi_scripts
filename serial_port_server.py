@@ -17,7 +17,7 @@ import os
 from numpy import base_repr
 
 IMEI_TRY_TIME = 10
-CIMI_TRY_TIME = 5
+CIMI_TRY_TIME = 10
 
 conf = configuration.avicon_computer()
 avi = avilink.Monitor() 
@@ -461,6 +461,7 @@ def serial_4g_send_at():
             try:
                 serial_usb.write(bytes(b'AT+CSQ\r'))
                 serial_usb.write(bytes(b'AT+CPIN?\r'))
+
                 # closing led while data idle @tx rx
                 GPIO_PIN_U1_TX = 2
                 GPIO.output(GPIO_PIN_U1_TX, False)
@@ -567,6 +568,70 @@ def serial_4g_receive():
             try_times = try_times+1
         pass
 
+    try_times = 0
+    serial_usb.write(bytes(b'AT+COPS?\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = serial_usb.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        at_command_info = at_command.split(',')
+        # print("Cellular Infomation: ",at_command, len(at_command_info))
+
+        if len(at_command_info) == 4:
+            cellular = at_command_info[2].replace('"', '')
+            print("Cellular Infomation: ", cellular)
+            break;
+            # if at_command_info[0] != 'OK':
+            #     try:
+            #         IMEI = int(at_command_info[0])
+            #         print("IMEI:",IMEI)
+            #         break;
+            #     except ValueError:
+            #        pass
+            # else:
+            #     serial_usb.flush()
+            #     try_times = try_times+1
+        else:
+            serial_usb.flush()
+            try_times = try_times+1
+        pass
+
+    try_times = 0
+    serial_usb.flush()
+
+    try_times = 0
+    serial_usb.write(bytes(b'AT+CNUM\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = serial_usb.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        at_command_info = at_command.split(',')
+        print("Phone Number: ",at_command, len(at_command_info))
+        if len(at_command_info) == 3:
+            phone_number = at_command_info[1].replace('"', '')
+            print("Phone Number: ", phone_number)
+            break;
+            # if at_command_info[0] != 'OK':
+            #     try:
+            #         IMEI = int(at_command_info[0])
+            #         print("IMEI:",IMEI)
+            #         break;
+            #     except ValueError:
+            #        pass
+            # else:
+            #     serial_usb.flush()
+            #     try_times = try_times+1
+        elif len(at_command_info) == 1:
+            phone_number = " "
+            serial_usb.flush()
+            try_times = try_times+1
+            if try_times > 5:
+               break;
+        pass
+
+    try_times = 0
+    serial_usb.flush()
+
     f=open('/dev/shm/configuration/configuration')
     lines=f.readlines()
     fmu_rounting_device = lines[0].split('\n')
@@ -612,12 +677,14 @@ def serial_4g_receive():
                                                                 temp)
                 # route internet status to flight control
                 ser.write(send_buff)
-                
+                a_cellular = [phone_number, cellular]
+                _cellular = ' - '.join(a_cellular)
+                # print(_cellular)
                 send_buff, length = avi.pack_computer_module_status_pkt(component_id,
                                             conf.version,
                                             conf.device_name,
                                             IMEI,
-                                            CIMI,
+                                            _cellular,
                                             measure_temp(),
                                             firmware_ver_str[0],
                                             boot_ver_str[0],
@@ -657,8 +724,9 @@ def serial_RDNIS_send_at():
     GPIO_PIN_U1_RX = 27
     GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
 
-    tic = 0
-    toc = 0
+    tic = get_utc_time()
+    toc = get_utc_time()
+    rdnis_err = 0;
     while True:
         # internet_lost_handle
         toc = get_utc_time()
@@ -682,12 +750,16 @@ def serial_RDNIS_send_at():
                     ip = os.popen('ip addr show usb0').read().split("inet")[1].split("/")[0]
                     if convertIpToInt(ip) != convertIpToInt("192.168.1.100"):
                         print("RNDIS Lost")
-                        serial_usb.write(bytes(b'AT+CPWROFF\r'))
-                        if conf.enable_4g_reconnect:
-                            os.system('sudo reboot')
-                        else:
-                            os.system('sudo systemctl restart mqtt_avicon.service')
-                            os.system('sudo systemctl stop serial_port.service')
+                        rdnis_err = rdnis_err+1
+                        if rdnis_err > 5:
+                            serial_usb.write(bytes(b'AT+CPWROFF\r'))
+                            if conf.enable_4g_reconnect:
+                                os.system('sudo reboot')
+                            else:
+                                os.system('sudo systemctl restart mqtt_avicon.service')
+                                os.system('sudo systemctl stop serial_port.service')
+                    else:
+                        rdnis_err = 0
                 except OSError:
                     print("RNDIS Lost")
                     serial_usb.write(bytes(b'AT+CPWROFF\r'))
@@ -793,6 +865,71 @@ def serial_RDNIS_receive():
             try_times = try_times+1
         pass
 
+# request Cellular
+    try_times = 0
+    serial_usb.write(bytes(b'AT+COPS?\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = serial_usb.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        at_command_info = at_command.split(',')
+        # print("Cellular Infomation: ",at_command, len(at_command_info))
+
+        if len(at_command_info) == 4:
+            cellular = at_command_info[2].replace('"', '')
+            print("Cellular Infomation: ", cellular)
+            break;
+            # if at_command_info[0] != 'OK':
+            #     try:
+            #         IMEI = int(at_command_info[0])
+            #         print("IMEI:",IMEI)
+            #         break;
+            #     except ValueError:
+            #        pass
+            # else:
+            #     serial_usb.flush()
+            #     try_times = try_times+1
+        else:
+            serial_usb.flush()
+            try_times = try_times+1
+        pass
+
+    try_times = 0
+    serial_usb.flush()
+
+    try_times = 0
+    serial_usb.write(bytes(b'AT+CNUM\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = serial_usb.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        at_command_info = at_command.split(',')
+        print("Phone Number: ",at_command, len(at_command_info))
+        if len(at_command_info) == 3:
+            phone_number = at_command_info[1].replace('"', '')
+            print("Phone Number: ", phone_number)
+            break;
+            # if at_command_info[0] != 'OK':
+            #     try:
+            #         IMEI = int(at_command_info[0])
+            #         print("IMEI:",IMEI)
+            #         break;
+            #     except ValueError:
+            #        pass
+            # else:
+            #     serial_usb.flush()
+            #     try_times = try_times+1
+        elif len(at_command_info) == 1:
+            phone_number = " "
+            serial_usb.flush()
+            try_times = try_times+1
+            if try_times > 5:
+               break;
+        pass
+
+    try_times = 0
+    serial_usb.flush()
+
     f=open('/dev/shm/configuration/configuration')
     lines=f.readlines()
     fmu_rounting_device = lines[0].split('\n')
@@ -841,11 +978,14 @@ def serial_RDNIS_receive():
                 # route internet status to flight control
                 ser.write(send_buff)
                 
+                a_cellular = [phone_number, cellular]
+                _cellular = ' - '.join(a_cellular)
+                # print(_cellular)
                 send_buff, length = avi.pack_computer_module_status_pkt(component_id,
                                             conf.version,
                                             conf.device_name,
                                             IMEI,
-                                            CIMI,
+                                            _cellular,
                                             measure_temp(),
                                             firmware_ver_str[0],
                                             boot_ver_str[0],
