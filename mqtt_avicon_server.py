@@ -163,18 +163,22 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
     if resolution == 0:
         replace_line('/dev/shm/configuration/configuration', 38, '30\n')
         replace_line('/dev/shm/configuration/configuration', 39, '1080\n')
+        replace_line('/dev/shm/configuration/configuration', 41, '4000000\n')
         os.system('sudo systemctl restart webrtc_streaming.service')
     elif resolution ==1:
         replace_line('/dev/shm/configuration/configuration', 38, '60\n')
         replace_line('/dev/shm/configuration/configuration', 39, '720\n')
+        replace_line('/dev/shm/configuration/configuration', 41, '2000000\n')
         os.system('sudo systemctl restart webrtc_streaming.service')
     elif resolution ==2:
         replace_line('/dev/shm/configuration/configuration', 38, '60\n')
         replace_line('/dev/shm/configuration/configuration', 39, '480\n')
+        replace_line('/dev/shm/configuration/configuration', 41, '1000000\n')
         os.system('sudo systemctl restart webrtc_streaming.service')
     elif resolution ==3:
         replace_line('/dev/shm/configuration/configuration', 38, '60\n')
         replace_line('/dev/shm/configuration/configuration', 39, '4801\n')
+        replace_line('/dev/shm/configuration/configuration', 41, '1000000\n')
         os.system('sudo systemctl restart webrtc_streaming.service')      
     elif resolution ==4:
         replace_line('/dev/shm/configuration/configuration', 38, '0\n')
@@ -554,8 +558,8 @@ def listening_from_clients(client):
 
         # internet_lost_handle
         client.toc = get_utc_time()
-        if (client.toc - client.tic) > 100000: 
-            # check internet or server every 10s
+        if (client.toc - client.tic) > 200000: 
+            # check internet or server every 20s
             # because ffmpeg reconnect time = 4s
             client.tic = get_utc_time()
             if not mqtt_client1.server_alive:
@@ -568,7 +572,7 @@ def listening_from_clients(client):
                 # os.system('sudo systemctl restart video_streaming_webcam.service')
                 # os.system('sudo systemctl restart video_streaming.service')
                 # os.system('sudo systemctl restart avision.service')
-                os.system('sudo systemctl stop webrtc_streaming.service')
+                # os.system('sudo systemctl stop webrtc_streaming.service')
                 os.system('sudo systemctl restart mqtt_avicon.service')
             client.server_alive = False
 
