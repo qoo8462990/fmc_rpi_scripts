@@ -6,6 +6,7 @@ After=create_configuration.service
 Type=idle
 ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/rk3399-video-to-janus/rk3399-video-to-janus  \
  -room $(sed -n '30p' /dev/shm/configuration/configuration) \
+ -secret $(sed -n '30p' /dev/shm/configuration/configuration) \
  -pin  $(sed -n '30p' /dev/shm/configuration/configuration) \
  -userid $(sed -n '30p' /dev/shm/configuration/configuration) \
  -ip   $(sed -n '37p' /dev/shm/configuration/configuration) \
@@ -15,11 +16,14 @@ ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/rk3399-video-to-janus/rk3399-vi
  -pub  $(sed -n '41p' /dev/shm/configuration/configuration) \
  -br   $(sed -n '42p' /dev/shm/configuration/configuration) \
  -timeout $(sed -n '44p' /dev/shm/configuration/configuration) \
+ -fw-video  true \
+ -fw-host  $(sed -n '37p' /dev/shm/configuration/configuration) \
+ -fw-port 8050 \
+ -fw-video-pt 102 \
  -red-dir  /opt/janus/rec/$(sed -n '30p' /dev/shm/configuration/configuration) \
  -rec $(sed -n '43p' /dev/shm/configuration/configuration) "
 Restart=always
 RestartSec=3s
 [Install]
 WantedBy=multi-user.target
-
 

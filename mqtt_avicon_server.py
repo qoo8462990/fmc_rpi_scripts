@@ -464,7 +464,7 @@ replace_line('/dev/shm/configuration/configuration', 27, str(core_id_int)+"\n")
 # base36 core id
 replace_line('/dev/shm/configuration/configuration', 28, base36encode(core_id_int)+"\n")
 # base10 display id
-replace_line('/dev/shm/configuration/configuration', 29, str(display_id_int)+"\n")
+replace_line('/dev/shm/configuration/configuration', 29, str(int(display_id_int/100000))+"\n")
 # base36 display id
 replace_line('/dev/shm/configuration/configuration', 30, base36encode(display_id_int)+"\n")
 replace_line('/dev/shm/configuration/configuration', 31, firmware_ver_str+"\n")
