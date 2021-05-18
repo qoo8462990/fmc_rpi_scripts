@@ -47,13 +47,13 @@ sudo systemctl enable service_check.service
 # sudo systemctl daemon-reload
 # sudo systemctl start video_streaming.service
 # sudo systemctl enable video_streaming.service
-# echo "depply video_webcam_streaming..."
-# sudo systemctl stop video_streaming_webcam.service
-# sudo cp ./video_streaming_webcam.service /lib/systemd/system/video_streaming_webcam.service
-# sudo chmod 644 /lib/systemd/system/video_streaming_webcam.service
-# sudo systemctl daemon-reload
+echo "depply video_webcam_streaming..."
+sudo systemctl stop video_streaming_webcam.service
+sudo cp ./video_streaming_webcam.service /lib/systemd/system/video_streaming_webcam.service
+sudo chmod 644 /lib/systemd/system/video_streaming_webcam.service
+sudo systemctl daemon-reload
 # sudo systemctl start video_streaming_webcam.service
-# sudo systemctl enable video_streaming_webcam.service
+sudo systemctl enable video_streaming_webcam.service
 
 echo "depply video_player..."
 sudo systemctl stop video_player.service

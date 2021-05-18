@@ -1,10 +1,8 @@
 [Unit]
 Description= webcam video rtmp streaming service
-Require=create_configuration.service
-After=create_configuration.service
 [Service]
 Type=simple
-ExecStart=/bin/bash -c "sleep 5 && /home/pi/fmc_rpi_scripts/video_streaming/video_streaming_webcam.sh"
+ExecStart=/bin/bash -c "sleep 1 && /home/pi/fmc_rpi_scripts/video_streaming/video_streaming_webcam.sh"
 Restart=always
 RestartSec=3s
 [Install]

@@ -77,7 +77,7 @@ def on_subscribe(client, userdata, mid, granted_qos):
     GPIO_PIN_CM = 12
     GPIO.output(GPIO_PIN_CM, True)
     print("subcribe : ", client,userdata,mid,granted_qos)
-    os.system('sudo systemctl start webrtc_streaming.service')    
+    # os.system('sudo systemctl start webrtc_streaming.service')    
     
                         
 def rtk_correction_base_setting(rtk_base_info):
@@ -155,7 +155,7 @@ def audio_control_setting(audio_control_info):
 
 
 
-def camera_setting(resolution, reserved1, reserved2, reset_cam):
+def camera_setting(resolution, sub_cam_control, reserved2, reset_cam):
 
     # webrtc resolution setting
     print(resolution)
@@ -183,8 +183,19 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
     elif resolution ==4:
         replace_line('/dev/shm/configuration/configuration', 38, '0\n')
         replace_line('/dev/shm/configuration/configuration', 39, '0\n')
-        os.system('sudo systemctl stop webrtc_streaming.service')   
+        os.system('sudo systemctl stop webrtc_streaming.service')     
+    elif resolution == 0xff:
+        print('Main Camera Do nothing')
 
+
+    if sub_cam_control == 0:
+        os.system('sudo systemctl stop video_streaming_webcam.service')
+    elif sub_cam_control == 1:
+        os.system('sudo systemctl start video_streaming_webcam.service')
+    elif sub_cam_control == 2:
+        os.system('sudo systemctl restart video_streaming_webcam.service')
+    elif sub_cam_control == 0xff:
+        print('Subcamera Do nothing')
     # rtmp resolution setting
     # 0: 1920x1080 partial
     # 1: 1440x1080 partial
@@ -192,24 +203,24 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
     # 3: 1280x720 full
     # 4: 640x480 full
 
-    if resolution == 0:
-        replace_line('/dev/shm/configuration/configuration', 12, '-w 1640\n')
-        replace_line('/dev/shm/configuration/configuration', 13, '-h 1232\n')
-    elif resolution ==1:
-        replace_line('/dev/shm/configuration/configuration', 12, '-w 1440\n')
-        replace_line('/dev/shm/configuration/configuration', 13, '-h 1080\n')
-    elif resolution ==2:
-        replace_line('/dev/shm/configuration/configuration', 12, '-w 1280\n')
-        replace_line('/dev/shm/configuration/configuration', 13, '-h 960\n')
-    elif resolution ==3:
-        replace_line('/dev/shm/configuration/configuration', 12, '-w 960\n')
-        replace_line('/dev/shm/configuration/configuration', 13, '-h 720\n')
-    elif resolution ==4:
-        replace_line('/dev/shm/configuration/configuration', 12, '-w 640\n')
-        replace_line('/dev/shm/configuration/configuration', 13, '-h 480\n')
-    elif resolution ==5:
-        replace_line('/dev/shm/configuration/configuration', 12, '-w 320\n')
-        replace_line('/dev/shm/configuration/configuration', 13, '-h 240\n')
+    # if resolution == 0:
+    #     replace_line('/dev/shm/configuration/configuration', 12, '-w 1640\n')
+    #     replace_line('/dev/shm/configuration/configuration', 13, '-h 1232\n')
+    # elif resolution ==1:
+    #     replace_line('/dev/shm/configuration/configuration', 12, '-w 1440\n')
+    #     replace_line('/dev/shm/configuration/configuration', 13, '-h 1080\n')
+    # elif resolution ==2:
+    #     replace_line('/dev/shm/configuration/configuration', 12, '-w 1280\n')
+    #     replace_line('/dev/shm/configuration/configuration', 13, '-h 960\n')
+    # elif resolution ==3:
+    #     replace_line('/dev/shm/configuration/configuration', 12, '-w 960\n')
+    #     replace_line('/dev/shm/configuration/configuration', 13, '-h 720\n')
+    # elif resolution ==4:
+    #     replace_line('/dev/shm/configuration/configuration', 12, '-w 640\n')
+    #     replace_line('/dev/shm/configuration/configuration', 13, '-h 480\n')
+    # elif resolution ==5:
+    #     replace_line('/dev/shm/configuration/configuration', 12, '-w 320\n')
+    #     replace_line('/dev/shm/configuration/configuration', 13, '-h 240\n')
     # os.system('sudo systemctl restart video_streaming.service')
 
     # reset camera
@@ -217,13 +228,13 @@ def camera_setting(resolution, reserved1, reserved2, reset_cam):
     # 1: RGB
     # 2: THERMAL
     # 3: BOTH
-    # if reset_cam ==1:
-    #     os.system('sudo systemctl restart video_streaming.service')
-    # elif reset_cam ==2:
-    #     os.system('sudo systemctl restart video_streaming_webcam.service')
-    # elif reset_cam ==3:
-    #     os.system('sudo systemctl restart video_streaming_webcam.service')
-    #     os.system('sudo systemctl restart video_streaming.service')
+    if reset_cam ==1:
+        os.system('sudo systemctl restart webrtc_streaming.service')
+    elif reset_cam ==2:
+        os.system('sudo systemctl restart video_streaming_webcam.service')
+    elif reset_cam ==3:
+        os.system('sudo systemctl restart video_streaming_webcam.service')
+        os.system('sudo systemctl restart webrtc_streaming.service')
 
 def replace_line(file_name, line_num, text):
     lines = open(file_name, 'r').readlines()
@@ -338,6 +349,10 @@ def on_message(client, userdata, message):
     else:
         print("unknown message topic: ", message.topic)
 
+# start serial port service
+os.system('sudo systemctl restart serial_port.service')
+time.sleep(1)
+
 with serial.Serial('/dev/ttyS0', 460800) as ser:
 
     got_heartbeat = False
@@ -413,9 +428,6 @@ with serial.Serial('/dev/ttyS0', 460800) as ser:
 
                 
 
-# start serial port service
-os.system('sudo systemctl restart serial_port.service')
-time.sleep(1)
 
 # start internal commmunication service
 if conf.is_unix_udp:
@@ -537,13 +549,13 @@ def listening_from_clients(client):
 
     while True:
         # receive from cam and mqtt_avicon
-        for i in range(0, 400):
+        for i in range(0, 600):
             rx_byte, address = sock.recvfrom(5200) 
             client.rx_buffer += rx_byte
             # rx_buffer.append(int.from_bytes(rx_byte, byteorder='little', signed=False))
             client.num_of_bytes += len(rx_byte)
 
-        if client.num_of_bytes >= 400 - 1:
+        if client.num_of_bytes >= 600 - 1:
             # print(client.num_of_bytes)
             # print(binascii.hexlify(client.rx_buffer))
 

@@ -327,6 +327,7 @@ def serial_ethernet_sending():
                 print ('Not in range or no ethernet signal.')
             
             tic = get_utc_time()
+            
 def serial_wifi_sending():
     # stop 4g service
     os.system('sudo systemctl stop 4g_online.service')
@@ -430,8 +431,12 @@ def serial_wifi_sending():
                         
                 else:
                     print ('Not in range or no Wi-Fi signal.')
+            except IndexError:
+                os.system('sudo systemctl restart serial_port.service')
+                print ('wlan0 lost event.')
             except OSError:
-                print ('Not in range or no Wi-Fi signal.')
+                os.system('sudo systemctl restart serial_port.service')
+                print ('wlan0 os lost event.')
             
             tic = get_utc_time()
 
@@ -457,7 +462,7 @@ def serial_4g_send_at():
     while True:
         # internet_lost_handle
         toc = get_utc_time()
-        if (toc - tic) > 10000: 
+        if (toc - tic) > 50000: 
             try:
                 serial_usb.write(bytes(b'AT+CSQ\r'))
                 serial_usb.write(bytes(b'AT+CPIN?\r'))
@@ -730,7 +735,7 @@ def serial_RDNIS_send_at():
     while True:
         # internet_lost_handle
         toc = get_utc_time()
-        if (toc - tic) > 10000: 
+        if (toc - tic) > 50000: 
             try:
                 serial_usb.write(bytes(b'AT+CSQ\r'))
                 serial_usb.write(bytes(b'AT+CPIN?\r'))
