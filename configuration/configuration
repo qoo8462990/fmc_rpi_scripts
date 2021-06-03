@@ -1,5 +1,5 @@
 avicon
-dronenet-tw.avilon.io
+dronenet-tw-2.avilon.io
 
 
 
@@ -34,12 +34,12 @@ boot_ver_str
 
 
 //////WebRTC Configuration//////
-media.dronenet-tw.avilon.io
+media.dronenet-tw-2.avilon.io
 123
 60
 720
 5
-4000000
+1500000
 true
 15000ms
 

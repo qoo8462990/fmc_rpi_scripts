@@ -34,7 +34,8 @@ print(_device_name[0] + getserial())
 class avicon_computer:
 	verbose = 0
 	def __init__(self):
-		self.version = "3.0-OS9"
+		self.version_code = 2
+		self.version = "2.9-OS10"
 		self.device_name = _device_name[0] + getserial()
 		self.broker_address = _broker_address[0]
 		self.port = 8883

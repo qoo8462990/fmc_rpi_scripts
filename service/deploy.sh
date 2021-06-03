@@ -86,3 +86,11 @@ sudo chmod 644 /lib/systemd/system/ntrip_client.service
 sudo systemctl daemon-reload
 sudo systemctl stop ntrip_client.service
 sudo systemctl enable ntrip_client.service
+
+echo "depply deploy..."
+sudo systemctl stop deploy.service
+sudo cp ./ntrip_client.service /lib/systemd/system/deploy.service
+sudo chmod 644 /lib/systemd/system/deploy.service
+sudo systemctl daemon-reload
+sudo systemctl stop deploy.service
+sudo systemctl enable deploy.service

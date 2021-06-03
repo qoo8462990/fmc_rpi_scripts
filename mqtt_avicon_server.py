@@ -84,6 +84,7 @@ def rtk_correction_base_setting(rtk_base_info):
     print(rtk_base_info)
 
     os.system('sudo chmod u+x /dev/shm/configuration/configuration')
+    # os.system('sudo systemctl restart mqtt_avicon.service')
 
     # apply avilon rtk station
     if rtk_base_info[0] != 'NA': # avilon rtk base name
@@ -163,12 +164,12 @@ def camera_setting(resolution, sub_cam_control, reserved2, reset_cam):
     if resolution == 0:
         replace_line('/dev/shm/configuration/configuration', 38, '30\n')
         replace_line('/dev/shm/configuration/configuration', 39, '1080\n')
-        replace_line('/dev/shm/configuration/configuration', 41, '4000000\n')
+        replace_line('/dev/shm/configuration/configuration', 41, '2500000\n')
         os.system('sudo systemctl restart webrtc_streaming.service')
     elif resolution ==1:
         replace_line('/dev/shm/configuration/configuration', 38, '60\n')
         replace_line('/dev/shm/configuration/configuration', 39, '720\n')
-        replace_line('/dev/shm/configuration/configuration', 41, '2000000\n')
+        replace_line('/dev/shm/configuration/configuration', 41, '1500000\n')
         os.system('sudo systemctl restart webrtc_streaming.service')
     elif resolution ==2:
         replace_line('/dev/shm/configuration/configuration', 38, '60\n')
@@ -476,7 +477,12 @@ replace_line('/dev/shm/configuration/configuration', 27, str(core_id_int)+"\n")
 # base36 core id
 replace_line('/dev/shm/configuration/configuration', 28, base36encode(core_id_int)+"\n")
 # base10 display id
-replace_line('/dev/shm/configuration/configuration', 29, str(int(display_id_int/100000))+"\n")
+
+if conf.version_code >= 3:
+    replace_line('/dev/shm/configuration/configuration', 29, str(int(display_id_int/100000))+"\n")
+else:
+    replace_line('/dev/shm/configuration/configuration', 29, str(int(display_id_int))+"\n")
+
 # base36 display id
 replace_line('/dev/shm/configuration/configuration', 30, base36encode(display_id_int)+"\n")
 replace_line('/dev/shm/configuration/configuration', 31, firmware_ver_str+"\n")
@@ -502,7 +508,9 @@ replace_line('/dev/shm/configuration/configuration', 0, mqtt_username+"\n")
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username)
 mqtt_client1.username_pw_set(username=mqtt_username,password=base36encode(core_id_int))
-mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/key/'+conf.broker_address+'.crt')
+# mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/key/'+conf.broker_address+'.crt')
+# mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/key/isrgrootx1.pem')
+mqtt_client1.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
 mqtt_client1.on_message = on_message
 mqtt_client1.on_subscribe = on_subscribe
 try:
@@ -546,6 +554,8 @@ atexit.register(cleanup_function)
 
 
 def listening_from_clients(client):
+    avi2 = avilink.Monitor()
+    packet2 = avilink.AviLinkPacket()
 
     while True:
         # receive from cam and mqtt_avicon
@@ -554,6 +564,29 @@ def listening_from_clients(client):
             client.rx_buffer += rx_byte
             # rx_buffer.append(int.from_bytes(rx_byte, byteorder='little', signed=False))
             client.num_of_bytes += len(rx_byte)
+
+        for b in rx_byte:
+            if avi2.decode(packet2,b) == True:
+                # print("print payload:", packet.payload)
+                if packet2.op == avilink.AVILINK_OPERATION_COMMAND:
+                    if packet2.id == avilink.AVILINK_COMPUTER_MODULE_CONTROL:
+                        control_type = avi2.decode_computer_module_control(packet2)
+                        print("print AVILINK_COMPUTER_MODULE_CONTROL:", control_type[0])
+                        if control_type[0] == 1:
+                            # print("print 1111111111111111111111111111111111111:")
+                            os.system('sudo systemctl restart mqtt_avicon.service')
+                            os.system('sudo systemctl restart serial_port.service')
+                        elif control_type[0] ==2:
+                            # print("print 22222222222222222222222222222222:")
+                            # os.system('sudo systemctl restart deploy.service')
+                            os.system('sudo systemctl restart mqtt_avicon.service')
+                            os.system('sudo systemctl restart serial_port.service')
+
+                    pass
+                elif packet2.op == avilink.AVILINK_OPERATION_RESPONSE:
+                    pass
+                elif packet2.op == avilink.AVILINK_OPERATION_BROADCAST:
+                    pass
 
         if client.num_of_bytes >= 600 - 1:
             # print(client.num_of_bytes)
@@ -593,3 +626,5 @@ listening_from_clients(mqtt_client1)
 
 
 
+
+                        

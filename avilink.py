@@ -64,6 +64,7 @@ AVILINK_RESP_REQUEST_FC_VER_AND_ID = 28
 AVILINK_MAG_RAW_PKT_ID = 30
 AVILINK_lOGGER_STATUS_ID=32
 AVILINK_INTERNET_INFO_PKT_ID = 35
+AVILINK_COMPUTER_MODULE_CONTROL = 36
 AVILINK_FC_LOG = 39
 AVILINK_GPS_RAW_PKT_LEN =  40
 AVILINK_COMPUTER_MODULE_STATUS_PKT_ID = 50
@@ -664,6 +665,11 @@ class Monitor:
 		if isinstance(packet,AviLinkPacket) is not True:
 			print("wrong type!")
 		return unpack("<B",packet.payload)
+
+	def decode_computer_module_control(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		return unpack("<BBBBBBBB",packet.payload)
 	
 	def decode_set_camera_resolution(self, packet):
 		if isinstance(packet,AviLinkPacket) is not True:
