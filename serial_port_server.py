@@ -1096,41 +1096,44 @@ if conf.enable_4g == 3:
         print("not RDNIS")
 
     rx_buffer = bytearray()
-    for i in range(0,5):
-        try:
-            check_usb_name = '/dev/ttyACM'+str(i)
-            print("Checking RDNIS Port RDNIS")
-            if os.path.exists(check_usb_name):
-                serial_usb = serial.Serial(
-                    port=check_usb_name,
-                    baudrate=115200,
-                    parity=serial.PARITY_NONE,
-                    stopbits=serial.STOPBITS_ONE,
-                    bytesize=serial.EIGHTBITS,
-                    write_timeout = 1,
-                    timeout=1)
-                serial_usb.flush();
-                serial_usb.write(bytes(b'AT+CSQ\r'))
-            
-                rx_buffer = serial_usb.read()
-                if len(rx_buffer) > 0 and rx_buffer[0] != 0x00:
-                    print('RDNIS Port: ',len(rx_buffer),binascii.hexlify(rx_buffer), check_usb_name)
-                    break
-                else:
-                    continue
+    # for i in range(0,5):
+    try:
+        check_usb_name = '/dev/ttyACM0'
+        print("Checking RDNIS Port RDNIS")
+        if os.path.exists(check_usb_name):
+            serial_usb = serial.Serial(
+                port=check_usb_name,
+                baudrate=115200,
+                parity=serial.PARITY_NONE,
+                stopbits=serial.STOPBITS_ONE,
+                bytesize=serial.EIGHTBITS,
+                write_timeout = 1,
+                timeout=1)
+            serial_usb.flush();
+            serial_usb.write(bytes(b'AT+CSQ\r'))
+        
+            rx_buffer = serial_usb.read()
+            if len(rx_buffer) > 0 and rx_buffer[0] != 0x00:
+                print('RDNIS Port: ',len(rx_buffer),binascii.hexlify(rx_buffer), check_usb_name)
+                # return
+            else:
+                print('RDNIS Port: buffer error')
+                os.system('sudo systemctl restart mqtt_avicon.service')
+                os.system('sudo systemctl stop serial_port.service')
+            #     continue
 
-                if i==5:
-                    if conf.enable_4g_reconnect:
-                        os.system('sudo reboot')
-                    else:
-                        os.system('sudo systemctl restart mqtt_avicon.service')
-                        os.system('sudo systemctl stop serial_port.service')
+            # if i==5:
+            #     if conf.enable_4g_reconnect:
+            #         os.system('sudo reboot')
+            #     else:
+            #         os.system('sudo systemctl restart mqtt_avicon.service')
+            #         os.system('sudo systemctl stop serial_port.service')
 
-            continue
-        except (OSError, serial.SerialException):
-            pass
-        except multiprocessing.TimeoutError:
-            pass
+        # continue
+    except (OSError, serial.SerialException):
+        pass
+    except multiprocessing.TimeoutError:
+        pass
 
 
 if __name__ == '__main__':

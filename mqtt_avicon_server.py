@@ -505,6 +505,9 @@ elif uav_type == 3: # landing_platform  series
    
 replace_line('/dev/shm/configuration/configuration', 0, mqtt_username+"\n")
 
+os.system('sudo ntpdate -u "in.pool.ntp.org"') 
+os.system('sudo /etc/init.d/ntp restart')  
+
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username)
 mqtt_client1.username_pw_set(username=mqtt_username,password=base36encode(core_id_int))
