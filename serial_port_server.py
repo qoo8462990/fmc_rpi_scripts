@@ -200,7 +200,7 @@ def listening_from_clients():
     while True:
         # receive from cam and mqtt_avicon
         message, address = sock.recvfrom(5200)
-        print("ip:",address,"data:", binascii.hexlify(message))
+        # print("ip:",address,"data:", binascii.hexlify(message))
         try:
             ser.write(message)
             GPIO_PIN_U1_TX_ledState = not GPIO_PIN_U1_TX_ledState
@@ -789,12 +789,20 @@ def serial_RDNIS_receive():
     # set echo mode
     serial_usb.flush()
     serial_usb.write(bytes(b'ATE0\r'))
+    print("send ATE0")
     while True:
-        time.sleep(0.2)
+        time.sleep(0.5)
         rx_buffer = serial_usb.readline()
-        at_command = str(rx_buffer, encoding = "utf-8")
-        break
+        serial_usb.write(bytes(b'ATE0\r'))
+        print(len(rx_buffer))
+        if len(rx_buffer) == 0:
+            print('read empty')
+            break
+        else:
+            at_command = str(rx_buffer, encoding = "utf-8")
+            break
 
+    time.sleep(0.5)
     serial_usb.flush()
     serial_usb.readline()
     
@@ -1088,6 +1096,7 @@ if conf.enable_4g == 1:
 
 if conf.enable_4g == 3:
 
+    time.sleep(5)
     try:
         ip = os.popen('ip addr show usb0').read().split("inet")[1].split("/")[0]
         print("Using RDNIS:", ip)
@@ -1115,6 +1124,7 @@ if conf.enable_4g == 3:
             rx_buffer = serial_usb.read()
             if len(rx_buffer) > 0 and rx_buffer[0] != 0x00:
                 print('RDNIS Port: ',len(rx_buffer),binascii.hexlify(rx_buffer), check_usb_name)
+                serial_usb.flush()
                 # return
             else:
                 print('RDNIS Port: buffer error')

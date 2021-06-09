@@ -79,6 +79,9 @@ def on_subscribe(client, userdata, mid, granted_qos):
     print("subcribe : ", client,userdata,mid,granted_qos)
     # os.system('sudo systemctl start webrtc_streaming.service')    
     
+    os.system('sudo ntpdate -u "in.pool.ntp.org"') 
+    os.system('sudo /etc/init.d/ntp restart')  
+    
                         
 def rtk_correction_base_setting(rtk_base_info):
     print(rtk_base_info)
@@ -505,9 +508,6 @@ elif uav_type == 3: # landing_platform  series
    
 replace_line('/dev/shm/configuration/configuration', 0, mqtt_username+"\n")
 
-os.system('sudo ntpdate -u "in.pool.ntp.org"') 
-os.system('sudo /etc/init.d/ntp restart')  
-
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username)
 mqtt_client1.username_pw_set(username=mqtt_username,password=base36encode(core_id_int))
@@ -579,7 +579,7 @@ def listening_from_clients(client):
                             # print("print 1111111111111111111111111111111111111:")
                             os.system('sudo systemctl restart mqtt_avicon.service')
                             os.system('sudo systemctl restart serial_port.service')
-                        elif control_type[0] ==2:
+                        elif control_type[0] == 2:
                             # print("print 22222222222222222222222222222222:")
                             # os.system('sudo systemctl restart deploy.service')
                             os.system('sudo systemctl restart mqtt_avicon.service')
