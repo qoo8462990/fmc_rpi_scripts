@@ -239,6 +239,7 @@ def server_send_to_client():
             os.system('sudo systemctl restart mqtt_avicon.service')
             os.system('sudo systemctl stop serial_port.service')
         rx_buffer.append(rx_byte);
+
         if conf.is_unix_udp:
             client1.sendall(rx_buffer)
         else:
@@ -1096,7 +1097,7 @@ if conf.enable_4g == 1:
 
 if conf.enable_4g == 3:
 
-    time.sleep(5)
+    # time.sleep(5)
     try:
         ip = os.popen('ip addr show usb0').read().split("inet")[1].split("/")[0]
         print("Using RDNIS:", ip)

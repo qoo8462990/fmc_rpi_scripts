@@ -4,7 +4,7 @@ After=rc.local.service
 Require=rc.local.service
 [Service]
 Type=idle
-ExecStart=/bin/bash -c "sleep 5 && sudo route add default ppp0"
+ExecStart=/bin/bash -c "sleep 5 && sudo route add default ppp0 && sudo ntpdate -u "in.pool.ntp.org" "
 Restart=always
 RestartSec=3s
 [Install]

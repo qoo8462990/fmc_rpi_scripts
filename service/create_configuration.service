@@ -4,7 +4,7 @@ Require=rc.local.service
 After=rc.local.service
 [Service]
 Type=oneshot
-ExecStart=/bin/bash -c " cp -r /home/pi/fmc_rpi_scripts/configuration /dev/shm"
+ExecStart=/bin/bash -c " cp -r /home/pi/fmc_rpi_scripts/configuration /dev/shm && sudo ntpdate -u "in.pool.ntp.org" "
 RemainAfterExit=yes
 [Install]
 WantedBy=multi-user.target
