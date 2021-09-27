@@ -20,7 +20,7 @@ def getserial():
 	
 	return cpuserial
 
-f=open('/home/pi/fmc_rpi_scripts/configuration/configuration')
+f=open('/home/avilon/fmc_rpi_scripts/configuration/configuration')
 lines=f.readlines()
 
 _device_name = lines[0].split('\n')

@@ -12,14 +12,9 @@ import crcmod
 import avilink
 import serial
 from struct import *
-import RPi.GPIO as GPIO
 import atexit
 from numpy import base_repr
 
-#GPIO0 -> MQ
-#GPIO1 -> CM
-#GPIO2 -> DATA IN
-#GPIO3 -> DATA OUT
 
 conf = configuration.avicon_computer()
 packet = avilink.AviLinkPacket()
@@ -28,21 +23,6 @@ avi = avilink.Monitor()
 # os.system('sudo systemctl restart video_streaming_webcam.service')
 # os.system('sudo systemctl restart video_streaming.service')
 
-GPIO.setmode(GPIO.BCM)
-GPIO_PIN_CM = 1
-GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
-GPIO.output(GPIO_PIN_CM, False)
-GPIO_PIN_CM = 12
-GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
-GPIO.output(GPIO_PIN_CM, False)
-
-GPIO.setmode(GPIO.BCM)
-GPIO_PIN_MQ = 0
-GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
-GPIO.output(GPIO_PIN_MQ, False)
-GPIO_PIN_MQ = 17
-GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
-GPIO.output(GPIO_PIN_MQ, False)
 
 def base36encode(number, alphabet='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'):
     """Converts an integer to a base36 string."""
@@ -71,11 +51,11 @@ def base36decode(number):
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 
+def on_unsubscribe(client, userdata, mid, granted_qos):
+    print("unsubcribe : ", client,userdata,mid,granted_qos)
+    # os.system('sudo systemctl start webrtc_streaming.service')  
+
 def on_subscribe(client, userdata, mid, granted_qos):
-    GPIO_PIN_CM = 1
-    GPIO.output(GPIO_PIN_CM, True)
-    GPIO_PIN_CM = 12
-    GPIO.output(GPIO_PIN_CM, True)
     print("subcribe : ", client,userdata,mid,granted_qos)
     # os.system('sudo systemctl start webrtc_streaming.service')    
     
@@ -250,14 +230,14 @@ def on_message(client, userdata, message):
     topic_info = topic_sub.split('/', 10)
 
     server_topic = '/'.join([topic_info[0], topic_info[1], topic_info[2]])
-    # print('MQTT: ' , server_topic)
+    print('MQTT: ' , topic_sub,binascii.hexlify(message.payload))
+
     if server_topic == 'Security/system_info/time':
         client.server_latency = get_utc_time()-int(message.payload)
         client.server_alive = True
 
         print('Server Time: ', int(message.payload) , 'Client Time: ',get_utc_time(), 'Latency: ', client.server_latency)
         return
-
     client_topic = '/'.join([topic_info[0], topic_info[1], topic_info[2], topic_info[3]])
    
     if client_topic == 'Security/mqtt_server/'+mqtt_username+'/avilink':
@@ -350,11 +330,10 @@ def on_message(client, userdata, message):
     else:
         print("unknown message topic: ", message.topic)
 
-# start serial port service
-os.system('sudo systemctl restart serial_port.service')
-time.sleep(1)
+# # start serial port service
+# time.sleep(1)
 
-with serial.Serial('/dev/ttyS0', 460800) as ser:
+with serial.Serial('/dev/ttyUSB0', 460800) as ser:
 
     got_heartbeat = False
     while not got_heartbeat:
@@ -427,13 +406,13 @@ with serial.Serial('/dev/ttyS0', 460800) as ser:
 
                         got_fc_ver_resp = True
 
-                
+
 
 
 # start internal commmunication service
 if conf.is_unix_udp:
     #create mqtt avicon udp rx
-    server_address = '/dev/shm/configuration/mqtt_avicon_server'
+    server_address = './configuration/mqtt_avicon_server'
     # Make sure the socket does not already exist
     try:
         os.unlink(server_address)
@@ -449,7 +428,7 @@ if conf.is_unix_udp:
     
     #create mqtt avicon tx to serial port
     udp_client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    udp_client1_address = '/dev/shm/configuration/serial_server'
+    udp_client1_address = './configuration/serial_server'
     try:
         udp_client1.connect(udp_client1_address)
     except socket.error as msg:
@@ -470,60 +449,66 @@ else:
     udp_client1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     udp_client1_address = ('localhost', serial_port_addr)
 
+# os.system('sudo chmod u+x /dev/shm/configuration/configuration')
+# # base10 core id
+# replace_line('/dev/shm/configuration/configuration', 27, str(core_id_int)+"\n")
+# # base36 core id
+# replace_line('/dev/shm/configuration/configuration', 28, base36encode(core_id_int)+"\n")
+# # base10 display id
 
-os.system('sudo chmod u+x /dev/shm/configuration/configuration')
-# base10 core id
-replace_line('/dev/shm/configuration/configuration', 27, str(core_id_int)+"\n")
-# base36 core id
-replace_line('/dev/shm/configuration/configuration', 28, base36encode(core_id_int)+"\n")
-# base10 display id
+# if conf.version_code >= 3:
+#     replace_line('/dev/shm/configuration/configuration', 29, str(int(display_id_int/100000))+"\n")
+# else:
+#     replace_line('/dev/shm/configuration/configuration', 29, str(int(display_id_int))+"\n")
 
-if conf.version_code >= 3:
-    replace_line('/dev/shm/configuration/configuration', 29, str(int(display_id_int/100000))+"\n")
-else:
-    replace_line('/dev/shm/configuration/configuration', 29, str(int(display_id_int))+"\n")
-
-# base36 display id
-replace_line('/dev/shm/configuration/configuration', 30, base36encode(display_id_int)+"\n")
-replace_line('/dev/shm/configuration/configuration', 31, firmware_ver_str+"\n")
-replace_line('/dev/shm/configuration/configuration', 32, boot_ver_str+"\n")
+# # base36 display id
+# replace_line('/dev/shm/configuration/configuration', 30, base36encode(display_id_int)+"\n")
+# replace_line('/dev/shm/configuration/configuration', 31, firmware_ver_str+"\n")
+# replace_line('/dev/shm/configuration/configuration', 32, boot_ver_str+"\n")
 # # webrtc room id
 # replace_line('/dev/shm/configuration/configuration', 31, str(core_id_int)[0:9]+"\n")
 # print(str(core_id_int)[0:9])
-
+uav_type = 0
 if uav_type == 0 or uav_type == 1: # heli and drone series
    mqtt_username = 'avicon'+base36encode(display_id_int)
-   print("Recognize device as Drone series")
+   print("Recognize device as Drone series",mqtt_username)
 
 elif uav_type == 2: # rover series
    mqtt_username = 'rovicon'+base36encode(display_id_int)
-   print("Recognize device as Rover series")
+   print("Recognize device as Rover series",mqtt_username)
 
 elif uav_type == 3: # landing_platform  series
    mqtt_username = 'landing_platform'+base36encode(display_id_int)
-   print("Recognize device as landing_platform series")
+   print("Recognize device as landing_platform series",mqtt_username)
    
-replace_line('/dev/shm/configuration/configuration', 0, mqtt_username+"\n")
+def on_disconnect(client, userdata, rc):
+    print("disconnecting reason  "  +str(rc))
+def on_connect(client, userdata, flags, rc):
+    client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/#")
+    # mqtt_client1.subscribe("Security/landing_platform")
+    client.subscribe("Security/system_info/time")
 
-os.system('sudo ntpdate -u "in.pool.ntp.org" ')
+# replace_line('/dev/shm/configuration/configuration', 0, mqtt_username+"\n")
+
+# print(mqtt_username,mqtt_password,conf.broker_address,conf.port)
+# os.system('sudo ntpdate -u "in.pool.ntp.org" ')
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username)
 mqtt_client1.username_pw_set(username=mqtt_username,password=base36encode(core_id_int))
-# mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/key/'+conf.broker_address+'.crt')
+# mqtt_client1.tls_set('/home/avilon/fmc_rpi_scripts/key/'+conf.broker_address+'.crt')
 # mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/key/isrgrootx1.pem')
 mqtt_client1.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
 mqtt_client1.on_message = on_message
+mqtt_client1.on_connect = on_connect
+mqtt_client1.on_disconnect = on_disconnect
 mqtt_client1.on_subscribe = on_subscribe
+mqtt_client1.on_unsubscribe = on_unsubscribe
 try:
-    mqtt_client1.connect(conf.broker_address, conf.port,keepalive=20) #connect to broker
+    mqtt_client1.connect(conf.broker_address, conf.port) #connect to broker
 except:
     time.sleep(10)
     os.system('sudo systemctl restart mqtt_avicon.service')
     print('connection failed')
-
-mqtt_client1.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/#")
-# mqtt_client1.subscribe("Security/landing_platform")
-mqtt_client1.subscribe("Security/system_info/time")
 
 mqtt_client1.loop_start()
 mqtt_client1.server_alive = True
@@ -539,19 +524,6 @@ print('Starting rounting fcu -> server')
 
 
 
-def cleanup_function():
-
-    GPIO_PIN_CM = 1
-    GPIO.output(GPIO_PIN_CM, False)
-    GPIO_PIN_CM = 12
-    GPIO.output(GPIO_PIN_CM, False)
-
-    GPIO_PIN_CM = 0
-    GPIO.output(GPIO_PIN_MQ, False)
-    GPIO_PIN_CM = 17
-    GPIO.output(GPIO_PIN_MQ, False)
-
-atexit.register(cleanup_function)
 
 
 def listening_from_clients(client):
@@ -598,12 +570,6 @@ def listening_from_clients(client):
                         pass
                     elif packet2.op == avilink.AVILINK_OPERATION_BROADCAST:
                         pass
-
-            GPIO_PIN_MQ = 0
-            GPIO.output(GPIO_PIN_MQ, True)
-            GPIO_PIN_MQ = 17
-            GPIO.output(GPIO_PIN_MQ, True)
-
             client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/data/telemetry", payload=client.rx_buffer, qos=0, retain=False)
             client.rx_buffer = bytearray()
             client.num_of_bytes = 0
@@ -615,10 +581,6 @@ def listening_from_clients(client):
             # because ffmpeg reconnect time = 4s
             client.tic = get_utc_time()
             if not mqtt_client1.server_alive:
-                GPIO_PIN_MQ = 0
-                GPIO.output(GPIO_PIN_MQ, False)
-                GPIO_PIN_MQ = 17
-                GPIO.output(GPIO_PIN_MQ, False)
                 
                 print('server_timout or dead or internet lost')
                 # os.system('sudo systemctl restart video_streaming_webcam.service')

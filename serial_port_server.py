@@ -11,7 +11,6 @@ import avilink
 from multiprocessing import Process
 import time
 import psutil
-import RPi.GPIO as GPIO
 import atexit
 import os 
 from numpy import base_repr
@@ -56,7 +55,7 @@ def measure_temp():
 # start internal commmunication service
 if conf.is_unix_udp:
     # Create serial port rx
-    server_address = '/dev/shm/configuration/serial_server'
+    server_address = './configuration/serial_server'
     # Make sure the socket does not already exist
     try:
         os.unlink(server_address)
@@ -72,7 +71,7 @@ if conf.is_unix_udp:
     
     # serial port tx to mqtt avicon 
     client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    client1_address = '/dev/shm/configuration/mqtt_avicon_server'
+    client1_address = './configuration/mqtt_avicon_server'
     try:
         client1.connect(client1_address)
     except socket.error as msg:
@@ -152,7 +151,7 @@ else:
 while True:
     try:
         print("trying to open serial port..")
-        ser = serial.Serial(port = '/dev/ttyS0', baudrate = 460800, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+        ser = serial.Serial(port = '/dev/ttyUSB0', baudrate = 460800, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
         break;
     except serial.SerialException:
         print("retrying...")
@@ -186,54 +185,25 @@ def convertIpToInt(ip):
     return sum([int(ipField) << 8*index for index, ipField in enumerate(reversed(ip.split('.')))])
 
 def listening_from_clients():
-
-    GPIO.setmode(GPIO.BCM)
-    GPIO.setwarnings(False)
-    GPIO_PIN_U1_TX_ledState = False
-    GPIO_PIN_U1_TX = 2
-    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-    GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
-    GPIO_PIN_U1_TX = 23
-    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-    GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
+    
 
     while True:
         # receive from cam and mqtt_avicon
         message, address = sock.recvfrom(5200)
-        # print("ip:",address,"data:", binascii.hexlify(message))
+        print("ip:",address,"data:", binascii.hexlify(message))
         try:
             ser.write(message)
-            GPIO_PIN_U1_TX_ledState = not GPIO_PIN_U1_TX_ledState
-            GPIO_PIN_U1_TX = 2
-            GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
-            GPIO_PIN_U1_TX = 23
-            GPIO.output(GPIO_PIN_U1_TX, GPIO_PIN_U1_TX_ledState)
         except serial.SerialException:
             os.system('sudo systemctl restart mqtt_avicon.service')
             os.system('sudo systemctl stop serial_port.service')
 
 def server_send_to_client():
-
-    GPIO.setmode(GPIO.BCM)
-    GPIO.setwarnings(False)
-    GPIO_PIN_U1_RX_ledState = False
-    GPIO_PIN_U1_RX = 3
-    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
-    GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
-    GPIO_PIN_U1_RX = 27
-    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
-    GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
   
     rx_buffer = bytearray()
     while True: 
         # receive from fcu serial port to mqtt_avicon
         try:
             rx_byte = int.from_bytes(ser.read(), byteorder='little', signed=False)
-            GPIO_PIN_U1_RX_ledState = not GPIO_PIN_U1_RX_ledState
-            GPIO_PIN_U1_RX = 3
-            GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
-            GPIO_PIN_U1_RX = 27
-            GPIO.output(GPIO_PIN_U1_RX, GPIO_PIN_U1_RX_ledState)
 
         except serial.SerialException:
             os.system('sudo systemctl restart mqtt_avicon.service')
@@ -242,36 +212,31 @@ def server_send_to_client():
 
         if conf.is_unix_udp:
             client1.sendall(rx_buffer)
+            # print(binascii.hexlify(rx_buffer))
         else:
             client1.sendto(rx_buffer, client1_address)
-        # print(binascii.hexlify(rx_buffer))
+            # print(binascii.hexlify(rx_buffer))
         rx_buffer = bytearray()
 
 
 def serial_ethernet_sending():
     # stop 4g service
-    os.system('sudo systemctl stop 4g_online.service')
-
-    GPIO.setmode(GPIO.BCM)
-    GPIO.setwarnings(False)
-    GPIO_PIN_U1_TX = 2
-    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-    GPIO_PIN_U1_TX = 23
-    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-    GPIO_PIN_U1_RX = 3
-    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
-    GPIO_PIN_U1_RX = 27
-    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
+    # os.system('sudo systemctl stop 4g_online.service')
 
     tic = 0
     toc = 0
-    f=open('/dev/shm/configuration/configuration')
-    lines=f.readlines()
-    fmu_rounting_device = lines[0].split('\n')
-    core_id_36 = lines[28].split('\n')
-    display_id_36 = lines[30].split('\n')
-    firmware_ver_str = lines[31].split('\n')
-    boot_ver_str = lines[32].split('\n')
+    # f=open('/dev/shm/configuration/configuration')
+    # lines=f.readlines()
+    # fmu_rounting_device = lines[0].split('\n')
+    # core_id_36 = lines[28].split('\n')
+    # display_id_36 = lines[30].split('\n')
+    # firmware_ver_str = lines[31].split('\n')
+    # boot_ver_str = lines[32].split('\n')
+    fmu_rounting_device ='1111'
+    core_id_36 ='2222'
+    display_id_36 ='3333'
+    firmware_ver_str ='4444'
+    boot_ver_str ='55555'
 
     if fmu_rounting_device[0][0:16] == "landing_platform":
         component_id = avilink.AVILINK_COMPONENT_ID_Landing_Platform
@@ -282,50 +247,44 @@ def serial_ethernet_sending():
         # internet_lost_handle
         toc = get_utc_time()
         if (toc - tic) > 10000: 
-            print(lines[28].split('\n'),lines[30].split('\n'))
+            print('ethernet send out')
+            # print(lines[28].split('\n'),lines[30].split('\n'))
 
             # closing led while data idle @tx rx
-            GPIO_PIN_U1_TX = 2
-            GPIO.output(GPIO_PIN_U1_TX, False)
-            GPIO_PIN_U1_TX = 23
-            GPIO.output(GPIO_PIN_U1_TX, False)
-            GPIO_PIN_U1_TX = 3
-            GPIO.output(GPIO_PIN_U1_RX, False)
-            GPIO_PIN_U1_TX = 27
-            GPIO.output(GPIO_PIN_U1_RX, False)
-            try:
-                ip = os.popen('ip addr show eth0').read().split("inet")[1].split("/")[0]
-                print("Ethernet: ", ip)
-                temp = int(float(measure_temp())*100)
-                send_buff, length = avi.pack_internet_info_pkt(component_id,
-                                            convertIpToInt(ip),
-                                            conf.enable_4g,
-                                            0,
-                                            0,
-                                            temp)
-                # route internet status to flight control
-                ser.write(send_buff)
 
-                send_buff, length = avi.pack_computer_module_status_pkt(component_id,
-                                            conf.version,
-                                            conf.device_name,
-                                            " ",
-                                            " ",
-                                            measure_temp(),
-                                            firmware_ver_str[0],
-                                            boot_ver_str[0],
-                                            core_id_36[0],
-                                            display_id_36[0])
+            # try:
+            #     ip = os.popen('ip addr show eth0').read().split("inet")[1].split("/")[0]
+            #     print("Ethernet: ", ip)
+            #     temp = int(float(measure_temp())*100)
+            #     send_buff, length = avi.pack_internet_info_pkt(component_id,
+            #                                 convertIpToInt(ip),
+            #                                 conf.enable_4g,
+            #                                 0,
+            #                                 0,
+            #                                 temp)
+            #     # route internet status to flight control
+            #     ser.write(send_buff)
 
-                # # route internet status to flight control
-                # # ser.write(send_buff)
+            #     send_buff, length = avi.pack_computer_module_status_pkt(component_id,
+            #                                 conf.version,
+            #                                 conf.device_name,
+            #                                 " ",
+            #                                 " ",
+            #                                 measure_temp(),
+            #                                 firmware_ver_str[0],
+            #                                 boot_ver_str[0],
+            #                                 core_id_36[0],
+            #                                 display_id_36[0])
 
-                if conf.is_unix_udp:
-                    client1.sendall(send_buff)
-                else:
-                    client1.sendto(send_buff, client1_address)
-            except OSError:
-                print ('Not in range or no ethernet signal.')
+            #     # # route internet status to flight control
+            #     # # ser.write(send_buff)
+
+            #     if conf.is_unix_udp:
+            #         client1.sendall(send_buff)
+            #     else:
+            #         client1.sendto(send_buff, client1_address)
+            # except OSError:
+            #     print ('Not in range or no ethernet signal.')
             
             tic = get_utc_time()
             
@@ -333,16 +292,6 @@ def serial_wifi_sending():
     # stop 4g service
     os.system('sudo systemctl stop 4g_online.service')
 
-    GPIO.setmode(GPIO.BCM)
-    GPIO.setwarnings(False)
-    GPIO_PIN_U1_TX = 2
-    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-    GPIO_PIN_U1_TX = 23
-    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-    GPIO_PIN_U1_RX = 3
-    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
-    GPIO_PIN_U1_RX = 27
-    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
 
     # check wireless interface address
     addrs = psutil.net_if_addrs()
@@ -379,14 +328,6 @@ def serial_wifi_sending():
             print(lines[28].split('\n'),lines[30].split('\n'))
 
             # closing led while data idle @tx rx
-            GPIO_PIN_U1_TX = 2
-            GPIO.output(GPIO_PIN_U1_TX, False)
-            GPIO_PIN_U1_TX = 23
-            GPIO.output(GPIO_PIN_U1_TX, False)
-            GPIO_PIN_U1_TX = 3
-            GPIO.output(GPIO_PIN_U1_RX, False)
-            GPIO_PIN_U1_TX = 27
-            GPIO.output(GPIO_PIN_U1_RX, False)
             try:
                 #this code only for asus wifi dongle
                 ip = os.popen('ip addr show '+wireless_interface).read().split("inet")[1].split("/")[0]
@@ -445,19 +386,6 @@ def serial_wifi_sending():
 def serial_4g_send_at():
     # os.system('sudo systemctl stop dhcpcd.service')
 
-
-    GPIO.setmode(GPIO.BCM)
-    GPIO.setwarnings(False)
-    GPIO_PIN_U1_TX = 2
-    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-    GPIO_PIN_U1_TX = 23
-    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-
-    GPIO_PIN_U1_RX = 3
-    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
-    GPIO_PIN_U1_RX = 27
-    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
-
     tic = 0
     toc = 0
     while True:
@@ -469,15 +397,6 @@ def serial_4g_send_at():
                 serial_usb.write(bytes(b'AT+CPIN?\r'))
 
                 # closing led while data idle @tx rx
-                GPIO_PIN_U1_TX = 2
-                GPIO.output(GPIO_PIN_U1_TX, False)
-                GPIO_PIN_U1_TX = 23
-                GPIO.output(GPIO_PIN_U1_TX, False)
-
-                GPIO_PIN_U1_RX = 3
-                GPIO.output(GPIO_PIN_U1_RX, False)
-                GPIO_PIN_U1_RX = 27
-                GPIO.output(GPIO_PIN_U1_RX, False)
                 tic = get_utc_time()
             except SerialException:
                 if conf.enable_4g_reconnect:
@@ -718,18 +637,6 @@ def serial_RDNIS_send_at():
     # os.system('sudo systemctl stop dhcpcd.service')
     ip = os.popen('ip addr show usb0').read().split("inet")[1].split("/")[0]
 
-    GPIO.setmode(GPIO.BCM)
-    GPIO.setwarnings(False)
-    GPIO_PIN_U1_TX = 2
-    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-    GPIO_PIN_U1_TX = 23
-    GPIO.setup(GPIO_PIN_U1_TX,GPIO.OUT)
-
-    GPIO_PIN_U1_RX = 3
-    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
-    GPIO_PIN_U1_RX = 27
-    GPIO.setup(GPIO_PIN_U1_RX,GPIO.OUT)
-
     tic = get_utc_time()
     toc = get_utc_time()
     rdnis_err = 0;
@@ -741,15 +648,6 @@ def serial_RDNIS_send_at():
                 serial_usb.write(bytes(b'AT+CSQ\r'))
                 serial_usb.write(bytes(b'AT+CPIN?\r'))
                 # closing led while data idle @tx rx
-                GPIO_PIN_U1_TX = 2
-                GPIO.output(GPIO_PIN_U1_TX, False)
-                GPIO_PIN_U1_TX = 23
-                GPIO.output(GPIO_PIN_U1_TX, False)
-
-                GPIO_PIN_U1_RX = 3
-                GPIO.output(GPIO_PIN_U1_RX, False)
-                GPIO_PIN_U1_RX = 27
-                GPIO.output(GPIO_PIN_U1_RX, False)
                 tic = get_utc_time()
 
                 try:
@@ -1025,25 +923,25 @@ def serial_RDNIS_receive():
 
 
 
-def cleanup_function():
-    GPIO.setmode(GPIO.BCM)
-    GPIO.setwarnings(False)
-    GPIO_PIN_CM = 1
-    GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
-    GPIO.output(GPIO_PIN_CM, False)
-    GPIO_PIN_CM = 12
-    GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
-    GPIO.output(GPIO_PIN_CM, False)
+# def cleanup_function():
+#     GPIO.setmode(GPIO.BCM)
+#     GPIO.setwarnings(False)
+#     GPIO_PIN_CM = 1
+#     GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
+#     GPIO.output(GPIO_PIN_CM, False)
+#     GPIO_PIN_CM = 12
+#     GPIO.setup(GPIO_PIN_CM,GPIO.OUT)
+#     GPIO.output(GPIO_PIN_CM, False)
     
-    GPIO.setmode(GPIO.BCM)
-    GPIO_PIN_MQ = 0
-    GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
-    GPIO.output(GPIO_PIN_MQ, False)
-    GPIO_PIN_MQ = 17
-    GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
-    GPIO.output(GPIO_PIN_MQ, False)
+#     GPIO.setmode(GPIO.BCM)
+#     GPIO_PIN_MQ = 0
+#     GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
+#     GPIO.output(GPIO_PIN_MQ, False)
+#     GPIO_PIN_MQ = 17
+#     GPIO.setup(GPIO_PIN_MQ,GPIO.OUT)
+#     GPIO.output(GPIO_PIN_MQ, False)
 
-atexit.register(cleanup_function)
+# atexit.register(cleanup_function)
 
 try:
     ip = os.popen('ip addr show eth0').read().split("inet")[1].split("/")[0]
@@ -1151,20 +1049,21 @@ if __name__ == '__main__':
 
     p1 = Process(target=listening_from_clients).start()
     p2 = Process(target=server_send_to_client).start()
+    p3 = Process(target=serial_ethernet_sending).start()
 
-    if conf.enable_4g == 0: # using WIFI
-        print('Using wifi module')
-        p3 = Process(target=serial_wifi_sending).start()
-    elif conf.enable_4g == 1: # using EC25
-        print('Using 4g_module ')
-        p3 = Process(target=serial_4g_receive).start()
-        time.sleep(5)
-        p4 = Process(target=serial_4g_send_at).start()
-    elif conf.enable_4g == 2: # using ethernet
-        print("Using Ethernet",ip)
-        p3 = Process(target=serial_ethernet_sending).start()
-    elif conf.enable_4g == 3: # using ubloxAG/RDNIS
-        print("Using RDNIS:", ip)
-        p3 = Process(target=serial_RDNIS_receive).start()
-        time.sleep(5)
-        p4 = Process(target=serial_RDNIS_send_at).start()
+    # if conf.enable_4g == 0: # using WIFI
+    #     print('Using wifi module')
+    #     p3 = Process(target=serial_wifi_sending).start()
+    # elif conf.enable_4g == 1: # using EC25
+    #     print('Using 4g_module ')
+    #     p3 = Process(target=serial_4g_receive).start()
+    #     time.sleep(5)
+    #     p4 = Process(target=serial_4g_send_at).start()
+    # elif conf.enable_4g == 2: # using ethernet
+    #     print("Using Ethernet",ip)
+    #     p3 = Process(target=serial_ethernet_sending).start()
+    # elif conf.enable_4g == 3: # using ubloxAG/RDNIS
+    #     print("Using RDNIS:", ip)
+    #     p3 = Process(target=serial_RDNIS_receive).start()
+    #     time.sleep(5)
+    #     p4 = Process(target=serial_RDNIS_send_at).start()
