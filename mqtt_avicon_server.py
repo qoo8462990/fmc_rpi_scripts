@@ -26,15 +26,8 @@ config.read('config.ini')
 config['server']['dronenet']
 
 
-conf = configuration.avicon_computer()
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
-
-# os.system('sudo systemctl restart video_streaming_webcam.service')
-# os.system('sudo systemctl restart video_streaming.service')
-
-def get_utc_time():
-    return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 
 def on_unsubscribe(client, userdata, mid, granted_qos):
     print("unsubcribe : ", client,userdata,mid,granted_qos)
@@ -47,12 +40,12 @@ def on_subscribe(client, userdata, mid, granted_qos):
 def rtk_correction_base_setting(rtk_base_info):
     print(rtk_base_info)
 
-    os.system('sudo chmod u+x /dev/shm/configuration/configuration')
+    os.system('sudo chmod u+x ./configuration/configuration')
     # os.system('sudo systemctl restart mqtt_avicon.service')
 
     # apply avilon rtk station
     if rtk_base_info[0] != 'NA': # avilon rtk base name
-        replace_line('/dev/shm/configuration/configuration', 2, rtk_base_info[0]+"\n")
+        base.replace_line('./configuration/configuration', 2, rtk_base_info[0]+"\n")
         os.system('sudo systemctl stop ntrip_client.service')
         os.system('sudo systemctl start rtk_rover_correction.service')
         return
@@ -61,43 +54,43 @@ def rtk_correction_base_setting(rtk_base_info):
 
     # apply ntrip
     if rtk_base_info[1] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration/configuration', 3, rtk_base_info[1]+"\n")
+        base.replace_line('./configuration/configuration', 3, rtk_base_info[1]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[2] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration/configuration', 4, rtk_base_info[2]+"\n")
+        base.replace_line('./configuration/configuration', 4, rtk_base_info[2]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[3] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration/configuration', 5, rtk_base_info[3]+"\n")
+        base.replace_line('./configuration/configuration', 5, rtk_base_info[3]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[4] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration/configuration', 6, rtk_base_info[4]+"\n")
+        base.replace_line('./configuration/configuration', 6, rtk_base_info[4]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[5] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration/configuration', 7, rtk_base_info[5]+"\n")
+        base.replace_line('./configuration/configuration', 7, rtk_base_info[5]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[6] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration/configuration', 8, rtk_base_info[6]+"\n")
+        base.replace_line('./configuration/configuration', 8, rtk_base_info[6]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
 
     if rtk_base_info[7] != 'NA': # ntrip username
-        replace_line('/dev/shm/configuration/configuration', 9, rtk_base_info[7]+"\n")
+        base.replace_line('./configuration/configuration', 9, rtk_base_info[7]+"\n")
     else:
         os.system('sudo systemctl stop ntrip_client.service')
         return
@@ -107,9 +100,9 @@ def rtk_correction_base_setting(rtk_base_info):
 # def audio_control_setting(audio_control_info):
 #     # print(audio_control_info)
 
-#     os.system('sudo chmod u+x /dev/shm/configuration/configuration')
-#     replace_line('/dev/shm/configuration/configuration', 48, "audio_control_type="+audio_control_info[0]+"\n")
-#     replace_line('/dev/shm/configuration/configuration', 49, "audio_play_file="+audio_control_info[2]+"\n")
+#     os.system('sudo chmod u+x ./configuration/configuration')
+#     base.replace_line('./configuration/configuration', 48, "audio_control_type="+audio_control_info[0]+"\n")
+#     base.replace_line('./configuration/configuration', 49, "audio_play_file="+audio_control_info[2]+"\n")
 
 #     if audio_control_info[1] == 'start':
 #         os.system('sudo systemctl restart video_player.service')
@@ -117,13 +110,6 @@ def rtk_correction_base_setting(rtk_base_info):
 #         os.system('sudo systemctl stop video_player.service')
 #     else:
 #         print('Error audio control command.')
-
-def replace_line(file_name, line_num, text):
-    lines = open(file_name, 'r').readlines()
-    lines[line_num] = text
-    out = open(file_name, 'w+')
-    out.writelines(lines)
-    out.close()
 
 def on_message(client, userdata, message):
 
@@ -134,10 +120,10 @@ def on_message(client, userdata, message):
     # print('MQTT: ' , topic_sub,binascii.hexlify(message.payload))
 
     if server_topic == 'Security/system_info/time':
-        client.server_latency = get_utc_time()-int(message.payload)
+        client.server_latency = base.get_utc_time()-int(message.payload)
         client.server_alive = True
 
-        # print('Server Time: ', int(message.payload) , 'Client Time: ',get_utc_time(), 'Latency: ', client.server_latency)
+        # print('Server Time: ', int(message.payload) , 'Client Time: ',base.get_utc_time(), 'Latency: ', client.server_latency)
         return
     
    
@@ -163,21 +149,21 @@ def on_message(client, userdata, message):
                 elif link_file_name_action == 'transfer':
                     print('MQTT: GOT FILE TRANSFER -> ' , link_file_type , '->', link_file_name)
                     # print(len(message.payload), binascii.hexlify(message.payload))
-                    os.system(str('sudo chmod u+x /dev/shm/configuration/'+link_main_type+'/'+link_file_type+'/'+link_file_name))
-                    f = open('/dev/shm/configuration/'+link_main_type+'/'+link_file_type+'/'+link_file_name, 'w+b')
+                    os.system(str('sudo chmod u+x ./configuration/'+link_main_type+'/'+link_file_type+'/'+link_file_name))
+                    f = open('./configuration/'+link_main_type+'/'+link_file_type+'/'+link_file_name, 'w+b')
                     f.write(message.payload)
                     f.close()
                 elif link_file_name_action == 'end':
                     print('MQTT: FILE TRANSFER END -> ' , link_file_type , '->', link_file_name)
                     # response file tpye folder
-                    arr = os.listdir('/dev/shm/configuration/file/'+link_file_type)
+                    arr = os.listdir('./configuration/file/'+link_file_type)
                     print("Audio File List: ",str(arr))
                     client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/"+str(link_main_type)+"/"+str(link_file_type), payload=str(arr), qos=0, retain=False)
           
             else : # audio file request
 
                 # response file tpye folder
-                arr = os.listdir('/dev/shm/configuration/file/'+link_file_type)
+                arr = os.listdir('./configuration/file/'+link_file_type)
                 print("Audio File List Req: ", str(arr))
                 client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/"+str(link_main_type)+"/"+str(link_file_type), payload=str(arr), qos=0, retain=False)
 
@@ -370,19 +356,19 @@ with open('config.ini', 'w') as configfile:
 
 os.system('sudo chmod u+x ./configuration/configuration')
 # base10 core id
-replace_line('./configuration/configuration', 27, str(core_id_int)+"\n")
+base.replace_line('./configuration/configuration', 27, str(core_id_int)+"\n")
 # base36 core id
-replace_line('./configuration/configuration', 28, base.base36encode(core_id_int)+"\n")
+base.replace_line('./configuration/configuration', 28, base.base36encode(core_id_int)+"\n")
 # base10 display id
 if config['fmu_info'].getint('telemetry_code') > 3:
-    replace_line('./configuration/configuration', 29, str(int(display_id_int/100000))+"\n")
+    base.replace_line('./configuration/configuration', 29, str(int(display_id_int/100000))+"\n")
 else:
-    replace_line('./configuration/configuration', 29, str(int(display_id_int))+"\n")
+    base.replace_line('./configuration/configuration', 29, str(int(display_id_int))+"\n")
 
 # base36 display id
-replace_line('./configuration/configuration', 30, base.base36encode(display_id_int)+"\n")
-replace_line('./configuration/configuration', 31, firmware_ver_str+"\n")
-replace_line('./configuration/configuration', 32, boot_ver_str+"\n")
+base.replace_line('./configuration/configuration', 30, base.base36encode(display_id_int)+"\n")
+base.replace_line('./configuration/configuration', 31, firmware_ver_str+"\n")
+base.replace_line('./configuration/configuration', 32, boot_ver_str+"\n")
 
 uav_type = 0
 if uav_type == 0 or uav_type == 1: # heli and drone series
@@ -408,8 +394,6 @@ def on_connect(client, userdata, flags, rc):
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username)
 mqtt_client1.username_pw_set(username=mqtt_username,password=base.base36encode(core_id_int))
-# mqtt_client1.tls_set('/home/avilon/fmc_rpi_scripts/key/'+conf.broker_address+'.crt')
-# mqtt_client1.tls_set('/home/pi/fmc_rpi_scripts/key/isrgrootx1.pem')
 mqtt_client1.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
 mqtt_client1.on_message = on_message
 mqtt_client1.on_connect = on_connect
@@ -423,7 +407,6 @@ try:
     mqtt_client1.connect(server, port) #connect to broker
 except:
     time.sleep(10)
-    os.system('sudo systemctl restart mqtt_avicon.service')
     print('connection failed')
 
 mqtt_client1.loop_start()
@@ -435,23 +418,10 @@ mqtt_client1.toc = 0
 mqtt_client1.num_of_bytes = 0
 mqtt_client1.rx_buffer = bytearray()
 
-mqtt_client1.tic = get_utc_time()
+mqtt_client1.tic = base.get_utc_time()
 print('Starting rounting fcu -> server')
-
-# try:
-#     subprocess = subprocess.Popen("curl localhost:11111/gst/record/qmmf/status", shell=True, stdout=subprocess.PIPE)
-#     payload = subprocess.stdout.read().decode('utf-8')
-#     print(payload)
-#     parsedJson = json.loads(payload)
-#     duration = int(parsedJson['duration'])
-#     isRecording = bool(parsedJson['isRecording'])
-#     print(duration, isRecording)
-# except ValueError:  # includes simplejson.decoder.JSONDecodeError
-#     print('Decoding JSON has failed')
     
 def listening_from_clients(client):
-    avi2 = avilink.Monitor()
-    packet2 = avilink.AviLinkPacket()
 
     while True:
         # receive from cam and mqtt_avicon
@@ -460,7 +430,7 @@ def listening_from_clients(client):
         client.num_of_bytes += len(rx_byte)
 
 
-        if client.num_of_bytes >= 1200 - 1:
+        if client.num_of_bytes >= 600 :
             # print(client.num_of_bytes)
             # print(binascii.hexlify(client.rx_buffer))
 
@@ -470,14 +440,14 @@ def listening_from_clients(client):
 
 
         # internet_lost_handle
-        client.toc = get_utc_time()
-        if (client.toc - client.tic) > 50000: 
+        client.toc = base.get_utc_time()
+        if (client.toc - client.tic) > 25000: 
             # check internet or server every 20s
             # because ffmpeg reconnect time = 4s
-            client.tic = get_utc_time()
-            if not mqtt_client1.server_alive:
-                print('server_timout or dead or internet lost')
-            client.server_alive = False
+            client.tic = base.get_utc_time()
+            # if not mqtt_client1.server_alive:
+            #     print('server_timout or dead or internet lost')
+            # client.server_alive = False
 
             # req main video status
             try:
@@ -505,6 +475,7 @@ def listening_from_clients(client):
             
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
                 print('Decoding sub cam JSON has failed')
+
 
 listening_from_clients(mqtt_client1)
 

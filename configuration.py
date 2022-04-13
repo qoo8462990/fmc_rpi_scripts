@@ -26,7 +26,7 @@ lines=f.readlines()
 _device_name = lines[0].split('\n')
 _broker_address = lines[1].split('\n')
 
-os.system('sudo chmod u+x /dev/shm/configuration/configuration')
+os.system('sudo chmod u+x ./configuration/configuration')
 # replace_line('/dev/shm/configuration/configuration', 0, _device_name[0] + getserial()+"\n")
 
 print(_device_name[0] + getserial())

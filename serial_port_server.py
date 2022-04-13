@@ -1,4 +1,5 @@
 import os
+import paho.mqtt.client as mqtt
 import socket
 import sys
 import binascii
@@ -17,6 +18,9 @@ import os
 from numpy import base_repr
 import configparser
 import io
+import subprocess
+import ast
+import json
 
 config = configparser.ConfigParser()
 config.read('config.ini')
@@ -25,18 +29,12 @@ config['server']['dronenet']
 IMEI_TRY_TIME = 10
 CIMI_TRY_TIME = 10
 
-conf = configuration.avicon_computer()
 avi = avilink.Monitor() 
 packet = avilink.AviLinkPacket()
 
-
-#Get CPU temperature using 'vcgencmd measure_temp'                                      
-def measure_temp():
-    temp = os.popen('vcgencmd measure_temp').readline()
-    return(temp.replace("temp=","").replace("'C\n",""))
-
 # start internal commmunication service
 if config['fmu_info']['unix']:
+
     # Create serial port rx
     server_address = './configuration/serial_server'
     # Make sure the socket does not already exist
@@ -83,31 +81,6 @@ while True:
     except serial.SerialException:
         print("retrying...")
 
-def get_ip():
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        # doesn't even have to be reachable
-        s.connect(('10.255.255.255', 1))
-        IP = s.getsockname()[0]
-    except:
-        IP = '127.0.0.1'
-    finally:
-        s.close()
-    return IP
-
-def replace_line(file_name, line_num, text):
-    lines = open(file_name, 'r').readlines()
-    lines[line_num] = text
-    out = open(file_name, 'w+')
-    out.writelines(lines)
-    out.close()
-
-def get_utc_time():
-    return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
-
-def convertIpToInt(ip):
-    return sum([int(ipField) << 8*index for index, ipField in enumerate(reversed(ip.split('.')))])
-
 def listening_from_clients():
 
     while True:
@@ -139,7 +112,6 @@ def server_send_to_client():
             # print(binascii.hexlify(rx_buffer))
         rx_buffer = bytearray()
 
-
 def serial_ethernet_sending():
 
     tic = 0
@@ -157,10 +129,10 @@ def serial_ethernet_sending():
 
     while True:
         # internet_lost_handle
-        toc = get_utc_time()
+        toc = base.get_utc_time()
         if (toc - tic) > 10000: 
             print('ethernet send out')
-            tic = get_utc_time()
+            tic =  base.get_utc_time()
             
 def serial_wifi_sending():
     # stop 4g service
@@ -186,7 +158,7 @@ def serial_wifi_sending():
     ip = s.getsockname()[0]
     tic = 0
     toc = 0
-    # f=open('/dev/shm/configuration/configuration')
+    # f=open('./configuration/configuration')
     # lines=f.readlines()
     # fmu_rounting_device = lines[0].split('\n')
     # core_id_36 = lines[28].split('\n')
@@ -201,10 +173,9 @@ def serial_wifi_sending():
 
     while True:
         time.sleep(1)
-        conf.enable_4g=0
         send_buff, length = avi.pack_internet_info_pkt(component_id,
-                                                convertIpToInt(ip),
-                                                conf.enable_4g,
+                                                base.convertIpToInt(ip),
+                                                0,
                                                 25,
                                                 0,
                                                 35)
@@ -212,18 +183,14 @@ def serial_wifi_sending():
         ser.write(send_buff)
 
 def serial_4g_send_at():
-    # os.system('sudo systemctl stop dhcpcd.service')
-
-    tic = 0
-    toc = 0
     while True:
         try:
-            time.sleep(1)
+            time.sleep(3)
             serial_usb.write(bytes(b'AT+CSQ\r'))
-            time.sleep(1)
+            time.sleep(3)
             serial_usb.write(bytes(b'AT+CPIN?\r'))
-            time.sleep(1)
-            serial_usb.write(bytes(b'AT+qnwinfo\r'))
+            time.sleep(3)
+            serial_usb.write(bytes(b'AT+QENG="servingcell"\r'))
         except SerialException:
             print('serial error')
 
@@ -232,6 +199,7 @@ def serial_4g_receive():
     rx_buffer = bytearray()
 
     # set echo mode
+    try_times = 0
     serial_usb.flush()
     serial_usb.write(bytes(b'ATE0\r'))
     while True:
@@ -245,6 +213,7 @@ def serial_4g_receive():
     
     # request IMEI
     try_times = 0
+    serial_usb.flush()
     serial_usb.write(bytes(b'AT+CGSN\r'))
     while True:
         time.sleep(0.2)
@@ -277,7 +246,6 @@ def serial_4g_receive():
 
     try_times = 0
     serial_usb.flush()
-    
     # request CIMI
     serial_usb.write(bytes(b'AT+CIMI\r'))
     while True:
@@ -310,28 +278,18 @@ def serial_4g_receive():
         pass
 
     try_times = 0
+    serial_usb.flush()
     serial_usb.write(bytes(b'AT+COPS?\r'))
     while True:
         time.sleep(0.2)
         rx_buffer = serial_usb.readline()
         at_command = str(rx_buffer, encoding = "utf-8")
         at_command_info = at_command.split(',')
-        # print("Cellular Infomation: ",at_command, len(at_command_info))
 
         if len(at_command_info) == 4:
             cellular = at_command_info[2].replace('"', '')
             print("Cellular Infomation: ", cellular)
             break;
-            # if at_command_info[0] != 'OK':
-            #     try:
-            #         IMEI = int(at_command_info[0])
-            #         print("IMEI:",IMEI)
-            #         break;
-            #     except ValueError:
-            #        pass
-            # else:
-            #     serial_usb.flush()
-            #     try_times = try_times+1
         else:
             serial_usb.flush()
             try_times = try_times+1
@@ -339,8 +297,6 @@ def serial_4g_receive():
 
     try_times = 0
     serial_usb.flush()
-
-    try_times = 0
     serial_usb.write(bytes(b'AT+CNUM\r'))
     while True:
         time.sleep(0.2)
@@ -352,16 +308,6 @@ def serial_4g_receive():
             phone_number = at_command_info[1].replace('"', '')
             print("Phone Number: ", phone_number)
             break;
-            # if at_command_info[0] != 'OK':
-            #     try:
-            #         IMEI = int(at_command_info[0])
-            #         print("IMEI:",IMEI)
-            #         break;
-            #     except ValueError:
-            #        pass
-            # else:
-            #     serial_usb.flush()
-            #     try_times = try_times+1
         elif len(at_command_info) == 1:
             phone_number = " "
             serial_usb.flush()
@@ -373,50 +319,62 @@ def serial_4g_receive():
     try_times = 0
     serial_usb.flush()
 
-    f=open('./configuration/configuration')
-    lines=f.readlines()
-    fmu_rounting_device = lines[0].split('\n')
-    core_id_36 = lines[28].split('\n')
-    display_id_36 = lines[30].split('\n')
-    firmware_ver_str = lines[31].split('\n')
-    boot_ver_str = lines[32].split('\n')
-
-    a_cellular = [phone_number, cellular]
-    _cellular = ' - '.join(a_cellular)
-
     config['fmu_info']['IMEI'] = str(IMEI)
     config['fmu_info']['CIMI'] = str(CIMI)
-    config['fmu_info']['cellular'] = _cellular
+    config['fmu_info']['cellular'] =  ' - '.join([phone_number, cellular])
     with open('config.ini', 'w') as configfile:
         config.write(configfile)
 
     component_id = avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER
+    servingcell = 0
+
+    # create internet status mqtt service
+    usrname = 'avicon'+config['fc_info']['displayserial36']
+    pw = config['fc_info']['coreserial36']
+    mq_client = mqtt.Client(usrname+"_internet_statys")
+    mq_client.username_pw_set(username=usrname,password=pw)
+    mq_client.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+    try:
+        server = config['server']['dronenet']
+        port = config['server'].getint('dronenet-port')
+        print(server,port)
+        mq_client.connect(server, port) #connect to broker
+    except:
+        time.sleep(10)
+        print('connection failed')
+    mq_client.loop_start()
+
     # start 4g signal
     while True: 
         rx_buffer = serial_usb.readline()
         at_command = str(rx_buffer, encoding = "utf-8")
-        at_command_info = at_command.split( )
-        print(at_command)
+        at_command_info = at_command.split(":")
         temp = 20
 
         if len(at_command_info) == 2: # csq len
-            if at_command_info[0] == '+CSQ:':
+            print(at_command_info[0], at_command_info[1])
+
+            temp = base.measure_temp()
+
+            mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/data/telemetry/fmu_resp/internet_status", payload=at_command.encode('utf-8'), qos=0, retain=False)
+            if at_command_info[0] == '+CSQ':
                 csq_value = at_command_info[1].split(",")
                 rssi = int(csq_value[0])
                 err_bit_rate = int(csq_value[1])
-
+               
+                # internet pkt need to go to fcu
                 send_buff, length = avi.pack_internet_info_pkt(component_id,
-                                                                0,
-                                                                1,
-                                                                rssi,
-                                                                err_bit_rate,
-                                                                temp)
+                                                                servingcell,  # colume be ip in ethernet or wifi mode, SA/NSA Mode in LTE
+                                                                1,            # 1 = wwan, 3 = rndis
+                                                                rssi,         # lte rssi
+                                                                err_bit_rate, # 
+                                                                temp)         # fmu temperature
                 ser.write(send_buff)
 
-                # print(_cellular)
+                # fmu status go to user directly
                 send_buff, length = avi.pack_computer_module_status_pkt(component_id,
                                             config['fmu_info']['version'],
-                                            config['fc_info']['displayserial36'], # need to change
+                                            "this is rb5", # need to change
                                             config['fmu_info']['IMEI'],
                                             config['fmu_info']['cellular'],
                                             temp,
@@ -424,16 +382,30 @@ def serial_4g_receive():
                                             config['fc_info']['bootver'],
                                             config['fc_info']['coreserial36'],
                                             config['fc_info']['displayserial36'])
-                # route internet status to flight control
-
                 if config['fmu_info']['unix'] == 'unix_udp':
                     client1.sendall(send_buff)
                 else:
                     client1.sendto(send_buff, client1_address)
-           
-        elif len(at_command_info) == 3: # CM ERROR MSG 
-            if at_command_info[0] == '+CME' and at_command_info[1] == 'ERROR:':
-                print('sim card error')
+
+            elif at_command_info[0] == '+QENG':
+                result = at_command_info[1].split(",")
+                if len(result) == 2:
+                    # servingcell
+                    # print('wwan servingcell')
+                    servingcell = 0
+                elif len(result) == 18:
+                    # 4G LTE SA mode
+                    # print('4G LTE SA mode')
+                    servingcell = 1
+                elif len(result) == 7:
+                    # NR5G-NSA EN-DC mode
+                    # print('NR5G-NSA EN-DC mode')
+                    servingcell = 2
+
+            elif at_command_info[0] == '+CME ERROR':
+                print('CME ERROR ERR code:',at_command_info[1])
+                # if at_command_info[1] == str(13):
+                #     print('(U)SIM failure')
                 # serial_usb.write(bytes(b'AT+QPOWD\r'))
         
         rx_buffer = bytearray()
@@ -442,8 +414,8 @@ def serial_RDNIS_send_at():
     # os.system('sudo systemctl stop dhcpcd.service')
     ip = os.popen('ip addr show usb0').read().split("inet")[1].split("/")[0]
 
-    tic = get_utc_time()
-    toc = get_utc_time()
+    tic =  base.get_utc_time()
+    toc =  base.get_utc_time()
     rdnis_err = 0;
     while True:
         # internet_lost_handle 
@@ -452,11 +424,14 @@ def serial_RDNIS_send_at():
             serial_usb.write(bytes(b'AT+CSQ\r'))
             time.sleep(1)
             serial_usb.write(bytes(b'AT+CPIN?\r'))
+            # time.sleep(1)
+            # serial_usb.write(bytes(b'AT+QENG="servingcell?"\r'))
+            
             # closing led while data idle @tx rx
 
             try:
                 ip = os.popen('ip addr show usb0').read().split("inet")[1].split("/")[0]
-                if convertIpToInt(ip) != convertIpToInt("192.168.1.100"):
+                if base.convertIpToInt(ip) != base.convertIpToInt("192.168.1.100"):
                     print("RNDIS Lost")
                     rdnis_err = rdnis_err+1
                     if rdnis_err > 5:
@@ -675,7 +650,7 @@ def serial_RDNIS_receive():
                     print('restart RNDIS')
                 
                 send_buff, length = avi.pack_internet_info_pkt(component_id,
-                                                                convertIpToInt(ip),
+                                                                base.convertIpToInt(ip),
                                                                 3,
                                                                 rssi,
                                                                 err_bit_rate,
@@ -722,7 +697,7 @@ if config['internet']['type'] == 'wwan':
     print("checking 4G AT Command Port")
     rx_buffer = bytearray()
     # ckeck 4g uart port
-    for i in range(2,5):
+    for i in range(3,5):
         try:
             
             check_usb_name = '/dev/ttyUSB'+str(i)
@@ -766,40 +741,35 @@ if config['internet']['type'] == 'rndis':
         print("not RDNIS")
 
     rx_buffer = bytearray()
-    # for i in range(0,5):
-    try:
-        check_usb_name = '/dev/ttyACM1'
-        print("Checking RDNIS Port RDNIS")
-        if os.path.exists(check_usb_name):
-            serial_usb = serial.Serial(
-                port=check_usb_name,
-                baudrate=115200,
-                parity=serial.PARITY_NONE,
-                stopbits=serial.STOPBITS_ONE,
-                bytesize=serial.EIGHTBITS,
-                write_timeout = 1,
-                timeout=1)
-            serial_usb.flush();
-            serial_usb.write(bytes(b'AT+CSQ\r'))
-        
-            rx_buffer = serial_usb.read()
-            if len(rx_buffer) > 0 and rx_buffer[0] != 0x00:
-                print('RDNIS Port: ',len(rx_buffer),binascii.hexlify(rx_buffer), check_usb_name)
+    for i in range(0,5):
+        try:
+            check_usb_name = '/dev/ttyACM'+str(i)
+            print("Checking RDNIS Port RDNIS")
+            if os.path.exists(check_usb_name):
+                serial_usb = serial.Serial(
+                    port=check_usb_name,
+                    baudrate=115200,
+                    parity=serial.PARITY_NONE,
+                    stopbits=serial.STOPBITS_ONE,
+                    bytesize=serial.EIGHTBITS,
+                    write_timeout = 1,
+                    timeout=1)
                 serial_usb.flush()
-                # return
-            else:
-                print('RDNIS Port: buffer error')
-            #     continue
+                serial_usb.write(bytes(b'AT+CSQ\r'))
+            
+                rx_buffer = serial_usb.read()
+                if len(rx_buffer) > 0 and rx_buffer[0] != 0x00:
+                    print('RDNIS Port: ',len(rx_buffer),binascii.hexlify(rx_buffer), check_usb_name)
+                    serial_usb.flush()
+                    # return
+                else:
+                    print('RDNIS Port: buffer error')
 
-            # if i==5:
-            #     if config['internet'].getboolean('reconnect'):
-            #         print("ERROR")
-
-        # continue
-    except (OSError, serial.SerialException):
-        pass
-    except multiprocessing.TimeoutError:
-        pass
+            # continue
+        except (OSError, serial.SerialException):
+            pass
+        # except multiprocessing.TimeoutError:
+        #     pass
 
 if __name__ == '__main__':
 
