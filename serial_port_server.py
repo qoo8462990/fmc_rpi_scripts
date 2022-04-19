@@ -21,16 +21,15 @@ import subprocess
 import ast
 import json
 
-config = configparser.ConfigParser()
-config.read('/home/avilon/fmc_rpi_scripts/config.ini')
-config['server']['dronenet']
-
 IMEI_TRY_TIME = 10
 CIMI_TRY_TIME = 10
 
 avi = avilink.Monitor() 
 packet = avilink.AviLinkPacket()
 
+config = configparser.ConfigParser()
+config.read('/home/avilon/fmc_rpi_scripts/config.ini')
+config['server']['dronenet']
 # start internal commmunication service
 if config['fmu_info']['unix'] == 'unix_udp':
 
@@ -318,10 +317,13 @@ def serial_4g_receive():
     try_times = 0
     serial_usb.flush()
 
+    config = configparser.ConfigParser()
+    config.read('/home/avilon/fmc_rpi_scripts/config.ini')
+
     config['fmu_info']['IMEI'] = str(IMEI)
     config['fmu_info']['CIMI'] = str(CIMI)
     config['fmu_info']['cellular'] =  ' - '.join([phone_number, cellular])
-    with open('config.ini', 'w') as configfile:
+    with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
         config.write(configfile)
 
     component_id = avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER
@@ -616,10 +618,12 @@ def serial_RDNIS_receive():
     a_cellular = [phone_number, cellular]
     _cellular = ' - '.join(a_cellular)
 
+    config = configparser.ConfigParser()
+    config.read('/home/avilon/fmc_rpi_scripts/config.ini')
     config['fmu_info']['IMEI'] = str(IMEI)
     config['fmu_info']['CIMI'] = str(CIMI)
     config['fmu_info']['cellular'] = _cellular
-    with open('config.ini', 'w') as configfile:
+    with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
         config.write(configfile)
 
     if fmu_rounting_device[0][0:16] == "landing_platform":

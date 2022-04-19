@@ -352,7 +352,8 @@ config['fc_info']['coreSerial10'] =  str(core_id_int)
 config['fc_info']['firmwareVer'] = firmware_ver_str
 config['fc_info']['bootVer'] = boot_ver_str
 # overwrite the fcu info
-with open('config.ini', 'w') as configfile:
+
+with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
     config.write(configfile)
 
 os.system('sudo chmod u+x /home/avilon/fmc_rpi_scripts/configuration/configuration')
@@ -449,33 +450,6 @@ def listening_from_clients(client):
             # if not mqtt_client1.server_alive:
             #     print('server_timout or dead or internet lost')
             # client.server_alive = False
-
-            # req main video status
-            # try:
-            #     result = subprocess.Popen("curl localhost:11111/gst/record/qmmf/status", shell=True, stdout=subprocess.PIPE)
-            #     payload = result.stdout.read().decode('utf-8')
-            #     print(payload)
-            #     parsedJson = json.loads(payload)
-            #     duration = int(parsedJson['duration'])
-            #     isRecording = bool(parsedJson['isRecording'])
-            #     print(duration, isRecording)
-            #     client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/main_video_status", payload=payload, qos=0, retain=False)
-            
-            # except ValueError:  # includes simplejson.decoder.JSONDecodeError
-            #     print('Decoding main cam JSON has failed')
-            # # req sub video status
-            # try:
-            #     result = subprocess.Popen("curl localhost:11112/gst/record/v4l2/status", shell=True, stdout=subprocess.PIPE)
-            #     payload = result.stdout.read().decode('utf-8')
-            #     print(payload)
-            #     parsedJson = json.loads(payload)
-            #     duration = int(parsedJson['duration'])
-            #     isRecording = bool(parsedJson['isRecording'])
-            #     print(duration, isRecording)
-            #     client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/sub_video_status", payload=payload, qos=0, retain=False)
-            
-            # except ValueError:  # includes simplejson.decoder.JSONDecodeError
-            #     print('Decoding sub cam JSON has failed')
 
 
 listening_from_clients(mqtt_client1)
