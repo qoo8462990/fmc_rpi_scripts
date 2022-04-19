@@ -1,10 +1,9 @@
 [Unit]
-Description=4g module
-Require=rc.local.service
+Description=internet service
 After=rc.local.service
 [Service]
 Type=idle
-ExecStart=/bin/bash -c "sudo wvdial EC25 && sudo ntpdate -u "in.pool.ntp.org" "
+ExecStart=/bin/bash -c "/home/avilon/perf_RBSDK.sh perf && ifconfig wwan0 down; echo Y > /sys/class/net/wwan0/qmi/raw_ip && quectel-CM -s internet"
 Restart=always
 RestartSec=3s
 [Install]

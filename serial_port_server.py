@@ -5,7 +5,6 @@ import sys
 import binascii
 import time
 import serial
-import configuration
 import datetime
 import pytz
 import avilink
@@ -23,7 +22,7 @@ import ast
 import json
 
 config = configparser.ConfigParser()
-config.read('config.ini')
+config.read('/home/avilon/fmc_rpi_scripts/config.ini')
 config['server']['dronenet']
 
 IMEI_TRY_TIME = 10
@@ -33,10 +32,10 @@ avi = avilink.Monitor()
 packet = avilink.AviLinkPacket()
 
 # start internal commmunication service
-if config['fmu_info']['unix']:
+if config['fmu_info']['unix'] == 'unix_udp':
 
     # Create serial port rx
-    server_address = './configuration/serial_server'
+    server_address = '/home/avilon/fmc_rpi_scripts/configuration/serial_server'
     # Make sure the socket does not already exist
     try:
         os.unlink(server_address)
@@ -52,7 +51,7 @@ if config['fmu_info']['unix']:
     
     # serial port tx to mqtt avicon 
     client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    client1_address = './configuration/mqtt_avicon_server'
+    client1_address = '/home/avilon/fmc_rpi_scripts/configuration/mqtt_avicon_server'
     try:
         client1.connect(client1_address)
     except socket.error as msg:
@@ -158,7 +157,7 @@ def serial_wifi_sending():
     ip = s.getsockname()[0]
     tic = 0
     toc = 0
-    # f=open('./configuration/configuration')
+    # f=open('/home/avilon/fmc_rpi_scripts/configuration/configuration')
     # lines=f.readlines()
     # fmu_rounting_device = lines[0].split('\n')
     # core_id_36 = lines[28].split('\n')
@@ -374,7 +373,7 @@ def serial_4g_receive():
                 # fmu status go to user directly
                 send_buff, length = avi.pack_computer_module_status_pkt(component_id,
                                             config['fmu_info']['version'],
-                                            "this is rb5", # need to change
+                                            "avicon avilon 5G dev", # need to change
                                             config['fmu_info']['IMEI'],
                                             config['fmu_info']['cellular'],
                                             temp,
@@ -606,7 +605,7 @@ def serial_RDNIS_receive():
     try_times = 0
     serial_usb.flush()
 
-    f=open('./configuration/configuration')
+    f=open('/home/avilon/fmc_rpi_scripts/configuration/configuration')
     lines=f.readlines()
     fmu_rounting_device = lines[0].split('\n')
     core_id_36 = lines[28].split('\n')

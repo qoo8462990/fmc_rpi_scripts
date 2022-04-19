@@ -1,11 +1,10 @@
 [Unit]
 Description=mqtt avicon service
-Require=rc.local.service 
-After=rc.local.service
+After=4g_online.service
 [Service]
-User=pi
-Type=idle
-ExecStart=/bin/bash -c "sudo /usr/bin/python3 /home/pi/fmc_rpi_scripts/mqtt_avicon_server.py"
+User=root
+Type=forking
+ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/run_concurrent.sh"
 Restart=always
 RestartSec=3s
 [Install]

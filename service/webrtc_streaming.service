@@ -1,29 +1,11 @@
 [Unit]
 Description= webrtc streaming service
-Require=create_configuration.service
-After=create_configuration.service
+After=4g_online.service
 [Service]
+User=root
 Type=idle
-ExecStart=/bin/bash -c "/home/pi/fmc_rpi_scripts/rk3399-video-to-janus/rk3399-video-to-janus  \
- -room $(sed -n '30p' /dev/shm/configuration/configuration) \
- -secret $(sed -n '30p' /dev/shm/configuration/configuration) \
- -pin  $(sed -n '30p' /dev/shm/configuration/configuration) \
- -userid $(sed -n '30p' /dev/shm/configuration/configuration) \
- -ip   $(sed -n '37p' /dev/shm/configuration/configuration) \
- -d    $(sed -n '30p' /dev/shm/configuration/configuration) \
- -fr   $(sed -n '39p' /dev/shm/configuration/configuration) \
- -r    $(sed -n '40p' /dev/shm/configuration/configuration) \
- -pub  $(sed -n '41p' /dev/shm/configuration/configuration) \
- -br   $(sed -n '42p' /dev/shm/configuration/configuration) \
- -timeout $(sed -n '44p' /dev/shm/configuration/configuration) \
- -fw-video  true \
- -fw-host  $(sed -n '37p' /dev/shm/configuration/configuration) \
- -fw-port 8050 \
- -fw-video-pt 102 \
- -red-dir  /opt/janus/rec/$(sed -n '30p' /dev/shm/configuration/configuration) \
- -rec $(sed -n '43p' /dev/shm/configuration/configuration) "
+ExecStart=/bin/bash -c "/home/avilon/rb5-release/rb5-video-streaming"
 Restart=always
 RestartSec=3s
 [Install]
 WantedBy=multi-user.target
-

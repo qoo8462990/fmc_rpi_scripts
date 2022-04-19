@@ -1,0 +1,13 @@
+[Unit]
+Description=fmu control service
+After=4g_online.service
+[Service]
+User=root
+Type=idle
+ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/.pyenv/bin/python3 /home/avilon/fmc_rpi_scripts/fmu_control.py"
+Restart=always
+RestartSec=3s
+[Install]
+WantedBy=multi-user.target
+
+

@@ -5,20 +5,20 @@ sudo chmod 644 /lib/systemd/system/4g_online.service
 sudo systemctl daemon-reload
 sudo systemctl start 4g_online.service
 sudo systemctl enable 4g_online.service
-echo "depply create_configuration..."
-sudo systemctl stop create_configuration.service
-sudo cp ./create_configuration.service /lib/systemd/system/create_configuration.service
-sudo chmod 644 /lib/systemd/system/create_configuration.service
+echo "depply fmu_control..."
+sudo systemctl stop fmu_control.service
+sudo cp ./fmu_control.service /lib/systemd/system/fmu_control.service
+sudo chmod 644 /lib/systemd/system/fmu_control.service
 sudo systemctl daemon-reload
-sudo systemctl start create_configuration.service
-sudo systemctl enable create_configuration.service
-echo "depply serial_port..."
-sudo systemctl stop serial_port.service
-sudo cp ./serial_port.service /lib/systemd/system/serial_port.service
-sudo chmod 644 /lib/systemd/system/serial_port.service
-sudo systemctl daemon-reload
-sudo systemctl stop serial_port.service
-sudo systemctl enable serial_port.service
+sudo systemctl start fmu_control.service
+sudo systemctl enable fmu_control.service
+# echo "depply serial_port..."
+# sudo systemctl stop serial_port.service
+# sudo cp ./serial_port.service /lib/systemd/system/serial_port.service
+# sudo chmod 644 /lib/systemd/system/serial_port.service
+# sudo systemctl daemon-reload
+# sudo systemctl stop serial_port.service
+# sudo systemctl enable serial_port.service
 echo "depply mqtt_avicon..."
 sudo systemctl stop mqtt_avicon.service
 sudo cp ./mqtt_avicon.service /lib/systemd/system/mqtt_avicon.service
@@ -26,13 +26,13 @@ sudo chmod 644 /lib/systemd/system/mqtt_avicon.service
 sudo systemctl daemon-reload
 sudo systemctl start mqtt_avicon.service
 sudo systemctl enable mqtt_avicon.service
-echo "depply service_check..."
-sudo systemctl stop service_check.service
-sudo cp ./service_check.service /lib/systemd/system/service_check.service
-sudo chmod 644 /lib/systemd/system/service_check.service
-sudo systemctl daemon-reload
-sudo systemctl start service_check.service
-sudo systemctl enable service_check.service
+# echo "depply service_check..."
+# sudo systemctl stop service_check.service
+# sudo cp ./service_check.service /lib/systemd/system/service_check.service
+# sudo chmod 644 /lib/systemd/system/service_check.service
+# sudo systemctl daemon-reload
+# sudo systemctl start service_check.service
+# sudo systemctl enable service_check.service
 # echo "depply 4g_ppp_replace..."
 # sudo systemctl stop 4g_ppp_replace.service
 # sudo cp ./4g_ppp_replace.service /lib/systemd/system/4g_ppp_replace.service
@@ -47,21 +47,21 @@ sudo systemctl enable service_check.service
 # sudo systemctl daemon-reload
 # sudo systemctl start video_streaming.service
 # sudo systemctl enable video_streaming.service
-echo "depply video_webcam_streaming..."
-sudo systemctl stop video_streaming_webcam.service
-sudo cp ./video_streaming_webcam.service /lib/systemd/system/video_streaming_webcam.service
-sudo chmod 644 /lib/systemd/system/video_streaming_webcam.service
-sudo systemctl daemon-reload
-# sudo systemctl start video_streaming_webcam.service
-sudo systemctl enable video_streaming_webcam.service
+# echo "depply video_webcam_streaming..."
+# sudo systemctl stop video_streaming_webcam.service
+# sudo cp ./video_streaming_webcam.service /lib/systemd/system/video_streaming_webcam.service
+# sudo chmod 644 /lib/systemd/system/video_streaming_webcam.service
+# sudo systemctl daemon-reload
+# # sudo systemctl start video_streaming_webcam.service
+# sudo systemctl enable video_streaming_webcam.service
 
-echo "depply video_player..."
-sudo systemctl stop video_player.service
-sudo cp ./video_player.service /lib/systemd/system/video_player.service
-sudo chmod 644 /lib/systemd/system/video_player.service
-sudo systemctl daemon-reload
-sudo systemctl start video_player.service
-sudo systemctl enable video_player.service
+# echo "depply video_player..."
+# sudo systemctl stop video_player.service
+# sudo cp ./video_player.service /lib/systemd/system/video_player.service
+# sudo chmod 644 /lib/systemd/system/video_player.service
+# sudo systemctl daemon-reload
+# sudo systemctl start video_player.service
+# sudo systemctl enable video_player.service
 
 echo "depply webrtc_streaming..."
 sudo systemctl stop webrtc_streaming.service
@@ -71,26 +71,26 @@ sudo systemctl daemon-reload
 sudo systemctl start webrtc_streaming.service
 sudo systemctl enable webrtc_streaming.service
 
-echo "depply rtk_rover_correction..."
-sudo systemctl stop rtk_rover_correction.service
-sudo cp ./rtk_rover_correction.service /lib/systemd/system/rtk_rover_correction.service
-sudo chmod 644 /lib/systemd/system/rtk_rover_correction.service
-sudo systemctl daemon-reload
-sudo systemctl stop rtk_rover_correction.service
-sudo systemctl enable rtk_rover_correction.service
+# echo "depply rtk_rover_correction..."
+# sudo systemctl stop rtk_rover_correction.service
+# sudo cp ./rtk_rover_correction.service /lib/systemd/system/rtk_rover_correction.service
+# sudo chmod 644 /lib/systemd/system/rtk_rover_correction.service
+# sudo systemctl daemon-reload
+# sudo systemctl stop rtk_rover_correction.service
+# sudo systemctl enable rtk_rover_correction.service
 
-echo "depply ntrip_client..."
-sudo systemctl stop ntrip_client.service
-sudo cp ./ntrip_client.service /lib/systemd/system/ntrip_client.service
-sudo chmod 644 /lib/systemd/system/ntrip_client.service
-sudo systemctl daemon-reload
-sudo systemctl stop ntrip_client.service
-sudo systemctl enable ntrip_client.service
+# echo "depply ntrip_client..."
+# sudo systemctl stop ntrip_client.service
+# sudo cp ./ntrip_client.service /lib/systemd/system/ntrip_client.service
+# sudo chmod 644 /lib/systemd/system/ntrip_client.service
+# sudo systemctl daemon-reload
+# sudo systemctl stop ntrip_client.service
+# sudo systemctl enable ntrip_client.service
 
-echo "depply deploy..."
-sudo systemctl stop deploy.service
-sudo cp ./ntrip_client.service /lib/systemd/system/deploy.service
-sudo chmod 644 /lib/systemd/system/deploy.service
-sudo systemctl daemon-reload
-sudo systemctl stop deploy.service
-sudo systemctl enable deploy.service
+# echo "depply deploy..."
+# sudo systemctl stop deploy.service
+# sudo cp ./ntrip_client.service /lib/systemd/system/deploy.service
+# sudo chmod 644 /lib/systemd/system/deploy.service
+# sudo systemctl daemon-reload
+# sudo systemctl stop deploy.service
+# sudo systemctl enable deploy.service
