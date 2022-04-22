@@ -4,7 +4,7 @@ After=4g_online.service
 [Service]
 User=root
 Type=idle
-ExecStart=/bin/bash -c "/home/avilon/rb5-release/rb5-video-streaming"
+ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/shell/streaming.sh"
 Restart=always
 RestartSec=3s
 [Install]

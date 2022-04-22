@@ -23,7 +23,7 @@ import io
 config = configparser.ConfigParser()
 config.read('/home/avilon/fmc_rpi_scripts/config.ini')
 config['server']['dronenet']
-
+print('123')
 
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()

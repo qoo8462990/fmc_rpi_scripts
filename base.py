@@ -82,7 +82,7 @@ def measure_temp():
         avg_temp = 0
         for i in range(0,8):
             avg_temp = avg_temp+ int(res[i])
-        return int(avg_temp/10000)
+        return int(avg_temp/8/1000)
     except ValueError:  # includes simplejson.decoder.JSONDecodeError
         print('Decoding main cam JSON has failed')
         return 0

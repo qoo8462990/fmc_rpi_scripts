@@ -21,6 +21,8 @@ import subprocess
 import ast
 import json
 
+
+
 IMEI_TRY_TIME = 10
 CIMI_TRY_TIME = 10
 

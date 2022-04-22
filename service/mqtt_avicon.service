@@ -4,7 +4,7 @@ After=4g_online.service
 [Service]
 User=root
 Type=forking
-ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/run_concurrent.sh"
+ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/shell/run_concurrent.sh"
 Restart=always
 RestartSec=3s
 [Install]

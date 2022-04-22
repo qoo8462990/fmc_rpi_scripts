@@ -82,6 +82,7 @@ try:
     mqtt_client1.connect(server, port) #connect to broker
 except:
     time.sleep(10)
+    exit()
     print('connection failed')
 
 mqtt_client1.loop_start()

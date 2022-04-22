@@ -9,3 +9,15 @@ sudo systemctl stop fmu_control.service
 # sudo systemctl stop ntrip_client.service
 # sudo systemctl stop rtk_rover_correction.service
 sudo systemctl stop webrtc_streaming.service
+
+sudo systemctl disable 4g_online.service
+sudo systemctl disable mqtt_avicon.service
+# sudo systemctl stop serial_port.service
+sudo systemctl disable fmu_control.service
+# sudo systemctl stop service_check.service
+# sudo systemctl stop video_streaming.service
+# sudo systemctl stop video_streaming_webcam.service
+# sudo systemctl stop video_player.service
+# sudo systemctl stop ntrip_client.service
+# sudo systemctl stop rtk_rover_correction.service
+sudo systemctl disable webrtc_streaming.service
