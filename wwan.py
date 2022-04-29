@@ -74,8 +74,6 @@ def serial_4g_send_at(serial_usb):
         except SerialException:
             print('serial error')
 
-
-
 def serial_4g_receive(serial_usb,ser):
 
     rx_buffer = bytearray()
@@ -294,3 +292,120 @@ def serial_4g_receive(serial_usb,ser):
                 # serial_usb.write(bytes(b'AT+QPOWD\r'))
         
         rx_buffer = bytearray()
+
+def get_qmi_wwan_IMEI(serial_usb):
+    # request IMEI
+    try_times = 0
+    serial_usb.flush()
+    serial_usb.write(bytes(b'AT+CGSN\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = serial_usb.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        # print(try_times,at_command)
+
+        at_command_info = at_command.split( )
+        if try_times > IMEI_TRY_TIME:
+            print("ME ERROR")
+            serial_usb.write(bytes(b'AT+QPOWD\r'))
+            if config['internet'].getboolean('reconnect'):
+                print("ERROR")
+
+        if len(at_command_info) == 1:
+            if at_command_info[0] != 'OK':
+                try:
+                    IMEI = int(at_command_info[0])
+                    # print("IMEI:",IMEI)
+                    serial_usb.flush()
+                    return IMEI
+                    break;
+                except ValueError:
+                   pass
+            else:
+                serial_usb.flush()
+                try_times = try_times+1
+        else:
+            serial_usb.flush()
+            try_times = try_times+1
+        pass
+        
+
+def get_qmi_wwan_CIMI(serial_usb):
+    # request CIMI
+    try_times = 0
+    serial_usb.write(bytes(b'AT+CIMI\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = serial_usb.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+
+        # print(try_times,at_command)
+        at_command_info = at_command.split( )
+        if try_times > CIMI_TRY_TIME:
+            print("SIM ERROR")
+            serial_usb.write(bytes(b'AT+QPOWD\r'))
+            if config['internet'].getboolean('reconnect'):
+                print("ERROR")
+
+        if len(at_command_info) == 1:
+            if at_command_info[0] != 'OK':
+                try:
+                    CIMI = int(at_command_info[0])
+                    # print("CIMI:",CIMI)
+                    serial_usb.flush()
+                    return CIMI
+                    break;
+                except ValueError:
+                   pass
+            else:
+                serial_usb.flush()
+                try_times = try_times+1
+        else:
+            serial_usb.flush()
+            try_times = try_times+1
+        pass
+
+
+def get_qmi_wwan_cellular(serial_usb):
+    try_times = 0
+    serial_usb.write(bytes(b'AT+COPS?\r'))
+    while True:
+        time.sleep(0.2)
+        rx_buffer = serial_usb.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        at_command_info = at_command.split(',')
+
+        if len(at_command_info) == 4:
+            cellular = at_command_info[2].replace('"', '')
+            # print("Cellular Infomation: ", cellular)
+            serial_usb.flush()
+            return cellular
+            break;
+        else:
+            serial_usb.flush()
+            try_times = try_times+1
+        pass
+
+def get_qmi_wwan_phone_number(serial_usb):
+      
+    serial_usb.write(bytes(b'AT+CNUM\r'))
+    try_times = 0
+    while True:
+        time.sleep(0.2)
+        rx_buffer = serial_usb.readline()
+        at_command = str(rx_buffer, encoding = "utf-8")
+        at_command_info = at_command.split(',')
+        # print("Phone Number: ",at_command, len(at_command_info))
+        if len(at_command_info) == 3:
+            phone_number = at_command_info[1].replace('"', '')
+            # print("Phone Number: ", phone_number)
+            serial_usb.flush()
+            return phone_number
+            break;
+        elif len(at_command_info) == 1:
+            phone_number = " "
+            serial_usb.flush()
+            try_times = try_times+1
+            if try_times > 5:
+               break;
+        pass

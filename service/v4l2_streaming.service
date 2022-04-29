@@ -1,10 +1,10 @@
 [Unit]
-Description= webrtc streaming service
+Description= v4l2 streaming service
 After=4g_online.service
 [Service]
 User=root
 Type=idle
-ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/shell/streaming.sh"
+ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/shell/v4l2_streaming.sh"
 Restart=always
 RestartSec=3s
 [Install]

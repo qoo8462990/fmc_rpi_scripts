@@ -7,4 +7,5 @@ sudo systemctl status fmu_control.service
 # sudo systemctl status video_player.service
 # sudo systemctl status rtk_rover_correction.service
 # sudo systemctl status ntrip_client.service
-sudo systemctl status webrtc_streaming.service
+sudo systemctl status qmmf_streaming.service
+sudo systemctl status v4l2_streaming.service

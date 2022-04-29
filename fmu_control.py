@@ -113,30 +113,63 @@ def runtime(client):
 
             # req main video status
             try:
-                result = subprocess.Popen("curl localhost:11111/gst/record/qmmf/status", shell=True, stdout=subprocess.PIPE)
+                result = subprocess.Popen("curl -s localhost:11111/gst/record/status", shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 payload = result.stdout.read().decode('utf-8')
-                print(payload)
-                parsedJson = json.loads(payload)
-                duration = int(parsedJson['duration'])
-                isRecording = bool(parsedJson['isRecording'])
-                print(duration, isRecording)
-                client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/main_video_status", payload=payload, qos=0, retain=False)
-            
+                print('main_video_status', payload)
+                try:
+                    parsedJson = json.loads(payload)
+                    duration = int(parsedJson['duration'])
+                    isRecording = bool(parsedJson['isRecording'])
+                    # print(duration, isRecording)
+                    client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/main_video_status", payload=payload, qos=0, retain=False)
+                except KeyError:  # includes simplejson.decoder.JSONDecodeError
+                    print('Decoding JSON has failed')
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
                 print('Decoding main cam JSON has failed')
+
+            try:
+                result = subprocess.Popen("curl -s localhost:11111/gst/status", shell=True, stdout=subprocess.PIPE)
+                payload = result.stdout.read().decode('utf-8')
+                print('main_video_setting', payload)
+                try:
+                    parsedJson = json.loads(payload)
+                    qmmf_video_ID = int(parsedJson['CameraID'])
+                    # print(duration, isRecording)
+                    client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/main_video_setting", payload=payload, qos=0, retain=False)
+                except KeyError:  # includes simplejson.decoder.JSONDecodeError
+                    print('Decoding JSON has failed')
+            except ValueError:  # includes simplejson.decoder.JSONDecodeError
+                print('Decoding main cam JSON has failed')
+
             # req sub video status
             try:
-                result = subprocess.Popen("curl localhost:11112/gst/record/v4l2/status", shell=True, stdout=subprocess.PIPE)
+                result = subprocess.Popen("curl -s localhost:11112/gst/record/status", shell=True, stdout=subprocess.PIPE)
                 payload = result.stdout.read().decode('utf-8')
-                print(payload)
-                parsedJson = json.loads(payload)
-                duration = int(parsedJson['duration'])
-                isRecording = bool(parsedJson['isRecording'])
-                print(duration, isRecording)
-                client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/sub_video_status", payload=payload, qos=0, retain=False)
-            
+                print('sub_video_status',payload)
+                try:
+                    parsedJson = json.loads(payload)
+                    duration = int(parsedJson['duration'])
+                    isRecording = bool(parsedJson['isRecording'])
+                    # print(duration, isRecording)
+                    client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/sub_video_status", payload=payload, qos=0, retain=False)
+                except KeyError:  # includes simplejson.decoder.JSONDecodeError
+                    print('Decoding JSON has failed')
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
                 print('Decoding sub cam JSON has failed')
+
+            try:
+                result = subprocess.Popen("curl -s localhost:11112/gst/status", shell=True, stdout=subprocess.PIPE)
+                payload = result.stdout.read().decode('utf-8')
+                print('sub_video_setting', payload)
+                try:
+                    parsedJson = json.loads(payload)
+                    Format = parsedJson['Format']
+                    # print(duration, isRecording)
+                    client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/sub_video_setting", payload=payload, qos=0, retain=False)
+                except KeyError:  # includes simplejson.decoder.JSONDecodeError
+                    print('Decoding JSON has failed')
+            except ValueError:  # includes simplejson.decoder.JSONDecodeError
+                print('Decoding main cam JSON has failed')
 
 
 runtime(mqtt_client1)

@@ -15,6 +15,7 @@ import atexit
 import base
 import os 
 from numpy import base_repr
+import wwan
 import configparser
 import io
 import subprocess
@@ -185,12 +186,15 @@ def serial_wifi_sending():
 def serial_4g_send_at():
     while True:
         try:
-            time.sleep(3)
             serial_usb.write(bytes(b'AT+CSQ\r'))
-            time.sleep(3)
+            time.sleep(1)
             serial_usb.write(bytes(b'AT+CPIN?\r'))
-            time.sleep(3)
+            time.sleep(1)
             serial_usb.write(bytes(b'AT+QENG="servingcell"\r'))
+            time.sleep(1)
+            serial_usb.write(bytes(b'AT+QTEMP"\r'))
+            time.sleep(1)
+            
         except SerialException:
             print('serial error')
 
@@ -211,113 +215,17 @@ def serial_4g_receive():
     serial_usb.flush()
     serial_usb.readline()
     
-    # request IMEI
-    try_times = 0
-    serial_usb.flush()
-    serial_usb.write(bytes(b'AT+CGSN\r'))
-    while True:
-        time.sleep(0.2)
-        rx_buffer = serial_usb.readline()
-        at_command = str(rx_buffer, encoding = "utf-8")
-        print(try_times,at_command)
+    IMEI = wwan.get_qmi_wwan_IMEI(serial_usb)
+    print("QMI WWAN IMEI:", IMEI)
+    
+    CIMI = wwan.get_qmi_wwan_CIMI(serial_usb)
+    print("QMI WWAN CIMI:", CIMI)
+   
+    cellular = wwan.get_qmi_wwan_cellular(serial_usb)
+    print("QMI WWAN cellular:", cellular)
 
-        at_command_info = at_command.split( )
-        if try_times > IMEI_TRY_TIME:
-            print("ME ERROR")
-            serial_usb.write(bytes(b'AT+QPOWD\r'))
-            if config['internet'].getboolean('reconnect'):
-                print("ERROR")
-
-        if len(at_command_info) == 1:
-            if at_command_info[0] != 'OK':
-                try:
-                    IMEI = int(at_command_info[0])
-                    print("IMEI:",IMEI)
-                    break;
-                except ValueError:
-                   pass
-            else:
-                serial_usb.flush()
-                try_times = try_times+1
-        else:
-            serial_usb.flush()
-            try_times = try_times+1
-        pass
-
-    try_times = 0
-    serial_usb.flush()
-    # request CIMI
-    serial_usb.write(bytes(b'AT+CIMI\r'))
-    while True:
-        time.sleep(0.2)
-        rx_buffer = serial_usb.readline()
-        at_command = str(rx_buffer, encoding = "utf-8")
-
-        print(try_times,at_command)
-        at_command_info = at_command.split( )
-        if try_times > CIMI_TRY_TIME:
-            print("SIM ERROR")
-            serial_usb.write(bytes(b'AT+QPOWD\r'))
-            if config['internet'].getboolean('reconnect'):
-                print("ERROR")
-
-        if len(at_command_info) == 1:
-            if at_command_info[0] != 'OK':
-                try:
-                    CIMI = int(at_command_info[0])
-                    print("CIMI:",CIMI)
-                    break;
-                except ValueError:
-                   pass
-            else:
-                serial_usb.flush()
-                try_times = try_times+1
-        else:
-            serial_usb.flush()
-            try_times = try_times+1
-        pass
-
-    try_times = 0
-    serial_usb.flush()
-    serial_usb.write(bytes(b'AT+COPS?\r'))
-    while True:
-        time.sleep(0.2)
-        rx_buffer = serial_usb.readline()
-        at_command = str(rx_buffer, encoding = "utf-8")
-        at_command_info = at_command.split(',')
-
-        if len(at_command_info) == 4:
-            cellular = at_command_info[2].replace('"', '')
-            print("Cellular Infomation: ", cellular)
-            break;
-        else:
-            serial_usb.flush()
-            try_times = try_times+1
-        pass
-
-    try_times = 0
-    serial_usb.flush()
-    serial_usb.write(bytes(b'AT+CNUM\r'))
-    while True:
-        time.sleep(0.2)
-        rx_buffer = serial_usb.readline()
-        at_command = str(rx_buffer, encoding = "utf-8")
-        at_command_info = at_command.split(',')
-        print("Phone Number: ",at_command, len(at_command_info))
-        if len(at_command_info) == 3:
-            phone_number = at_command_info[1].replace('"', '')
-            print("Phone Number: ", phone_number)
-            break;
-        elif len(at_command_info) == 1:
-            phone_number = " "
-            serial_usb.flush()
-            try_times = try_times+1
-            if try_times > 5:
-               break;
-        pass
-
-    try_times = 0
-    serial_usb.flush()
+    phone_number = wwan.get_qmi_wwan_phone_number(serial_usb)
+    print("QMI WWAN phone number:", phone_number)
 
     config = configparser.ConfigParser()
     config.read('/home/avilon/fmc_rpi_scripts/config.ini')
@@ -330,6 +238,9 @@ def serial_4g_receive():
 
     component_id = avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER
     servingcell = 0
+    rssi = 2
+    err_bit_rate = 99
+    temp = 25
 
     # create internet status mqtt service
     usrname = 'avicon'+config['fc_info']['displayserial36']
@@ -347,12 +258,12 @@ def serial_4g_receive():
         print('connection failed')
     mq_client.loop_start()
 
+
     # start 4g signal
     while True: 
         rx_buffer = serial_usb.readline()
         at_command = str(rx_buffer, encoding = "utf-8")
         at_command_info = at_command.split(":")
-        temp = 20
 
         if len(at_command_info) == 2: # csq len
             print(at_command_info[0], at_command_info[1])
@@ -360,19 +271,20 @@ def serial_4g_receive():
             temp = base.measure_temp()
 
             mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/data/telemetry/fmu_resp/internet_status", payload=at_command.encode('utf-8'), qos=0, retain=False)
+               
+            # internet pkt need to go to fcu
+            send_buff, length = avi.pack_internet_info_pkt(component_id,
+                                                            servingcell,  # colume be ip in ethernet or wifi mode, SA/NSA Mode in LTE
+                                                            1,            # 1 = wwan, 3 = rndis
+                                                            rssi,         # lte rssi
+                                                            err_bit_rate, # 
+                                                            temp)         # fmu temperature
+            ser.write(send_buff)
+
             if at_command_info[0] == '+CSQ':
                 csq_value = at_command_info[1].split(",")
                 rssi = int(csq_value[0])
                 err_bit_rate = int(csq_value[1])
-               
-                # internet pkt need to go to fcu
-                send_buff, length = avi.pack_internet_info_pkt(component_id,
-                                                                servingcell,  # colume be ip in ethernet or wifi mode, SA/NSA Mode in LTE
-                                                                1,            # 1 = wwan, 3 = rndis
-                                                                rssi,         # lte rssi
-                                                                err_bit_rate, # 
-                                                                temp)         # fmu temperature
-                ser.write(send_buff)
 
                 # fmu status go to user directly
                 send_buff, length = avi.pack_computer_module_status_pkt(component_id,
@@ -385,6 +297,7 @@ def serial_4g_receive():
                                             config['fc_info']['bootver'],
                                             config['fc_info']['coreserial36'],
                                             config['fc_info']['displayserial36'])
+                mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/data/telemetry/fmu_resp/computer_status", payload=send_buff, qos=0, retain=False)
                 if config['fmu_info']['unix'] == 'unix_udp':
                     client1.sendall(send_buff)
                 else:
@@ -786,7 +699,7 @@ if __name__ == '__main__':
     if config['internet']['type'] == 'wifi': # using WIFI
         print('Using wifi module')
         p3 = Process(target=serial_wifi_sending).start()
-    elif config['internet']['type'] == 'wwan': # using EC25
+    elif config['internet']['type'] == 'wwan': # using qmi wwan
         print('Using 4g_module ')
         p3 = Process(target=serial_4g_receive).start()
         time.sleep(5)
@@ -794,7 +707,7 @@ if __name__ == '__main__':
     elif config['internet']['type'] == 'ethernet': # using ethernet
         print("Using Ethernet",ip)
         p3 = Process(target=serial_ethernet_sending).start()
-    elif config['internet']['type'] == 'rndis': # using ubloxAG/RDNIS
+    elif config['internet']['type'] == 'rndis': # using rndis
         print("Using RDNIS:", ip)
         p3 = Process(target=serial_RDNIS_receive).start()
         time.sleep(5)

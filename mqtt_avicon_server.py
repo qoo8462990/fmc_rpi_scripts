@@ -28,6 +28,9 @@ print('123')
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
 
+packet_mq = avilink.AviLinkPacket()
+avi_mq = avilink.Monitor()
+
 def on_unsubscribe(client, userdata, mid, granted_qos):
     print("unsubcribe : ", client,userdata,mid,granted_qos)
     # os.system('sudo systemctl start webrtc_streaming.service')  
@@ -427,12 +430,40 @@ def listening_from_clients(client):
 
     while True:
         # receive from cam and mqtt_avicon
-        rx_byte, address = sock.recvfrom(5200) 
+        rx_byte, address = sock.recvfrom(1000) 
         client.rx_buffer += rx_byte
         client.num_of_bytes += len(rx_byte)
 
+        # for b in rx_byte:
+        #     if avi_mq.decode(packet_mq,b) == True:
+        #         if packet_mq.op == avilink.AVILINK_OPERATION_COMMAND:
+        #             pass
+        #         elif packet_mq.op == avilink.AVILINK_OPERATION_RESPONSE:
+        #             pass
+        #         elif packet_mq.op == avilink.AVILINK_OPERATION_BROADCAST:
+        #             if packet_mq.id == avilink.AVILINK_LINK_ATTITUDE_DATA_ID:
+        #                 roll,pitch,yaw  = avi_mq.decode_attitude_data(packet_mq)
+        #                 req_list = {"ID":"AVILINK_ATTITUDE_DATA_ID",
+        #                             "roll":roll,
+        #                             "pitch":pitch,
+        #                             "yaw":yaw}
+        #                 temp_payload = json.dumps(req_list)
+        #                 client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/data/telemetry/AVILINK_LINK_ATTITUDE_DATA_ID", payload=temp_payload, qos=0, retain=False)
+        #             elif packet_mq.id == avilink.AVILINK_LINK_GPS_STATUS_ID:
+        #                 itow, lat,lon,alt,pacc,fix_type,numsv  = avi_mq.decode_gps_status(packet_mq)
+        #                 req_list = {"ID":"AVILINK_LINK_GPS_STATUS_ID",
+        #                             "itow":itow,
+        #                             "lat":lat,
+        #                             "lon":lon,
+        #                             "alt":alt,
+        #                             "pacc":pacc,
+        #                             "fix_type":fix_type,
+        #                             "numsv":numsv}
+        #                 temp_payload = json.dumps(req_list)
+        #                 client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/data/telemetry/AVILINK_LINK_GPS_STATUS_ID", payload=temp_payload, qos=0, retain=False)
+        #             pass
 
-        if client.num_of_bytes >= 600 :
+        if client.num_of_bytes >= 1000 :
             # print(client.num_of_bytes)
             # print(binascii.hexlify(client.rx_buffer))
 

@@ -649,7 +649,7 @@ class Monitor:
 	def decode_gps_status(self, packet):
 		if isinstance(packet,AviLinkPacket) is not True:
 			print("wrong type!")
-		return unpack("<iifIBB",packet.payload)
+		return unpack("<IiifIBB",packet.payload)
 
 	def decode_attitude_data(self, packet):
 		if isinstance(packet,AviLinkPacket) is not True:
