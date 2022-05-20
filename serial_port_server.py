@@ -271,15 +271,6 @@ def serial_4g_receive():
             temp = base.measure_temp()
 
             mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/data/telemetry/fmu_resp/internet_status", payload=at_command.encode('utf-8'), qos=0, retain=False)
-               
-            # internet pkt need to go to fcu
-            send_buff, length = avi.pack_internet_info_pkt(component_id,
-                                                            servingcell,  # colume be ip in ethernet or wifi mode, SA/NSA Mode in LTE
-                                                            1,            # 1 = wwan, 3 = rndis
-                                                            rssi,         # lte rssi
-                                                            err_bit_rate, # 
-                                                            temp)         # fmu temperature
-            ser.write(send_buff)
 
             if at_command_info[0] == '+CSQ':
                 csq_value = at_command_info[1].split(",")
@@ -303,8 +294,18 @@ def serial_4g_receive():
                 else:
                     client1.sendto(send_buff, client1_address)
 
+                # internet pkt need to go to fcu
+                send_buff, length = avi.pack_internet_info_pkt(component_id,
+                                                                servingcell,  # colume be ip in ethernet or wifi mode, SA/NSA Mode in LTE
+                                                                1,            # 1 = wwan, 3 = rndis
+                                                                rssi,         # lte rssi
+                                                                err_bit_rate, # 
+                                                                temp)         # fmu temperature
+                ser.write(send_buff)
+
             elif at_command_info[0] == '+QENG':
                 result = at_command_info[1].split(",")
+                # print(len(result),"dsdsadsadsadsadsas")
                 if len(result) == 2:
                     # servingcell
                     # print('wwan servingcell')
@@ -313,10 +314,13 @@ def serial_4g_receive():
                     # 4G LTE SA mode
                     # print('4G LTE SA mode')
                     servingcell = 1
-                elif len(result) == 7:
+                elif len(result) == 11:
                     # NR5G-NSA EN-DC mode
                     # print('NR5G-NSA EN-DC mode')
                     servingcell = 2
+
+            elif at_command_info[0] == '+CPIN':
+                continue
 
             elif at_command_info[0] == '+CME ERROR':
                 print('CME ERROR ERR code:',at_command_info[1])

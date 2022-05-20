@@ -20,7 +20,8 @@ import ast
 import json
 import configparser
 import io
-
+import shutil
+from pathlib import Path
 config = configparser.ConfigParser()
 config.read('/home/avilon/fmc_rpi_scripts/config.ini')
 config['server']['dronenet']
@@ -96,7 +97,15 @@ mqtt_client1.rx_buffer = bytearray()
 
 mqtt_client1.tic = base.get_utc_time()
 print('Starting rounting fcu -> server')
-    
+
+# import shutil
+
+# total, used, free = shutil.disk_usage("/")
+
+# print("Total: %d GiB" % (total // (2**30)))
+# print("Used: %d GiB" % (used // (2**30)))
+# print("Free: %d GiB" % (free // (2**30)))
+
 def runtime(client):
 
     while True:
@@ -104,24 +113,38 @@ def runtime(client):
         # internet_lost_handle
         client.toc = base.get_utc_time()
         if (client.toc - client.tic) > 25000: 
-            # check internet or server every 20s
-            # because ffmpeg reconnect time = 4s
             client.tic = base.get_utc_time()
-            # if not mqtt_client1.server_alive:
-            #     print('server_timout or dead or internet lost')
-            # client.server_alive = False
+            try:
+                if os.path.ismount("/sdcard"):
+                    total, used, free = shutil.disk_usage("/sdcard")    
+                    sd_info =  {"Total":total, \
+                                "Used": used, \
+                                "Free": free,\
+                                "Mount": True }	
+                else:      
+                    sd_info =  {"Total":0, \
+                                "Used": 0, \
+                                "Free": 0,\
+                                "Mount": False }	
+            except FileNotFoundError: 
+                    sd_info =  {"Total":0, \
+                                "Used": 0, \
+                                "Free": 0,\
+                                "Mount": False }		
+            output = {"space":sd_info}
 
-            # req main video status
+          
             try:
                 result = subprocess.Popen("curl -s localhost:11111/gst/record/status", shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-                payload = result.stdout.read().decode('utf-8')
-                print('main_video_status', payload)
+                main_video_status = result.stdout.read().decode('utf-8')
+                # print('main_video_status', main_video_status)
                 try:
-                    parsedJson = json.loads(payload)
+                    parsedJson = json.loads(main_video_status)
                     duration = int(parsedJson['duration'])
                     isRecording = bool(parsedJson['isRecording'])
-                    # print(duration, isRecording)
-                    client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/main_video_status", payload=payload, qos=0, retain=False)
+                
+                    res = {"main_video_status":parsedJson}
+                    output.update(res)
                 except KeyError:  # includes simplejson.decoder.JSONDecodeError
                     print('Decoding JSON has failed')
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
@@ -129,13 +152,14 @@ def runtime(client):
 
             try:
                 result = subprocess.Popen("curl -s localhost:11111/gst/status", shell=True, stdout=subprocess.PIPE)
-                payload = result.stdout.read().decode('utf-8')
-                print('main_video_setting', payload)
+                main_video_setting = result.stdout.read().decode('utf-8')
+                # print('main_video_setting', main_video_setting)
                 try:
-                    parsedJson = json.loads(payload)
+                    parsedJson = json.loads(main_video_setting)
                     qmmf_video_ID = int(parsedJson['CameraID'])
-                    # print(duration, isRecording)
-                    client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/main_video_setting", payload=payload, qos=0, retain=False)
+
+                    res = {"main_video_setting":parsedJson}
+                    output.update(res)
                 except KeyError:  # includes simplejson.decoder.JSONDecodeError
                     print('Decoding JSON has failed')
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
@@ -144,14 +168,15 @@ def runtime(client):
             # req sub video status
             try:
                 result = subprocess.Popen("curl -s localhost:11112/gst/record/status", shell=True, stdout=subprocess.PIPE)
-                payload = result.stdout.read().decode('utf-8')
-                print('sub_video_status',payload)
+                sub_video_status = result.stdout.read().decode('utf-8')
+                # print('sub_video_status',sub_video_status)
                 try:
-                    parsedJson = json.loads(payload)
+                    parsedJson = json.loads(sub_video_status)
                     duration = int(parsedJson['duration'])
                     isRecording = bool(parsedJson['isRecording'])
-                    # print(duration, isRecording)
-                    client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/sub_video_status", payload=payload, qos=0, retain=False)
+
+                    res = {"sub_video_status":parsedJson}
+                    output.update(res)
                 except KeyError:  # includes simplejson.decoder.JSONDecodeError
                     print('Decoding JSON has failed')
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
@@ -159,19 +184,42 @@ def runtime(client):
 
             try:
                 result = subprocess.Popen("curl -s localhost:11112/gst/status", shell=True, stdout=subprocess.PIPE)
-                payload = result.stdout.read().decode('utf-8')
-                print('sub_video_setting', payload)
+                sub_video_setting = result.stdout.read().decode('utf-8')
+                # print('sub_video_setting', sub_video_setting)
                 try:
-                    parsedJson = json.loads(payload)
+                    parsedJson = json.loads(sub_video_setting)
                     Format = parsedJson['Format']
-                    # print(duration, isRecording)
-                    client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/sub_video_setting", payload=payload, qos=0, retain=False)
+                    
+                    res = {"sub_video_setting":parsedJson}
+                    output.update(res)
                 except KeyError:  # includes simplejson.decoder.JSONDecodeError
                     print('Decoding JSON has failed')
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
                 print('Decoding main cam JSON has failed')
 
+            try:
+                if os.path.exists('/dev/ttyACM0'):
+                    result = subprocess.Popen("/home/avilon/rawBoson-master/rawBoson cD0003", shell=True, stdout=subprocess.PIPE)
+                    rawboson = result.stdout.read().decode('utf-8').split( )
+                    eZoom = rawboson[3]
+                    # print( 'eZoom', eZoom)
 
+                    result = subprocess.Popen("/home/avilon/rawBoson-master/rawBoson cB0004", shell=True, stdout=subprocess.PIPE)
+                    rawboson = result.stdout.read().decode('utf-8').split( )
+                    colorlut = rawboson[3]
+                    # print( "colorlut", colorlut)	
+                    
+                    boson = {"boson":{ "eZoom":eZoom, \
+                                        "colorlut": colorlut}	}
+                    # print( "colorlut", boson)	
+                    output.update(boson)
+
+            except ValueError:  # includes simplejson.decoder.JSONDecodeError
+                print('Decoding main cam JSON has failed')
+
+            print(json.dumps(output))
+            client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/camera_status", payload=json.dumps(output), qos=0, retain=False)
+                
 runtime(mqtt_client1)
 
 
