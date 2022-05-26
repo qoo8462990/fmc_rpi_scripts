@@ -5,6 +5,13 @@ sudo chmod 644 /lib/systemd/system/4g_online.service
 sudo systemctl daemon-reload
 sudo systemctl start 4g_online.service
 sudo systemctl enable 4g_online.service
+echo "depply mqtt_avicon..."
+sudo systemctl stop mqtt_avicon.service
+sudo cp ./mqtt_avicon.service /lib/systemd/system/mqtt_avicon.service
+sudo chmod 644 /lib/systemd/system/mqtt_avicon.service
+sudo systemctl daemon-reload
+sudo systemctl start mqtt_avicon.service
+sudo systemctl enable mqtt_avicon.service
 echo "depply fmu_control..."
 sudo systemctl stop fmu_control.service
 sudo cp ./fmu_control.service /lib/systemd/system/fmu_control.service
@@ -19,13 +26,6 @@ sudo systemctl enable fmu_control.service
 # sudo systemctl daemon-reload
 # sudo systemctl stop serial_port.service
 # sudo systemctl enable serial_port.service
-echo "depply mqtt_avicon..."
-sudo systemctl stop mqtt_avicon.service
-sudo cp ./mqtt_avicon.service /lib/systemd/system/mqtt_avicon.service
-sudo chmod 644 /lib/systemd/system/mqtt_avicon.service
-sudo systemctl daemon-reload
-sudo systemctl start mqtt_avicon.service
-sudo systemctl enable mqtt_avicon.service
 # echo "depply service_check..."
 # sudo systemctl stop service_check.service
 # sudo cp ./service_check.service /lib/systemd/system/service_check.service
