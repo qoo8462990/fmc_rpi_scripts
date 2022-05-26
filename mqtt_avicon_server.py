@@ -304,7 +304,6 @@ with serial.Serial('/dev/ttyUSB0', 460800) as ser:
 
 
 
-
 # start internal commmunication service
 if config['fmu_info']['unix'] == 'unix_udp':
     #create mqtt avicon udp rx
@@ -358,6 +357,22 @@ config['fc_info']['bootVer'] = boot_ver_str
 
 with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
     config.write(configfile)
+
+qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config.yaml'
+base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
+base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+os.system('systemctl start qmmf_streaming.service')
+os.system('systemctl start v4l2_streaming.service')
+os.system('systemctl start fmu_control.service')
 
 os.system('sudo chmod u+x /home/avilon/fmc_rpi_scripts/configuration/configuration')
 # base10 core id

@@ -112,7 +112,7 @@ def runtime(client):
 
         # internet_lost_handle
         client.toc = base.get_utc_time()
-        if (client.toc - client.tic) > 25000: 
+        if (client.toc - client.tic) > 50000: 
             client.tic = base.get_utc_time()
             try:
                 if os.path.ismount("/sdcard"):
@@ -132,8 +132,7 @@ def runtime(client):
                                 "Free": 0,\
                                 "Mount": False }		
             output = {"space":sd_info}
-
-          
+            time.sleep(1)
             try:
                 result = subprocess.Popen("curl -s localhost:11111/gst/record/status", shell=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
                 main_video_status = result.stdout.read().decode('utf-8')
@@ -149,7 +148,8 @@ def runtime(client):
                     print('Decoding JSON has failed')
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
                 print('Decoding main cam JSON has failed')
-
+            
+            time.sleep(1)
             try:
                 result = subprocess.Popen("curl -s localhost:11111/gst/status", shell=True, stdout=subprocess.PIPE)
                 main_video_setting = result.stdout.read().decode('utf-8')
@@ -164,7 +164,8 @@ def runtime(client):
                     print('Decoding JSON has failed')
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
                 print('Decoding main cam JSON has failed')
-
+            
+            time.sleep(1)
             # req sub video status
             try:
                 result = subprocess.Popen("curl -s localhost:11112/gst/record/status", shell=True, stdout=subprocess.PIPE)
@@ -181,7 +182,8 @@ def runtime(client):
                     print('Decoding JSON has failed')
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
                 print('Decoding sub cam JSON has failed')
-
+            
+            time.sleep(1)
             try:
                 result = subprocess.Popen("curl -s localhost:11112/gst/status", shell=True, stdout=subprocess.PIPE)
                 sub_video_setting = result.stdout.read().decode('utf-8')
@@ -196,7 +198,8 @@ def runtime(client):
                     print('Decoding JSON has failed')
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
                 print('Decoding main cam JSON has failed')
-
+            
+            time.sleep(1)
             try:
                 if os.path.exists('/dev/ttyACM0'):
                     result = subprocess.Popen("/home/avilon/rawBoson-master/rawBoson cD0003", shell=True, stdout=subprocess.PIPE)
@@ -213,13 +216,14 @@ def runtime(client):
                                         "colorlut": colorlut}	}
                     # print( "colorlut", boson)	
                     output.update(boson)
-
             except ValueError:  # includes simplejson.decoder.JSONDecodeError
                 print('Decoding main cam JSON has failed')
-
+            
+            time.sleep(1)
             print(json.dumps(output))
             client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/camera_status", payload=json.dumps(output), qos=0, retain=False)
-                
+# while True:
+#     a=0
 runtime(mqtt_client1)
 
 
