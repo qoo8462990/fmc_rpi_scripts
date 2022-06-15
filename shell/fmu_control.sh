@@ -1,5 +1,6 @@
 if ping -q -c 1 -W 1 8.8.8.8 >/dev/null; then
     echo "IPv4 is up"
+    sleep 1
     /home/avilon/fmc_rpi_scripts/.pyenv/bin/python3 /home/avilon/fmc_rpi_scripts/fmu_control.py
 else
     echo "IPv4 is down"

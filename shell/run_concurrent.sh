@@ -1,6 +1,9 @@
 systemctl stop qmmf_streaming.service
 systemctl stop v4l2_streaming.service
 systemctl stop fmu_control.service
+
+# /home/avilon/perf_RBSDK.sh perf
+
 if ping -q -c 1 -W 1 8.8.8.8 >/dev/null; then
     echo "IPv4 is up"
     /home/avilon/fmc_rpi_scripts/.pyenv/bin/python3 /home/avilon/fmc_rpi_scripts/mqtt_avicon_server.py &
