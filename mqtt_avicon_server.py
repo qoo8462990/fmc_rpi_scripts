@@ -422,6 +422,21 @@ mqtt_client1.on_connect = on_connect
 mqtt_client1.on_disconnect = on_disconnect
 mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.on_unsubscribe = on_unsubscribe
+
+
+ret = {"name":"device_lwt", 
+		"pkg_id":"device_lwt", 
+		"pkg_type":"req",
+		"timestamp":"",
+		"serail":" ",
+		"online":""}
+ret['timestamp'] = base.get_utc_time()
+ret['serail'] = mqtt_username
+
+# Tell server device is offline now
+ret['online'] = 0
+offline_msg = json.dumps(ret)
+mqtt_client1.will_set(topic = "Security/"+mqtt_username+"/mqtt_server/avilink/will", payload = offline_msg , qos = 2, retain = True)
 try:
     server = config['server']['dronenet']
     port = config['server'].getint('dronenet-port')
@@ -430,6 +445,11 @@ try:
 except:
     time.sleep(10)
     print('connection failed')
+
+# Tell server device is online now
+ret['online'] = 1
+online_msg = json.dumps(ret)
+mqtt_client1.publish(topic = "Security/"+mqtt_username+"/mqtt_server/avilink/will", payload =online_msg , qos = 2, retain = True)
 
 mqtt_client1.loop_start()
 mqtt_client1.server_alive = True
