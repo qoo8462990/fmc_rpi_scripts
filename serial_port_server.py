@@ -232,7 +232,10 @@ def serial_4g_receive():
 
     config['fmu_info']['IMEI'] = str(IMEI)
     config['fmu_info']['CIMI'] = str(CIMI)
-    config['fmu_info']['cellular'] =  ' - '.join([phone_number, cellular])
+    if phone_number == None:
+        config['fmu_info']['cellular'] = cellular
+    else:
+        config['fmu_info']['cellular'] =  ' - '.join([phone_number, cellular])
     with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
         config.write(configfile)
 
