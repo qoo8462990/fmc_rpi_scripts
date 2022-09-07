@@ -622,7 +622,7 @@ if config['internet']['type'] == 'wwan':
     print("checking 4G AT Command Port")
     rx_buffer = bytearray()
     # ckeck 4g uart port
-    for i in range(3,5):
+    for i in range(4,5):
         try:
             
             check_usb_name = '/dev/ttyUSB'+str(i)
