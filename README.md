@@ -25,11 +25,25 @@ chmod +x /home/avilon/fmc_rpi_scripts/service/stop_all_services.sh
 
 
 
-## Run
+## Run Manually
 Need 2 terminal and run at the same time
 ```
 // Terminal 1
 .pyenv/bin/python ./serial_port_server.py 
 // Terminal 2
 .pyenv/bin/python ./mqtt_avicon_server.py 
+```
+
+
+## Deploy (run automatically)
+Need 2 terminal and run at the same time
+```
+cd /home/avilon/fmc_rpi_script/service
+./deploy.sh
+
+
+// stop service
+./stop_all_services.sh
+// show status
+./show_status.sh
 ```
