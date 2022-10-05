@@ -387,25 +387,22 @@ def get_qmi_wwan_cellular(serial_usb):
         pass
 
 def get_qmi_wwan_phone_number(serial_usb):
-      
-    serial_usb.write(bytes(b'AT+CNUM\r'))
-    try_times = 0
+    # read out the setting phone number
+    serial_usb.write(bytes(b'AT+CPBR=1\r'))
     while True:
-        time.sleep(0.2)
         rx_buffer = serial_usb.readline()
         at_command = str(rx_buffer, encoding = "utf-8")
-        at_command_info = at_command.split(',')
-        # print("Phone Number: ",at_command, len(at_command_info))
-        if len(at_command_info) == 3:
-            phone_number = at_command_info[1].replace('"', '')
-            # print("Phone Number: ", phone_number)
-            serial_usb.flush()
-            return phone_number
-            break;
-        elif len(at_command_info) == 1:
-            phone_number = " "
-            serial_usb.flush()
-            try_times = try_times+1
-            if try_times > 5:
-               break;
+        at_command_info = at_command.split(":")
+        print(at_command)
+
+        if len(at_command_info) == 2:
+            if at_command_info[0] == '+CPBR':
+                modem_info = at_command_info[1].split(',')
+                # print("Phone Number is:",modem_info[1])
+                serial_usb.flush()
+                return modem_info[1]
+                break;
+            if at_command_info[0] == '+CME ERROR':
+                serial_usb.flush()
+                return "Number Not Set"
         pass
