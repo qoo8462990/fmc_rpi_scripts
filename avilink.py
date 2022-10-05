@@ -68,6 +68,7 @@ AVILINK_COMPUTER_MODULE_CONTROL = 36
 AVILINK_FC_LOG = 39
 AVILINK_GPS_RAW_PKT_LEN =  40
 AVILINK_COMPUTER_MODULE_STATUS_PKT_ID = 50
+AVILINK_CMD_SHUTTER_CONTROL_ID = 40
 
 @attr.s
 class AviLinkPacket(object):
@@ -735,3 +736,8 @@ class Monitor:
 		if isinstance(packet,AviLinkPacket) is not True:
 			print("wrong type!")
 		return unpack("<IHBB",packet.payload)
+
+	def decode_shutter_control(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		return unpack("<BBIIiifffIBffII",packet.payload)

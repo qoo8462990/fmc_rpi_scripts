@@ -281,12 +281,14 @@ with serial.Serial('/dev/ttyUSB0', 460800) as ser:
                         print("core_id:", binascii.hexlify(core_id) )
                         print("display_id:",binascii.hexlify(display_id) )
                         
-
-                        firmware_ver_str  = firmware_ver.decode('utf-8')
-                        boot_ver_str  = boot_ver.decode('utf-8')
-
-                        print("firmware_ver:",firmware_ver_str )
-                        print("boot ver:",boot_ver_str)
+                        try:
+                            firmware_ver_str  = firmware_ver.decode('utf-8')
+                            boot_ver_str  = boot_ver.decode('utf-8')
+                            print("firmware_ver:",firmware_ver_str )
+                            print("boot ver:",boot_ver_str)
+                        except:
+                            firmware_ver_str  = "bootloader"
+                            boot_ver_str  = "bootloader"
                         
                         display_id_int  = int.from_bytes( display_id, byteorder='little', signed=False )
                         core_id_int  = int.from_bytes( core_id, byteorder='little', signed=False )
@@ -471,34 +473,37 @@ def listening_from_clients(client):
         client.rx_buffer += rx_byte
         client.num_of_bytes += len(rx_byte)
 
-        # for b in rx_byte:
-        #     if avi_mq.decode(packet_mq,b) == True:
-        #         if packet_mq.op == avilink.AVILINK_OPERATION_COMMAND:
-        #             pass
-        #         elif packet_mq.op == avilink.AVILINK_OPERATION_RESPONSE:
-        #             pass
-        #         elif packet_mq.op == avilink.AVILINK_OPERATION_BROADCAST:
-        #             if packet_mq.id == avilink.AVILINK_LINK_ATTITUDE_DATA_ID:
-        #                 roll,pitch,yaw  = avi_mq.decode_attitude_data(packet_mq)
-        #                 req_list = {"ID":"AVILINK_ATTITUDE_DATA_ID",
-        #                             "roll":roll,
-        #                             "pitch":pitch,
-        #                             "yaw":yaw}
-        #                 temp_payload = json.dumps(req_list)
-        #                 client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/data/telemetry/AVILINK_LINK_ATTITUDE_DATA_ID", payload=temp_payload, qos=0, retain=False)
-        #             elif packet_mq.id == avilink.AVILINK_LINK_GPS_STATUS_ID:
-        #                 itow, lat,lon,alt,pacc,fix_type,numsv  = avi_mq.decode_gps_status(packet_mq)
-        #                 req_list = {"ID":"AVILINK_LINK_GPS_STATUS_ID",
-        #                             "itow":itow,
-        #                             "lat":lat,
-        #                             "lon":lon,
-        #                             "alt":alt,
-        #                             "pacc":pacc,
-        #                             "fix_type":fix_type,
-        #                             "numsv":numsv}
-        #                 temp_payload = json.dumps(req_list)
-        #                 client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/data/telemetry/AVILINK_LINK_GPS_STATUS_ID", payload=temp_payload, qos=0, retain=False)
-        #             pass
+        for b in rx_byte:
+            if avi_mq.decode(packet_mq,b) == True:
+                if packet_mq.op == avilink.AVILINK_OPERATION_COMMAND:
+                    if packet_mq.id == avilink.AVILINK_CMD_SHUTTER_CONTROL_ID:
+                        print('got shutter',datetime.datetime.now())
+                    pass
+                elif packet_mq.op == avilink.AVILINK_OPERATION_RESPONSE:
+                    pass
+                elif packet_mq.op == avilink.AVILINK_OPERATION_BROADCAST:
+                    if packet_mq.id == avilink.AVILINK_LINK_ATTITUDE_DATA_ID:
+                        roll,pitch,yaw  = avi_mq.decode_attitude_data(packet_mq)
+                        # print('got attitude')
+                    #     req_list = {"ID":"AVILINK_ATTITUDE_DATA_ID",
+                    #                 "roll":roll,
+                    #                 "pitch":pitch,
+                    #                 "yaw":yaw}
+                    #     temp_payload = json.dumps(req_list)
+                    #     client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/data/telemetry/AVILINK_LINK_ATTITUDE_DATA_ID", payload=temp_payload, qos=0, retain=False)
+                    # elif packet_mq.id == avilink.AVILINK_LINK_GPS_STATUS_ID:
+                    #     itow, lat,lon,alt,pacc,fix_type,numsv  = avi_mq.decode_gps_status(packet_mq)
+                    #     req_list = {"ID":"AVILINK_LINK_GPS_STATUS_ID",
+                    #                 "itow":itow,
+                    #                 "lat":lat,
+                    #                 "lon":lon,
+                    #                 "alt":alt,
+                    #                 "pacc":pacc,
+                    #                 "fix_type":fix_type,
+                    #                 "numsv":numsv}
+                    #     temp_payload = json.dumps(req_list)
+                    #     client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/data/telemetry/AVILINK_LINK_GPS_STATUS_ID", payload=temp_payload, qos=0, retain=False)
+                    pass
 
         if client.num_of_bytes >= 1000 :
             # print(client.num_of_bytes)
