@@ -21,7 +21,7 @@ import io
 import subprocess
 import ast
 import json
-
+import re
 
 
 IMEI_TRY_TIME = 10
@@ -172,14 +172,25 @@ def serial_wifi_sending():
     # else:
     component_id = avilink.AVILINK_COMPONENT_ID_AVICON_COMPUTER
 
+    result = subprocess.Popen("iw dev wlan0 link | grep 'SSID:'", shell=True, stdout=subprocess.PIPE)
+    ssid =  result.stdout.read().decode('utf-8').split(":")
+    grep = "iw wlan0 scan | egrep 'SSID|signal' | egrep -B1 '%s'" % ssid[1]
+
     while True:
         time.sleep(1)
+        result = subprocess.Popen(grep, shell=True, stdout=subprocess.PIPE)
+        sig = result.stdout.read().decode('utf-8')
+        Srssi = re.findall(r'\b\d+\b', str(sig))
+        rssi = int(Srssi[0])
+        temp = base.measure_temp()
+        # print(rssi,temp)
+
         send_buff, length = avi.pack_internet_info_pkt(component_id,
                                                 base.convertIpToInt(ip),
                                                 0,
-                                                25,
+                                                rssi,
                                                 0,
-                                                35)
+                                                temp)
                     # route internet status to flight control
         ser.write(send_buff)
 

@@ -1,4 +1,4 @@
-if ping -q -c 1 -W 1 8.8.8.8 >/dev/null; then
+if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     echo "IPv4 is up"
     sleep 1
     video=/dev/video2
