@@ -174,25 +174,33 @@ def serial_wifi_sending():
 
     result = subprocess.Popen("iw dev wlan0 link | grep 'SSID:'", shell=True, stdout=subprocess.PIPE)
     ssid =  result.stdout.read().decode('utf-8').split(":")
-    grep = "iw wlan0 scan | egrep 'SSID|signal' | egrep -B1 '%s'" % ssid[1]
+    grep = "iw wlan0 station dump -v | grep 'signal:'"
+    print(grep)
+
 
     while True:
         time.sleep(1)
-        result = subprocess.Popen(grep, shell=True, stdout=subprocess.PIPE)
-        sig = result.stdout.read().decode('utf-8')
-        Srssi = re.findall(r'\b\d+\b', str(sig))
-        rssi = int(Srssi[0])
-        temp = base.measure_temp()
-        # print(rssi,temp)
+        try:
+            result = subprocess.Popen(grep, shell=True, stdout=subprocess.PIPE)
+            sig = result.stdout.read().decode('utf-8')
+            print(sig)
+            Srssi = re.findall(r'\b\d+\b', str(sig))
+            print(Srssi)
+            rssi = int(Srssi[0])
+            temp = base.measure_temp()
+            print(rssi,temp)
 
-        send_buff, length = avi.pack_internet_info_pkt(component_id,
-                                                base.convertIpToInt(ip),
-                                                0,
-                                                rssi,
-                                                0,
-                                                temp)
-                    # route internet status to flight control
-        ser.write(send_buff)
+            send_buff, length = avi.pack_internet_info_pkt(component_id,
+                                                    base.convertIpToInt(ip),
+                                                    0,
+                                                    rssi,
+                                                    0,
+                                                    temp)
+                        # route internet status to flight control
+            ser.write(send_buff)
+            
+        except:
+            print('wlan0 error')
 
 def serial_4g_send_at():
     while True:

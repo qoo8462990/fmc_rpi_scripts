@@ -409,6 +409,10 @@ elif uav_type == 3: # landing_platform  series
    
 def on_disconnect(client, userdata, rc):
     print("disconnecting reason  "  +str(rc))
+    if rc == 1:
+        print("MQTT Internet Lost")
+        os.system('sudo systemctl restart mqtt_avicon.service') 
+        
 def on_connect(client, userdata, flags, rc):
     client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/#")
     # mqtt_client1.subscribe("Security/landing_platform")
@@ -443,10 +447,11 @@ try:
     server = config['server']['dronenet']
     port = config['server'].getint('dronenet-port')
     print(server,port)
-    mqtt_client1.connect(server, port) #connect to broker
+    mqtt_client1.connect(server, port,keepalive=5) #connect to broker
 except:
     time.sleep(10)
     print('connection failed')
+    exit()
 
 # Tell server device is online now
 ret['online'] = 1
@@ -464,7 +469,9 @@ mqtt_client1.rx_buffer = bytearray()
 
 mqtt_client1.tic = base.get_utc_time()
 print('Starting rounting fcu -> server')
-    
+
+
+atexit.register(on_disconnect)
 def listening_from_clients(client):
 
     while True:
@@ -513,3 +520,4 @@ listening_from_clients(mqtt_client1)
 
 
                         
+    
