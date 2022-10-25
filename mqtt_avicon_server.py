@@ -411,7 +411,7 @@ def on_disconnect(client, userdata, rc):
     print("disconnecting reason  "  +str(rc))
     if rc == 1:
         print("MQTT Internet Lost")
-        os.system('sudo systemctl restart mqtt_avicon.service') 
+        # os.system('sudo systemctl restart mqtt_avicon.service') 
         
 def on_connect(client, userdata, flags, rc):
     client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/#")
@@ -449,7 +449,7 @@ try:
     print(server,port)
     mqtt_client1.connect(server, port,keepalive=5) #connect to broker
 except:
-    time.sleep(10)
+    time.sleep(2)
     print('connection failed')
     exit()
 

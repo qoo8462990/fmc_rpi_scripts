@@ -102,16 +102,17 @@ def server_send_to_client():
             rx_byte = int.from_bytes(ser.read(), byteorder='little', signed=False)
             rx_buffer.append(rx_byte);
 
+            if config['fmu_info']['unix'] == 'unix_udp':
+                client1.sendall(rx_buffer)
+                # print(binascii.hexlify(rx_buffer))
+            else:
+                client1.sendto(rx_buffer, client1_address)
+                # print(binascii.hexlify(rx_buffer))
+            rx_buffer = bytearray()
+
         except serial.SerialException:
             print("serial error")
 
-        if config['fmu_info']['unix'] == 'unix_udp':
-            client1.sendall(rx_buffer)
-            # print(binascii.hexlify(rx_buffer))
-        else:
-            client1.sendto(rx_buffer, client1_address)
-            # print(binascii.hexlify(rx_buffer))
-        rx_buffer = bytearray()
 
 def serial_ethernet_sending():
 
@@ -177,15 +178,30 @@ def serial_wifi_sending():
     grep = "iw wlan0 station dump -v | grep 'signal:'"
     print(grep)
 
+    # create internet status mqtt service
+    usrname = 'avicon'+config['fc_info']['displayserial36']
+    pw = config['fc_info']['coreserial36']
+    mq_client = mqtt.Client(usrname+"_internet_statys")
+    mq_client.username_pw_set(username=usrname,password=pw)
+    mq_client.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+    try:
+        server = config['server']['dronenet']
+        port = config['server'].getint('dronenet-port')
+        print(server,port)
+        mq_client.connect(server, port) #connect to broker
+    except:
+        time.sleep(10)
+        print('connection failed')
+    mq_client.loop_start()
 
     while True:
         time.sleep(1)
         try:
             result = subprocess.Popen(grep, shell=True, stdout=subprocess.PIPE)
             sig = result.stdout.read().decode('utf-8')
-            print(sig)
+            # print(sig)
             Srssi = re.findall(r'\b\d+\b', str(sig))
-            print(Srssi)
+            # print(Srssi)
             rssi = int(Srssi[0])
             temp = base.measure_temp()
             print(rssi,temp)
@@ -198,6 +214,23 @@ def serial_wifi_sending():
                                                     temp)
                         # route internet status to flight control
             ser.write(send_buff)
+
+            send_buff, length = avi.pack_computer_module_status_pkt(component_id,
+                                            config['fmu_info']['version'],
+                                            "avicon avilon 5G dev", # need to change
+                                            config['fmu_info']['IMEI'],
+                                            config['fmu_info']['cellular'],
+                                            temp,
+                                            config['fc_info']['firmwarever'],
+                                            config['fc_info']['bootver'],
+                                            config['fc_info']['coreserial36'],
+                                            config['fc_info']['displayserial36'])
+            mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/data/telemetry/fmu_resp/computer_status", payload=send_buff, qos=0, retain=False)
+            if config['fmu_info']['unix'] == 'unix_udp':
+                client1.sendall(send_buff)
+            else:
+                client1.sendto(send_buff, client1_address)
+
             
         except:
             print('wlan0 error')
