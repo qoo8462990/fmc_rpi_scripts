@@ -1,14 +1,38 @@
 if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     echo "IPv4 is up"
+    video=/dev/video0
+
+    # check which port is v4l2 port 
+    if [ -c "$video" ]; then
+        output=$(v4l2-ctl -d /dev/video0 --list-formats-ext)
+        # echo ${output}
+        if [ $? -eq 0 ]; then
+            echo "v4l2 is video0"
+            video=/dev/video0
+            sed -i '/device:/c\  device: /dev/video0' /home/avilon/camera-app-v4l2/cmd/rb5/config.yaml
+        else
+            echo "v4l2 is not video0"
+            output=$(v4l2-ctl -d /dev/video2 --list-formats-ext)
+            # echo ${output}
+            if [ $? -eq 0 ]; then
+                echo "v4l2 is video2"
+                video=/dev/video2
+                sed -i '/device:/c\  device: /dev/video2' /home/avilon/camera-app-v4l2/cmd/rb5/config.yaml
+            else
+                echo "v4l2 is not video2"
+            fi
+        fi
+    fi
+
     sleep 1
-    video=/dev/video2
     if [ -c "$video" ]; then
         /home/avilon/camera-app-v4l2/cmd/rb5/rb5
     else
-        echo "video2 mount point not exist"
+        echo "video mount point not exist, that is not reasonable!!!!!!!!!!!!"
     fi  
 else
     echo "IPv4 is down"
 fi
+
 
 
