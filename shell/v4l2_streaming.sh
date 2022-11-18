@@ -1,7 +1,15 @@
 if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     echo "IPv4 is up"
-    video=/dev/video0
 
+    video=/dev/video2
+    if [ -c "$video" ]; then
+        echo "some v4l2 may exist"
+    else
+        echo "no camera is there"
+        exit
+    fi  
+
+    video=/dev/video0
     # check which port is v4l2 port 
     if [ -c "$video" ]; then
         output=$(v4l2-ctl -d /dev/video0 --list-formats-ext)
@@ -33,6 +41,4 @@ if ping -q -c 1 -W 1 www.google.com >/dev/null; then
 else
     echo "IPv4 is down"
 fi
-
-
 

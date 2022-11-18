@@ -6,4 +6,5 @@ fi
 
 ifconfig wwan0 down; 
 echo Y > /sys/class/net/wwan0/qmi/raw_ip && /home/avilon/quectel-CM/quectel-CM -s internet
+echo -e "nameserver 8.8.8.8" >> /etc/resolv.conf
 
