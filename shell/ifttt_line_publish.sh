@@ -11,6 +11,8 @@ if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     if mount | grep /sdcard > /dev/null; then
         echo "SD Card is mount"
         echo "Take a RGB Picture"
+        curl localhost:11112/gst/snapshot-geotag\?lat\=$3\&lng\=$4\&alt\=$5\&heading\=$6\&roll\=$7\&pitch\=$8\&timestamp\=1
+        OUTPUT2=$(ls -Art /sdcard/photo/ | tail -n 1)
         curl localhost:11111/gst/snapshot-geotag\?lat\=$3\&lng\=$4\&alt\=$5\&heading\=$6\&roll\=$7\&pitch\=$8\&timestamp\=1
         ls -Art /sdcard/photo/ | tail -n 1
 
@@ -29,6 +31,10 @@ if ping -q -c 1 -W 1 www.google.com >/dev/null; then
         cp /sdcard/photo/${OUTPUT} /sdcard/publish
         cp /sdcard/photo/${OUTPUT} /sdcard/publish/tmp
         rm /sdcard/photo/${OUTPUT} 
+
+        cp /sdcard/photo/${OUTPUT2} /sdcard/publish
+        cp /sdcard/photo/${OUTPUT2} /sdcard/publish/tmp
+        rm /sdcard/photo/${OUTPUT2} 
 
         sleep 1
         echo "Compress picture to 1M"
