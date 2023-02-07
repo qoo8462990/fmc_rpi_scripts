@@ -19,13 +19,13 @@ sudo chmod 644 /lib/systemd/system/fmu_control.service
 sudo systemctl daemon-reload
 sudo systemctl start fmu_control.service
 sudo systemctl enable fmu_control.service
-echo "depply avicon_upgrade..."
-sudo systemctl stop avicon_upgrade.service
-sudo cp ./avicon_upgrade.service /lib/systemd/system/avicon_upgrade.service
-sudo chmod 644 /lib/systemd/system/avicon_upgrade.service
+echo "depply upgrade..."
+sudo systemctl stop upgrade.service
+sudo cp ./upgrade.service /lib/systemd/system/upgrade.service
+sudo chmod 644 /lib/systemd/system/upgrade.service
 sudo systemctl daemon-reload
-# sudo systemctl start avicon_upgrade.service
-sudo systemctl enable avicon_upgrade.service
+sudo systemctl start upgrade.service
+sudo systemctl enable upgrade.service
 # echo "depply serial_port..."
 # sudo systemctl stop serial_port.service
 # sudo cp ./serial_port.service /lib/systemd/system/serial_port.service

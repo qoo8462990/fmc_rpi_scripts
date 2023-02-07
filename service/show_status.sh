@@ -9,3 +9,4 @@ sudo systemctl status fmu_control.service
 # sudo systemctl status ntrip_client.service
 sudo systemctl status qmmf_streaming.service
 sudo systemctl status v4l2_streaming.service
+sudo systemctl status upgrade.service

@@ -1,201 +1,127 @@
-import binascii
-import crcmod
-import serial
-import sys
+import paho.mqtt.client as mqtt
 import time
-from pathlib import Path
+import binascii
+import urllib.request
 import os
-from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
-from cryptography.hazmat.backends import default_backend
-from avilink_lib import avilink
-import pyrebase
-import argparse
+import configuration
+import sys
+import pytz
+import datetime
+import socket
+import crcmod
+import avilink
+import serial
+import base
+from struct import *
+import atexit
+from numpy import base_repr
+import subprocess
+import ast
+import json
+import configparser
+import io
+import shutil
+from pathlib import Path
+config = configparser.ConfigParser()
+config.read('/home/avilon/fmc_rpi_scripts/config.ini')
+config['server']['dronenet']
 
+packet = avilink.AviLinkPacket()
+avi = avilink.Monitor()
 
-os.system('sudo systemctl restart avicon_upgrade.service')
+def on_unsubscribe(client, userdata, mid, granted_qos):
+    print("unsubcribe : ", client,userdata,mid,granted_qos)
+    # os.system('sudo systemctl start webrtc_streaming.service')  
 
-parser = argparse.ArgumentParser()
-parser.add_argument('-t', type=str,required=True)
-parser.add_argument('-f', type=str,required=True)
-args = parser.parse_args()
-print(args.t,args.f)
-# from firebase import firebase
-config = {
-    "apiKey": "AIzaSyBt2_wO12IXol5bVhjWPbUbrJ7eL01QHoU",
-    "authDomain": "even-archway-228107.firebaseapp.com",
-    "databaseURL": "https://even-archway-228107.firebaseio.com",
-    "projectId": "even-archway-228107",
-    "storageBucket": "even-archway-228107.appspot.com",
-    "messagingSenderId": "103611492618",
-    "appId": "1:1036114926186:web:b153584a43fa32930a4813"
-}
+def on_subscribe(client, userdata, mid, granted_qos):
+    print("subcribe : ", client,userdata,mid,granted_qos)
+    # os.system('sudo systemctl start webrtc_streaming.service')    
 
-p = '/home/avilon/fmc_rpi_scripts/'+args.f
+def on_message(client, userdata, message):
 
-file_path = Path() / p  # or Path('./doc.txt')
-if os.path.exists(file_path):
-	os.remove(file_path)
+    topic_sub = str(message.topic)
+    topic_info = topic_sub.split('/', 10)
 
-firebase = pyrebase.initialize_app(config)
-storage = firebase.storage()
-download = "/bin/"+args.f
-# storage.child(download).download(filename="20230204_test.bin", path=os.path.basename(download))
-storage.child(download).download("/home/avilon/fmc_rpi_scripts/"+args.f,os.path.basename(download))
+    server_topic = '/'.join([topic_info[0], topic_info[1], topic_info[2]])
+    # print('MQTT: ' , topic_sub,binascii.hexlify(message.payload))
 
-time.sleep(3)
-os.system('sudo systemctl stop mqtt_avicon.service')
-# exit()
-crc32_func = crcmod.mkCrcFun(0x104c11db7, initCrc=0xFFFFFFFF, xorOut=0, rev=False)
-verbose = True
-def crc32_padding(data):
+    if server_topic == 'Security/system_info/time':
+        client.server_latency = base.get_utc_time()-int(message.payload)
+        client.server_alive = True
 
-	if len(data)%4 == 0 :
-		return data
-	elif len(data)%4 == 1:
-		return data+bytearray(b'\x00\x00\x00')
-	elif len(data)%4 == 2:
-		return data+bytearray(b'\x00\x00')
-	elif len(data)%4 == 3:
-		return data+bytearray(b'\x00')
-	else:
-		print("error!")
-		return data
+        # print('Server Time: ', int(message.payload) , 'Client Time: ',base.get_utc_time(), 'Latency: ', client.server_latency)
+        return
+    
+   
+    # FMU Commander
+    if message.topic == 'Security/mqtt_server/'+mqtt_username+'/avilink/fmu_cmd/upgrade':
+        print('MQTT: ' , message.payload)
+        payload = message.payload.decode('utf-8')
+        payload_info = json.loads(payload)
+		
+        pkg_type = payload_info["pkg_type"]
+        pkg_id = payload_info["pkg_id"]
 
-def padding_2048(data):
+        if pkg_id == 'aviconUpgrade':
+            timestamp = payload_info["timestamp"]
+            upgrade_port = payload_info["upgrade_port"]
+            upgrade_file = payload_info["upgrade_file"]
 
-	remaining_bytes = 2048 - len(data)%2048
-	return data + bytearray(remaining_bytes)
+            cmd = '/home/avilon/fmc_rpi_scripts/.pyenv/bin/python /home/avilon/fmc_rpi_scripts/avicon_upgrade.py -t '+ upgrade_port +' -f ' +upgrade_file
+            print(cmd)
+            os.system(cmd)
 
+def on_disconnect(client, userdata, rc):
+    print("disconnecting reason  "  +str(rc))
+def on_connect(client, userdata, flags, rc):
+    client.subscribe("Security/system_info/time")
+    client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/upgrade/#")
 
-am = avilink.Monitor() 
-avilink_pkt = avilink.AviLinkPacket()
-is_receiving = False
-idx = 0
-buffer= bytearray()
-decode_data = bytearray()
-data_ready = False
+mqtt_username = 'avicon'+config['fc_info']['displaySerial36']
+pw = config['fc_info']['coreSerial36']
 
-
-program_start_time = time.time()
-
-
-if os.path.exists(file_path):
-	print("Download Upgrade File Success.")
-else:
-	print("Download Upgrade File Failed.")
-	os.system('sudo systemctl start mqtt_avicon.service')	
-	exit()
-
-if os.path.exists('/dev/'+args.t):
-	print("TTL Success.")
-else:
-	print("TTL Failed.")
-	os.system('sudo systemctl start mqtt_avicon.service')	
-	exit()
-
-
-file_crc =0
-file_size = file_path.stat().st_size
+# start mqtt service
+mqtt_client1 = mqtt.Client(mqtt_username+"_avicon_upgrade")
+mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
+mqtt_client1.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+mqtt_client1.on_message = on_message
+mqtt_client1.on_connect = on_connect
+mqtt_client1.on_disconnect = on_disconnect
+mqtt_client1.on_subscribe = on_subscribe
+mqtt_client1.on_unsubscribe = on_unsubscribe
 try:
-	with open(p, 'rb') as f:
-		file_crc = crc32_func(crc32_padding(f.read()))
-		if verbose == True:
-			print ("filecrc",file_crc)
-except FileNotFoundError:
-	os.system('sudo systemctl start mqtt_avicon.service')
-	exit()
+    server = config['server']['dronenet']
+    port = config['server'].getint('dronenet-port')
+    print(server,port)
+    mqtt_client1.connect(server, port) #connect to broker
+except:
+    time.sleep(10)
+    exit()
+    print('connection failed')
+
+mqtt_client1.loop_start()
+mqtt_client1.server_alive = True
+mqtt_client1.server_latency = 0 
+mqtt_client1.tic = 0
+mqtt_client1.toc = 0 
+
+mqtt_client1.num_of_bytes = 0
+mqtt_client1.rx_buffer = bytearray()
+
+mqtt_client1.tic = base.get_utc_time()
+print('Starting rounting fcu -> server')
+
+def runtime(client):
+
+    while True:
+        time.sleep(1)
+        # print(mqtt_username)            
+        client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/upgrade", payload="1234444", qos=0, retain=False)
+
+runtime(mqtt_client1)
 
 
-if verbose == True:
-	print("encrypted_firmware plus iv:",  file_size)
-	print("file_path:",file_path,"file_size:",file_size,"seq_num",file_size//2048)
-init_packet,length = am.pack_firmware_transfer_init(avilink.AVILINK_COMPONENT_ID_APP,file_size,file_crc)
-if verbose == True:
-	print("firmware_transfer_init: ",init_packet)
 
 
+                        
 
-
-with serial.Serial('/dev/'+args.t, 460800) as ser:
-	ser.write(init_packet)
-	num_of_packets = file_size//2048;
-	if verbose == True:
-		print("num_of_packets:",num_of_packets)
-	f = open(file_path, 'rb') 
-	encrypted_f = open(file_path, 'rb') 
-	send_buff,length = am.pack_firmware_update_request(avilink.AVILINK_COMPONENT_ID_APP,0x55)
-	ser.write(send_buff)
-	start_time = time.time()
-	is_recving_ack=False
-	while is_recving_ack !=True:
-		bs = ser.read(ser.in_waiting)
-		for b in bs:
-			if am.decode(avilink_pkt, b) == True:
-				print("pkt op:",avilink_pkt.op," avilink_pkt.id ",avilink_pkt.id )
-				if avilink_pkt.op == avilink.AVILINK_OPERATION_RESPONSE:
-					if avilink_pkt.id == avilink.AVILINK_RES_FW_UPDATE_ID:
-						response_status, seq_id,dummy = am.decode_response_firmware_status(avilink_pkt) 
-						print("response_status",response_status)			
-						if seq_id == 0  and response_status == 0:
-							if verbose == True:
-								print("got ack!")
-								is_recving_ack =True
-				elif avilink_pkt.op == avilink.AVILINK_OPERATION_BROADCAST:
-					if avilink_pkt.id == avilink.AVILINK_HEARTBEAT_ID:	
-						print("got heartbeat")
-
-		if (time.time() - start_time ) >0.1:
-			ser.write(init_packet)
-			start_time = time.time()
-			if verbose == True:
-				print("debug: retrying init packet...")
-		
-		
-
-				
-
-	print("start transfering...")
-	curr_seq_idx = 0
-
-	while (curr_seq_idx+1) <num_of_packets:
-
-
-		print("[{0:.2f}%]".format(curr_seq_idx/num_of_packets *100), end="\r")
-		
-
-		bs = ser.read(ser.in_waiting)
-		for b in bs:
-			if am.decode(avilink_pkt, b) == True:
-				if avilink_pkt.op == avilink.AVILINK_OPERATION_RESPONSE:
-					if avilink_pkt.id == avilink.AVILINK_RES_FW_UPDATE_ID:
-						response_status, seq_id,dummy = am.decode_response_firmware_status(avilink_pkt) 
-						ack	= response_status 
-						curr_seq_idx = seq_id
-						if verbose == True:
-							print("ack:",ack," seq_id:",seq_id,"num of pkts",num_of_packets)
-						if response_status == 0 or response_status == 5  or response_status==4:
-							encrypted_f.seek(seq_id*2048)
-							raw_slice =encrypted_f.read(2048)
-							payload, length = am.pack_firmware_transfer_payload(avilink.AVILINK_COMPONENT_ID_APP, seq_id,raw_slice)
-							ser.write(payload)
-
-
-							
-				
-
-	print("[100%]")
-	print("Flashing time consumption:",time.time()-program_start_time,"s")
-	f.close()
-	encrypted_f.close()			
-	
-	os.system('sudo systemctl start mqtt_avicon.service')	
-	exit()
-	while True:
-		bs = ser.read(ser.in_waiting)
-		for b in bs:
-			if am.decode(avilink_pkt, b) == True:
-				if avilink_pkt.op == avilink.AVILINK_OPERATION_RESPONSE:
-					if avilink_pkt.id == avilink.AVILINK_RES_FW_UPDATE_ID:
-						response_status, seq_id, dummy = am.decode_response_firmware_status(avilink_pkt) 
-						if verbose == True:
-							print("ack:",ack," seq_id:",seq_id)		

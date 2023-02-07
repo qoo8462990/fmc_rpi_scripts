@@ -306,45 +306,7 @@ with serial.Serial('/dev/ttyUSB0', 460800) as ser:
 
 
 
-# start internal commmunication service
-if config['fmu_info']['unix'] == 'unix_udp':
-    #create mqtt avicon udp rx
-    server_address = '/home/avilon/fmc_rpi_scripts/configuration/mqtt_avicon_server'
-    # Make sure the socket does not already exist
-    try:
-        os.unlink(server_address)
-    except OSError:
-        if os.path.exists(server_address):
-            raise
-    
-    sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-    sock.bind(server_address)
-    
-    time.sleep(1)
-    
-    #create mqtt avicon tx to serial port
-    udp_client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
-    udp_client1_address = '/home/avilon/fmc_rpi_scripts/configuration/serial_server'
-    try:
-        udp_client1.connect(udp_client1_address)
-    except socket.error as msg:
-        print(msg)
-        sys.exit(1)
-    print('connecting to {}'.format(udp_client1_address))
-else:
-    #create internal internet udp socket
-    serial_port_addr = 10000
-    mqtt_avicon_addr = 10001
-    avision_addr = 10002
-    #CREATE MQTT AVICON SERVICE RX
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    server_address = ('localhost', mqtt_avicon_addr)
-    sock.bind(server_address)
-    
-    #CREATE MQTT AVICON TO SERIAL PORT TX
-    udp_client1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    udp_client1_address = ('localhost', serial_port_addr)
+
 
 config['fc_info']['displaySerial36'] = base.base36encode(display_id_int)
 if config['fmu_info'].getint('telemetry_code') > 3:
@@ -394,6 +356,47 @@ base.replace_line('/home/avilon/fmc_rpi_scripts/configuration/configuration', 30
 base.replace_line('/home/avilon/fmc_rpi_scripts/configuration/configuration', 31, firmware_ver_str+"\n")
 base.replace_line('/home/avilon/fmc_rpi_scripts/configuration/configuration', 32, boot_ver_str+"\n")
 
+
+# start internal commmunication service
+if config['fmu_info']['unix'] == 'unix_udp':
+    #create mqtt avicon udp rx
+    server_address = '/home/avilon/fmc_rpi_scripts/configuration/mqtt_avicon_server'
+    # Make sure the socket does not already exist
+    try:
+        os.unlink(server_address)
+    except OSError:
+        if os.path.exists(server_address):
+            raise
+    
+    sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+    sock.bind(server_address)
+    
+    time.sleep(1)
+    
+    #create mqtt avicon tx to serial port
+    udp_client1 = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+    udp_client1_address = '/home/avilon/fmc_rpi_scripts/configuration/serial_server'
+    try:
+        udp_client1.connect(udp_client1_address)
+    except socket.error as msg:
+        print(msg)
+        sys.exit(1)
+    print('connecting to {}'.format(udp_client1_address))
+else:
+    #create internal internet udp socket
+    serial_port_addr = 10000
+    mqtt_avicon_addr = 10001
+    avision_addr = 10002
+    #CREATE MQTT AVICON SERVICE RX
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    server_address = ('localhost', mqtt_avicon_addr)
+    sock.bind(server_address)
+    
+    #CREATE MQTT AVICON TO SERIAL PORT TX
+    udp_client1 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    udp_client1_address = ('localhost', serial_port_addr)
+    
 uav_type = 0
 if uav_type == 0 or uav_type == 1: # heli and drone series
    mqtt_username = 'avicon'+base.base36encode(display_id_int)

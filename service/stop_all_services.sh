@@ -10,6 +10,7 @@ sudo systemctl stop fmu_control.service
 # sudo systemctl stop rtk_rover_correction.service
 sudo systemctl stop qmmf_streaming.service
 sudo systemctl stop v4l2_streaming.service
+sudo systemctl stop upgrade.service
 
 sudo systemctl disable 4g_online.service
 sudo systemctl disable mqtt_avicon.service
@@ -23,3 +24,4 @@ sudo systemctl disable fmu_control.service
 # sudo systemctl stop rtk_rover_correction.service
 sudo systemctl disable qmmf_streaming.service
 sudo systemctl disable v4l2_streaming.service
+sudo systemctl disable upgrade.service

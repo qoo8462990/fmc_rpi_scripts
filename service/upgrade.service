@@ -1,0 +1,13 @@
+[Unit]
+Description=upgrade service
+After=4g_online.service
+[Service]
+User=root
+Type=idle
+ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/shell/upgrade.sh"
+Restart=always
+RestartSec=3s
+[Install]
+WantedBy=multi-user.target
+
+
