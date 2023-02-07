@@ -47,3 +47,15 @@ cd /home/avilon/fmc_rpi_script/service
 // show status
 ./show_status.sh
 ```
+
+
+## Upgrade avicon manually
+Need 2 terminal and run at the same time
+```
+cd /home/avilon/fmc_rpi_script/
+make
+
+-t -> which ttyUSB is telemtry
+-f -> upgrade filename, please check with app upgrade list
+
+/home/avilon/fmc_rpi_scripts/.pyenv/bin/python /home/avilon/fmc_rpi_scripts/upgrade.py -t ttyUSB0 -f example.bin
