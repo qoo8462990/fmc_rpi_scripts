@@ -7,7 +7,7 @@ if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     # systemctl stop v4l2_streaming.service
     systemctl stop fmu_control.service
 
-    systemctl start upgrade.service
+    systemctl restart upgrade.service
     # /home/avilon/fmc_rpi_scripts/.pyenv/bin/python3 /home/avilon/fmc_rpi_scripts/mqtt_avicon_server.py &
     # /home/avilon/fmc_rpi_scripts/.pyenv/bin/python3 /home/avilon/fmc_rpi_scripts/serial_port_server.py &
 
