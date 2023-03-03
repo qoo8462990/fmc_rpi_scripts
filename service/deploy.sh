@@ -12,13 +12,13 @@ sudo chmod 644 /lib/systemd/system/mqtt_avicon.service
 sudo systemctl daemon-reload
 sudo systemctl start mqtt_avicon.service
 sudo systemctl enable mqtt_avicon.service
-echo "depply fmu_control..."
-sudo systemctl stop fmu_control.service
-sudo cp ./fmu_control.service /lib/systemd/system/fmu_control.service
-sudo chmod 644 /lib/systemd/system/fmu_control.service
-sudo systemctl daemon-reload
-sudo systemctl start fmu_control.service
-sudo systemctl enable fmu_control.service
+# echo "depply fmu_control..."
+# sudo systemctl stop fmu_control.service
+# sudo cp ./fmu_control.service /lib/systemd/system/fmu_control.service
+# sudo chmod 644 /lib/systemd/system/fmu_control.service
+# sudo systemctl daemon-reload
+# sudo systemctl start fmu_control.service
+# sudo systemctl enable fmu_control.service
 echo "depply upgrade..."
 sudo systemctl stop upgrade.service
 sudo cp ./upgrade.service /lib/systemd/system/upgrade.service
@@ -91,7 +91,8 @@ sudo systemctl enable v4l2_streaming.service
 # sudo cp ./rtk_rover_correction.service /lib/systemd/system/rtk_rover_correction.service
 # sudo chmod 644 /lib/systemd/system/rtk_rover_correction.service
 # sudo systemctl daemon-reload
-# sudo systemctl stop rtk_rover_correction.service
+# # start for test
+# sudo systemctl start rtk_rover_correction.service
 # sudo systemctl enable rtk_rover_correction.service
 
 # echo "depply ntrip_client..."
