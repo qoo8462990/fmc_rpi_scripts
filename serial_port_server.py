@@ -77,7 +77,7 @@ else:
 while True:
     try:
         print("trying to open serial port..")
-        ser = serial.Serial(port = '/dev/ttyUSB0', baudrate = 460800, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+        ser = serial.Serial(port = '/dev/FT_PORTC', baudrate = 460800, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
         break;
     except serial.SerialException:
         print("retrying...")
@@ -225,7 +225,7 @@ def serial_wifi_sending():
                                             config['fc_info']['bootver'],
                                             config['fc_info']['coreserial36'],
                                             config['fc_info']['displayserial36'])
-            mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/data/telemetry/fmu_resp/computer_status", payload=send_buff, qos=0, retain=False)
+            mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/fmu_resp/computer_status", payload=send_buff, qos=0, retain=False)
             if config['fmu_info']['unix'] == 'unix_udp':
                 client1.sendall(send_buff)
             else:
@@ -325,7 +325,7 @@ def serial_4g_receive():
 
             temp = base.measure_temp()
 
-            mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/data/telemetry/fmu_resp/internet_status", payload=at_command.encode('utf-8'), qos=0, retain=False)
+            mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/fmu_resp/internet_status", payload=at_command.encode('utf-8'), qos=0, retain=False)
 
             if at_command_info[0] == '+CSQ':
                 csq_value = at_command_info[1].split(",")
@@ -343,7 +343,7 @@ def serial_4g_receive():
                                             config['fc_info']['bootver'],
                                             config['fc_info']['coreserial36'],
                                             config['fc_info']['displayserial36'])
-                mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/data/telemetry/fmu_resp/computer_status", payload=send_buff, qos=0, retain=False)
+                mq_client.publish(topic="Security/"+usrname+"/mqtt_server/avilink/fmu_resp/computer_status", payload=send_buff, qos=0, retain=False)
                 if config['fmu_info']['unix'] == 'unix_udp':
                     client1.sendall(send_buff)
                 else:
@@ -677,7 +677,7 @@ if config['internet']['type'] == 'wwan':
     for i in range(4,5):
         try:
             
-            check_usb_name = '/dev/ttyUSB'+str(i)
+            check_usb_name = '/dev/QUECTEL_AT'
             print("trying to open 4G ", check_usb_name)
             if os.path.exists(check_usb_name):
                 serial_usb = serial.Serial(

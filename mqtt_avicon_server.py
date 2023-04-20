@@ -230,7 +230,7 @@ def on_message(client, userdata, message):
 # os.system('sudo systemctl restart  serial_port.service')
 # time.sleep(2)
 
-with serial.Serial('/dev/ttyUSB0', 460800) as ser:
+with serial.Serial('/dev/FT_PORTC', 460800) as ser:
 
     got_heartbeat = False
     while not got_heartbeat:

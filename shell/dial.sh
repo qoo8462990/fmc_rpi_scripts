@@ -7,5 +7,10 @@ fi
 echo -e "\nnameserver 8.8.8.8" >> /etc/resolv.conf
 
 ifconfig wwan0 down; 
-echo Y > /sys/class/net/wwan0/qmi/raw_ip && /home/avilon/quectel-CM/quectel-CM -s internet
 
+raw_ip=/sys/class/net/wwan0/qmi/raw_ip
+if [ -c "$raw_ip" ]; then
+    echo Y > /sys/class/net/wwan0/qmi/raw_ip
+fi
+
+/home/avilon/quectel-CM/quectel-CM -s internet
