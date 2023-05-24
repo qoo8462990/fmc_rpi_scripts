@@ -1,0 +1,149 @@
+import paho.mqtt.client as mqtt
+import time
+import binascii
+import urllib.request
+import os
+import sys
+import pytz
+import datetime
+import socket
+import crcmod
+import avilink
+import serial
+import base
+from struct import *
+import atexit
+from numpy import base_repr
+import subprocess
+import ast
+import json
+import configparser
+import io
+
+config = configparser.ConfigParser()
+config.read('/home/avilon/fmc_rpi_scripts/config.ini')
+config['server']['dronenet']
+
+packet = avilink.AviLinkPacket()
+avi = avilink.Monitor()
+
+packet_mq = avilink.AviLinkPacket()
+avi_mq = avilink.Monitor()
+
+with serial.Serial('/dev/FT_PORTC', 460800) as ser:
+
+    got_heartbeat = False
+    while not got_heartbeat:
+
+        bs = ser.read(ser.in_waiting)
+        for b in bs:
+            if avi.decode(packet, b) == True:
+                if packet.op == avilink.AVILINK_OPERATION_BROADCAST:
+                    if packet.id == avilink.AVILINK_HEARTBEAT_PKT_ID:
+                        print("got heartbeat")
+
+                        system_time, state,  error, uav_type= avi.decode_heartbeat(packet) 
+
+                        print("heartbeat state:",system_time, state,  error, uav_type)
+                        got_heartbeat = True
+
+    param_id = 0
+    param_type = 4
+    ack = 0
+    _payload,length = avi.pack_cmd_request_fc_ver_and_id(avilink.AVILINK_COMPONENT_ID_APP, 1 )
+    print(_payload)
+    ser.write(_payload)
+    start_time = 0
+
+    got_fc_ver_resp = False
+    while not got_fc_ver_resp :
+
+        if (time.time() - start_time ) >0.05:
+            start_time = time.time()
+            ser.write(_payload)
+            print("resending...")
+
+        bs = ser.read(ser.in_waiting)
+        for b in bs:
+            if avi.decode(packet, b) == True:
+                # print("got it",packet)
+                if packet.op == avilink.AVILINK_OPERATION_RESPONSE:
+                    
+                    if packet.id == avilink.AVILINK_CMD_REQUEST_FC_VER_AND_ID:
+                        print("got fc version")
+                        firmware_ver = []
+                        core_id = []
+                        display_id = []
+                        ack,firmware_ver,boot_ver,core_id,display_id= avi.decode_resp_request_fc_ver_and_id(packet) 
+                        print("ack:", ack)
+                        print("firmware_ver:",firmware_ver )
+                        print("boot ver:",boot_ver)
+                        print("core_id:", binascii.hexlify(core_id) )
+                        print("display_id:",binascii.hexlify(display_id) )
+                        
+                        try:
+                            firmware_ver_str  = firmware_ver.decode('utf-8')
+                            boot_ver_str  = boot_ver.decode('utf-8')
+                            print("firmware_ver:",firmware_ver_str )
+                            print("boot ver:",boot_ver_str)
+                        except:
+                            firmware_ver_str  = "bootloader"
+                            boot_ver_str  = "bootloader"
+                        
+                        display_id_int  = int.from_bytes( display_id, byteorder='little', signed=False )
+                        core_id_int  = int.from_bytes( core_id, byteorder='little', signed=False )
+                        print("order is LSB")
+                        print("core id(hex):", hex(core_id_int),"len:",len(core_id))
+                        print("core id(base10):", core_id_int)
+                        print("core id(base36):", base.base36encode(core_id_int))
+                        print("core id(base36 numpy)", base_repr(core_id_int, 36))
+                        print("display id(hex):", hex(display_id_int),"len:",len(display_id))
+                        print("display id(base10):", display_id_int)
+                        print("display id(base36):", base.base36encode(display_id_int))
+                        print("display id(numpy base36):", base_repr(display_id_int, 36))
+
+                        got_fc_ver_resp = True
+
+
+
+
+
+config['fc_info']['displaySerial36'] = base.base36encode(display_id_int)
+if config['fmu_info'].getint('telemetry_code') > 3:
+    config['fc_info']['displaySerial10'] = str(int(display_id_int/100000))
+else:
+    config['fc_info']['displaySerial10'] = str(int(display_id_int))
+config['fc_info']['coreSerial36'] = base.base36encode(core_id_int)
+config['fc_info']['coreSerial10'] =  str(core_id_int)
+config['fc_info']['firmwareVer'] = firmware_ver_str
+config['fc_info']['bootVer'] = boot_ver_str
+# overwrite the fcu info
+
+with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
+    config.write(configfile)
+
+qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config.yaml'
+base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(qmmf_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
+base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
+base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+base.replace_line(v4l2_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
+base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+v4l2_streaming_path = '/home/avilon/camera-app-itl612/cmd/rb5/config.yaml'
+base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+base.replace_line(v4l2_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
+base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+
+
+                        
+    

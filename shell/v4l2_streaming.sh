@@ -1,6 +1,12 @@
 if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     echo "IPv4 is up"
 
+    video=/dev/iTL612
+    if [ -c "$video" ]; then
+        echo "iTL612 detected"
+        /home/avilon/camera-app-itl612/cmd/rb5/rb5
+    fi  
+
     video=/dev/video2
     if [ -c "$video" ]; then
         echo "some v4l2 may exist"
