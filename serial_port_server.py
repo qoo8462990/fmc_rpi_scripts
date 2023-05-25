@@ -77,7 +77,7 @@ else:
 while True:
     try:
         print("trying to open serial port..")
-        ser = serial.Serial(port = '/dev/FT_PORTC', baudrate = 460800, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+        ser = serial.Serial(port = config['fmu_info']['avicon_port'], baudrate = 460800, bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
         break;
     except serial.SerialException:
         print("retrying...")
@@ -207,11 +207,11 @@ def serial_wifi_sending():
             print(rssi,temp)
 
             send_buff, length = avi.pack_internet_info_pkt(component_id,
-                                                    base.convertIpToInt(ip),
-                                                    0,
-                                                    rssi,
-                                                    0,
-                                                    temp)
+                                                    base.convertIpToInt(ip),  # uint32 ip
+                                                    0,                        # type = 0 is wifi mode
+                                                    rssi,                     # wifi rssi
+                                                    0,                        # reserved
+                                                    temp)                     # fmu temperature  
                         # route internet status to flight control
             ser.write(send_buff)
 

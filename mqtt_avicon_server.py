@@ -230,7 +230,7 @@ def on_message(client, userdata, message):
 # os.system('sudo systemctl restart  serial_port.service')
 # time.sleep(2)
 
-with serial.Serial('/dev/FT_PORTC', 460800) as ser:
+with serial.Serial(config['fmu_info']['avicon_port'], 460800) as ser:
 
     got_heartbeat = False
     while not got_heartbeat:
@@ -330,6 +330,13 @@ base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['display
 base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
 base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
+base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+base.replace_line(v4l2_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
+base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+itl612_streaming_path = '/home/avilon/camera-app-itl612/cmd/rb5/config.yaml'
 base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
 base.replace_line(v4l2_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
 base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
