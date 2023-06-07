@@ -116,7 +116,7 @@ def runtime(client):
     while True:
         time.sleep(1)
         # print(mqtt_username)            
-        client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/upgrade", payload="1234444", qos=0, retain=False)
+        # client.publish(topic="Security/"+mqtt_username+"/mqtt_server/avilink/fmu_resp/upgrade", payload="1234444", qos=0, retain=False)
 
 runtime(mqtt_client1)
 

@@ -30,7 +30,7 @@ avi = avilink.Monitor()
 packet_mq = avilink.AviLinkPacket()
 avi_mq = avilink.Monitor()
 
-with serial.Serial('/dev/FT_PORTC', 460800) as ser:
+with serial.Serial(config['fmu_info']['avicon_port'], 460800) as ser:
 
     got_heartbeat = False
     while not got_heartbeat:
