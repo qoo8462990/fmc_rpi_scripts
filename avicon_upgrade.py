@@ -40,7 +40,7 @@ firebase = pyrebase.initialize_app(config)
 storage = firebase.storage()
 download = "/bin/"+args.f
 # storage.child(download).download(filename="20230204_test.bin", path=os.path.basename(download))
-storage.child(download).download("/home/avilon/fmc_rpi_scripts/"+args.f,os.path.basename(download))
+storage.child(download).download(filename="/home/avilon/fmc_rpi_scripts/"+args.f,path=os.path.basename(download))
 os.system('sudo systemctl stop mqtt_avicon.service')
 time.sleep(3)
 # exit()
