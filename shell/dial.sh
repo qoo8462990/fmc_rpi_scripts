@@ -3,9 +3,14 @@
 # else
 #     echo "IPv4 is down, run dialing"
 # fi
+echo 1bc7 1060 > /sys/bus/usb-serial/drivers/option1/new_id
+echo 1bc7 1061 > /sys/bus/usb-serial/drivers/option1/new_id
+echo 1bc7 1062 > /sys/bus/usb-serial/drivers/option1/new_id
+echo 1bc7 1063 > /sys/bus/usb-serial/drivers/option1/new_id
 
 module=/dev/QUECTEL_AT
-if [ -c "$module" ]; then
+module2=/dev/TELIT_DIAG3
+if [ -c "$module" ] || [ -c "$module2" ]; then
     echo "QUECTEL Device detected"
     echo -e "\nnameserver 8.8.8.8" >> /etc/resolv.conf
 
@@ -17,4 +22,4 @@ if [ -c "$module" ]; then
     fi
 
     /home/avilon/quectel-CM/quectel-CM -s internet
-fi  
+fi

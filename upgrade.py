@@ -84,6 +84,8 @@ pw = config['fc_info']['coreSerial36']
 mqtt_client1 = mqtt.Client(mqtt_username+"_avicon_upgrade")
 mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
 mqtt_client1.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+# mqtt_client1.tls_set(ca_certs='/home/avilon/server.crt')
+# mqtt_client1.tls_insecure_set(True)
 mqtt_client1.on_message = on_message
 mqtt_client1.on_connect = on_connect
 mqtt_client1.on_disconnect = on_disconnect
