@@ -1,0 +1,15 @@
+[Unit]
+Description=vio mission service
+After=4g_online.service
+[Service]
+User=root
+Type=idle
+ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/.pyenv/bin/python /home/avilon/fmc_rpi_scripts/vio_mission.py"
+Restart=always
+RestartSec=3s
+[Install]
+WantedBy=multi-user.target
+
+
+
+

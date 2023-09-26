@@ -25,64 +25,147 @@ from pathlib import Path
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
 def get_Host_name_IP():
-    f=open('/home/avilon_server/dronenet/configuration')
-    lines=f.readlines()
-    _device_name = lines[0].split('\n')
-    _broker_address = lines[1].split('\n')
-    return _broker_address[0]
+		f=open('/home/avilon_server/dronenet/configuration')
+		lines=f.readlines()
+		_device_name = lines[0].split('\n')
+		_broker_address = lines[1].split('\n')
+		return _broker_address[0]
 def get_utc_time():
-    return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
+		return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 ######################################################################################
 def on_connect(client, userdata, flags, rc):
-    if rc == 0:
-        #print("MQTT connect OK")
-        try:
-            client.subscribe("Security/mqtt_server/+/avilink/fmu_cmd/vio_mission_upload")
-        except Exception as e:
-            print(e)
-    else:
-                print("MQTT connected fail\n")
+		if rc == 0: 
+				try:
+    					client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_upload")
+    					client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_select")
+    					print(mqtt_username)
+				except Exception as e:
+						print(e)
+		else:
+				print("MQTT connected fail\n")
 def on_message(client, userdata, message):
-    try:
-        topic = str(message.topic)
-        print('MQTT: ' ,message.topic)
-        topicArray = topic.split('/')
-        droneSN = topicArray[2]
-        if topicArray[3] == 'avilink' and topicArray[4] == 'fmu_cmd' and topicArray[5] == 'vio_mission_upload' :
-            payload = message.payload.decode('utf-8')
-            payload_info = json.loads(payload)
-            pkg_type = payload_info["pkg_type"]
-            pkg_id = payload_info["pkg_id"]
-            flightPath = payload_info["flightPath"]
-            delayTime = payload_info["delay_time"]
-            if pkg_type == 'cmd' and pkg_id == 'vioUploadMission':
-                print('flightPath :',flightPath)
-                print('delayTime: ',delayTime)
-                # cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_mission.sh ' + str(flightPath)
-                cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_mission.sh 1mtakeoff' 
-                print(cmd)
-                os.system(cmd)
-                #do action here  ...
-                #successful ack = 1, failed ack = 0;
-                ack = 1
-                respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"flightPath":flightPath,"delay_time":delayTime,"ack":ack}
-                print(respJson)
-                respPayload = json.dumps(respJson)
-                resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_upload" % droneSN
-                print(resTopic,"\n")
-                client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
-                # call function for vio publish here
-    except Exception as e:
-        ack = 0
-        respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"flightPath":flightPath,"delay_time":delayTime,"ack":ack}
-        print(respJson)
-        respPayload = json.dumps(respJson)
-        resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_upload" % droneSN
-        print(resTopic,"\n")
-        client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
-        print(e)
+		try:
+			topic = str(message.topic)
+			print('MQTT: ' ,message.topic)
+			topicArray = topic.split('/')
+			droneSN = topicArray[2]
+		
+			#指定任務
+			if topicArray[3] == 'avilink' and topicArray[4] == 'fmu_cmd' and topicArray[5] == 'vio_mission_select' :
+				print('===============================vio_mission_select:',message.payload)
+				
+				payload = message.payload.decode('utf-8')
+				payload_info = json.loads(payload)
+				pkg_type = payload_info["pkg_type"]
+				pkg_id = payload_info["pkg_id"]
+				try:
+					if pkg_type == 'cmd' and pkg_id == 'vioSelectMission':	
+						flightPath = payload_info["flightPath"]
+						delayTime = payload_info["delay_time"]
+						# print('flightPath :',flightPath)
+						# print('delayTime: ',delayTime)
+
+						cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_mission.sh '+ flightPath
+						# cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_mission.sh auo_mission_demo'
+						# print(cmd)
+						return_code = os.system(cmd)
+						# print(return_code)
+						
+
+						if return_code == 0:
+							print("Select Correct and avaliable mission")		
+							ack = 1
+						else:
+							print("error code: wrong mission select")	
+							ack = 0
+									
+
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"flightPath":flightPath,"delay_time":delayTime,"ack":ack}
+					
+						# print(respJson)
+			
+						respPayload = json.dumps(respJson)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
+						# print(resTopic,"\n")
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
+					elif pkg_type == 'cmd' and pkg_id == 'vioReturnHome':	
+						cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_return.sh'
+						print(cmd)
+						return_code = os.system(cmd)
+											
+						if return_code == 0:
+							print("Select Correct and avaliable mission")		
+							ack = 1
+						else:
+							print("error code: wrong mission select")	
+							ack = 0
+
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":ack}
+					
+						# print(respJson)
+			
+						respPayload = json.dumps(respJson)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
+						print(resTopic,"\n")
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
+
+				except Exception as e:
+					print("exception:" , e)
+					ack = 0
+
+					respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":ack}
+					
+					# print(respJson)
+			
+					respPayload = json.dumps(respJson)
+					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
+					print(resTopic,"\n")
+					client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)		
+			#上傳任務
+			elif topicArray[3] == 'avilink' and topicArray[4] == 'fmu_cmd' and topicArray[5] == 'vio_mission_upload':
+				try:
+					# print('vio_mission_upload:',message.payload)
+					payload = message.payload.decode('utf-8')
+					payload_info = json.loads(payload)
+					pkg_type = payload_info["pkg_type"]
+					pkg_id = payload_info["pkg_id"]
+			
+					flleName = payload_info["file_name"]
+					csv = payload_info["csv"]
+
+					if pkg_type == 'cmd' and pkg_id == 'vioUploadMission':	
+						print('flleName :',flleName)
+						print('csv: ',csv)
+						
+					
+						with open("/home/avilon/auo_mission_commander/src/auo_mission_commander_pkg/missions/"+flleName+".mission", 'w') as file:
+							file.write(csv)
+						
+						ack = 1
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":flleName,"csv":csv,"ack":ack}
+					
+						print("lalalalalaalal\n", respJson)
+			
+						respPayload = json.dumps(respJson)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_upload" % droneSN
+						print(resTopic,"\n")
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)				
+				except Exception as e:
+					print(e)
+					ack = 0
+
+					respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":ack}
+					
+					print(respJson)
+			
+					respPayload = json.dumps(respJson)
+					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_upload" % droneSN
+					print(resTopic,"\n")
+					client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
+		except Exception as e:
+			print(e)
 def on_subscribe(client, userdata, mid, granted_qos):
-    print("subcribe : ", client,userdata,mid,granted_qos)
+		print("subcribe : ", client,userdata,mid,granted_qos)
 config = configparser.ConfigParser()
 config.read('/home/avilon/fmc_rpi_scripts/config.ini')
 config['server']['dronenet']
@@ -90,10 +173,13 @@ mqtt_username = 'avicon'+config['fc_info']['displaySerial36']
 pw = config['fc_info']['coreSerial36']
 server = config['server']['dronenet']
 port = config['server'].getint('dronenet-port')
-print(server,port)
-client = mqtt.Client("vioMissionUpload")     #create new instance
-client.username_pw_set(username = "dronenet_admin", password = "dronenet_admin")
+print(server,port,mqtt_username,pw)
+# start mqtt service
+client = mqtt.Client(mqtt_username+"vio_mission_upload")
+client.username_pw_set(username=mqtt_username,password=pw)
 client.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+# client.tls_set(ca_certs='/home/avilon/server.crt')
+# client.tls_insecure_set(True)
 client.on_message = on_message        #attach function to callback
 client.on_connect = on_connect
 client.on_subscribe = on_subscribe
@@ -101,8 +187,29 @@ print("Connecting to avilon_server")
 client.connect(server, port, keepalive=10)
 
 client.loop_start()
+# test = {
+#     "pkg_type": "cmd",
+#     "pkg_id": "vioUploadMission",
+#     "timestamp": 0,
+#     "file_name": "mMission",
+#     "csv": "0,0,0.5,0,2,0\n0,0,1,0,1,0\n0,0,1.5,0,1,0\n0,0,2,0,1,0\n0,0,2.5,0,1,0\n0,0,3,0,1,0\n1,0,3,0,1,0\n2,0,3,0,1,0\n3,0,3,0,1,0\n4,0,3,0,1,0\n5,0,3,0,20,1\n6,0,3,0,1,0\n7,0,3,0,1,0\n8,0,3,0,1,0\n9,0,3,0,1,0\n10,0,3,0,20,1\n10,0,3,90,1,0\n10,1,3,90,1,0\n10,2,3,90,1,0\n10,3,3,90,1,0\n10,4,3,90,1,0\n10,5,3,90,20,1\n10,5,3,180,1,0\n9,5,3,180,1,0\n8,5,3,180,1,0\n7,5,3,180,1,0\n6,5,3,180,1,0\n5,5,3,180,20,1\n4,5,3,180,1,0\n3,5,3,180,1,0\n2,5,3,180,1,0\n1,5,3,180,1,0\n0,5,3,180,20,1\n0,5,3,270,1,0\n0,4,3,270,1,0\n0,3,3,270,1,0\n0,2,3,270,1,0\n0,1,3,270,1,0\n0,0,3,270,1,0\n0,0,3,0,1,0\n0,0,2.5,0,1,0\n0,0,2,0,1,0\n0,0,1.5,0,1,0\n0,0,1,0,1,0\n0,0,0.5,0,1,0\n0,0,0,0,1,0",
+#     "ack": 0
+# }
+# test = {
+#     "pkg_type": "cmd",
+#     "pkg_id": "vioSelectMission",
+#     "timestamp": 0,
+#     "flightPath": "mMission",
+#      "delay_time": 0
+# }
+# json_string = json.dumps(test, indent=4)  # You can adjust the indentation level
 
-while True:
-    time.sleep(1)
-    # client.publish(topic = "Security/avicon45NVPGRMM4C/mqtt_server/avilink/fmu_cmd/vio_mission_upload", payload = "{'pkg_type': 'res', 'pkg_id': 'vioUploadMission', 'timestamp': 16892354584301, 'flightPath': '1', 'delay_time': '0', 'ack': 1}" , qos = 0, retain = False)
-    print("test")
+# print(json_string)
+def runtime(client):
+
+	while True:
+		# print(mqtt_username)            
+		# client.publish(topic="Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_select", payload=json_string, qos=0, retain=False)
+		time.sleep(5)
+
+runtime(client)

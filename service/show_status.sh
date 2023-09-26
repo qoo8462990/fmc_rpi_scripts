@@ -10,3 +10,4 @@ sudo systemctl status rtk_rover_correction.service
 sudo systemctl status qmmf_streaming.service
 sudo systemctl status v4l2_streaming.service
 sudo systemctl status upgrade.service
+sudo systemctl status vio_mission.service
