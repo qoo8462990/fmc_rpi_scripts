@@ -108,6 +108,27 @@ def on_message(client, userdata, message):
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
+						
+					elif pkg_type == 'cmd' and pkg_id == 'vioEmergencyLand':	
+						cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_emergency.sh'
+						print(cmd)
+						return_code = os.system(cmd)
+											
+						if return_code == 0:
+							print("Select Correct and avaliable mission")		
+							ack = 1
+						else:
+							print("error code: wrong mission select")	
+							ack = 0
+
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":ack}
+					
+						# print(respJson)
+			
+						respPayload = json.dumps(respJson)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
+						print(resTopic,"\n")
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
 
 				except Exception as e:
 					print("exception:" , e)
@@ -178,8 +199,8 @@ print(server,port,mqtt_username,pw)
 client = mqtt.Client(mqtt_username+"vio_mission_upload")
 client.username_pw_set(username=mqtt_username,password=pw)
 client.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
-# client.tls_set(ca_certs='/home/avilon/server.crt')
-# client.tls_insecure_set(True)
+#client.tls_set(ca_certs='/home/avilon/server.crt')
+#client.tls_insecure_set(True)
 client.on_message = on_message        #attach function to callback
 client.on_connect = on_connect
 client.on_subscribe = on_subscribe
