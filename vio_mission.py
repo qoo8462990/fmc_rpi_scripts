@@ -22,6 +22,8 @@ import configparser
 import io
 import shutil
 from pathlib import Path
+from os import walk
+
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
 def get_Host_name_IP():
@@ -107,8 +109,7 @@ def on_message(client, userdata, message):
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						print(resTopic,"\n")
-						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
-						
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)						
 					elif pkg_type == 'cmd' and pkg_id == 'vioEmergencyLand':	
 						cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_emergency.sh'
 						print(cmd)
@@ -129,7 +130,27 @@ def on_message(client, userdata, message):
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
-
+					elif pkg_type == 'cmd' and pkg_id == 'vioMissionList':
+						path = '/home/avilon/auo_mission_commander/src/auo_mission_commander_pkg/missions'
+						filenames = ','.join(next(walk(path), (None, None, []))[2])
+						print(filenames)
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"mission_list":filenames,"ack":1}
+						respPayload = json.dumps(respJson)
+						print(respPayload)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
+						print(resTopic)
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
+					elif pkg_type == 'cmd' and pkg_id == 'vioMissionContent':
+						file_name = payload_info["file_name"]
+						file_path = '/home/avilon/auo_mission_commander/src/auo_mission_commander_pkg/missions/' + file_name+".mission"
+						contents = Path(file_path).read_text()
+						print(contents)
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":file_name,"content":contents,"ack":1}
+						respPayload = json.dumps(respJson)
+						print(respPayload)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
+						print(resTopic)
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
 				except Exception as e:
 					print("exception:" , e)
 					ack = 0
