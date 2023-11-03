@@ -1,4 +1,8 @@
 #!/bin/bash
+
+# Define the base directory path
+PHOTO_PATH="/sdcard/photo/rgb"
+
 if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     echo "IPv4 is up"
     # echo "API Key: $1"
@@ -8,16 +12,17 @@ if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     echo "Pilot: ${11} "
     echo "Group: ${12} "
 
-    if mount | grep /sdcard > /dev/null; then
-        echo "SD Card is mount"
+    # if mount | grep /sdcard > /dev/null; then
+      
+    echo "SD Card is mount"
         echo "Take a RGB Picture"
         curl localhost:11112/gst/snapshot-geotag\?lat\=$3\&lng\=$4\&alt\=$5\&heading\=$6\&roll\=$7\&pitch\=$8\&timestamp\=1
-        OUTPUT2=$(ls -Art /sdcard/photo/ | tail -n 1)
+        OUTPUT2=$(ls -Art "$PHOTO_PATH" | tail -n 1)
         curl localhost:11111/gst/snapshot-geotag\?lat\=$3\&lng\=$4\&alt\=$5\&heading\=$6\&roll\=$7\&pitch\=$8\&timestamp\=1
-        ls -Art /sdcard/photo/ | tail -n 1
+        ls -Art "$PHOTO_PATH" | tail -n 1
 
         sleep 1
-        OUTPUT=$(ls -Art /sdcard/photo/ | tail -n 1)
+        OUTPUT=$(ls -Art "$PHOTO_PATH" | tail -n 1)
         # echo "${OUTPUT}"
 
         if [ -d "/sdcard/publish" ] 
@@ -25,21 +30,20 @@ if ping -q -c 1 -W 1 www.google.com >/dev/null; then
             echo "ifttt folder exist" 
         else
             echo "Create ifttt temp folder"
-            mkdir /sdcard/publish
-            mkdir /sdcard/publish/tmp
+            mkdir "$PHOTO_PATH/publish"
+            mkdir "$PHOTO_PATH/publish/tmp"
         fi
-        cp /sdcard/photo/${OUTPUT} /sdcard/publish
-        cp /sdcard/photo/${OUTPUT} /sdcard/publish/tmp
-        rm /sdcard/photo/${OUTPUT} 
+        cp "$PHOTO_PATH/${OUTPUT}" "$PHOTO_PATH/publish"
+        cp "$PHOTO_PATH/${OUTPUT}" "$PHOTO_PATH/publish/tmp"
+        rm "$PHOTO_PATH/${OUTPUT}" 
 
-        cp /sdcard/photo/${OUTPUT2} /sdcard/publish
-        cp /sdcard/photo/${OUTPUT2} /sdcard/publish/tmp
-        rm /sdcard/photo/${OUTPUT2} 
+        cp "$PHOTO_PATH/${OUTPUT2}" "$PHOTO_PATH/publish"
+        cp "$PHOTO_PATH/${OUTPUT2}" "$PHOTO_PATH/publish/tmp"
+        rm "$PHOTO_PATH/${OUTPUT2}" 
 
         sleep 1
         echo "Compress picture to 1M"
-        jpegoptim --size=1000k /sdcard/publish/tmp/${OUTPUT} 
-
+        jpegoptim --size=1000k "$PHOTO_PATH/publish/tmp/${OUTPUT}" 
 
         now=$(date +%F@%H:%M:%S)
         NEWLINE=$'\n'
@@ -48,14 +52,14 @@ if ping -q -c 1 -W 1 www.google.com >/dev/null; then
         curl -X POST \
             -H "Authorization: Bearer $1" \
             -F "$STR"\
-            -F "imageFile=@/sdcard/publish/tmp/${OUTPUT}" \
+            -F "imageFile=@$PHOTO_PATH/publish/tmp/${OUTPUT}" \
             https://notify-api.line.me/api/notify
-        rm /sdcard/publish/tmp/${OUTPUT}
+        rm "$PHOTO_PATH/publish/tmp/${OUTPUT}"
 
-    else
+    # else
         echo "SD Card is not mount"
         exit
-    fi
+    # fi
     
 else
     echo "IPv4 is down"
