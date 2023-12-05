@@ -1,5 +1,5 @@
 #!/bin/bash
-
+zz
 # Define the base directory path
 PHOTO_PATH="/sdcard/photo/rgb"
 
@@ -25,7 +25,7 @@ if ping -q -c 1 -W 1 www.google.com >/dev/null; then
         OUTPUT=$(ls -Art "$PHOTO_PATH" | tail -n 1)
         # echo "${OUTPUT}"
 
-        if [ -d "/sdcard/publish" ] 
+        if [ -d "$PHOTO_PATH/publish" ] 
         then
             echo "ifttt folder exist" 
         else
