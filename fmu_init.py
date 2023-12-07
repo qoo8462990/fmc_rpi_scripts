@@ -19,6 +19,7 @@ import ast
 import json
 import configparser
 import io
+import yaml
 
 config = configparser.ConfigParser()
 config.read('/home/avilon/fmc_rpi_scripts/config.ini')
@@ -30,7 +31,18 @@ avi = avilink.Monitor()
 packet_mq = avilink.AviLinkPacket()
 avi_mq = avilink.Monitor()
 
-with serial.Serial(config['fmu_info']['avicon_port'], 460800) as ser:
+
+# Load the YAML file
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+    data = yaml.safe_load(file)
+
+# Access the value on line 11 (/dev/ttyUSB1)
+port_value = data['fc_info']['port']
+
+# Print the result
+print(port_value)
+
+with serial.Serial(port_value, 460800) as ser:
 
     got_heartbeat = False
     while not got_heartbeat:

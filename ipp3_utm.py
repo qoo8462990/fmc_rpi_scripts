@@ -226,13 +226,10 @@ data["RIDdata"][0]["BasicID"]["UASID"] = 'B-TA112004'
 data["RIDdata"][0]["SelfID"]["Description"] = mqtt_username
 print(data)
 
-
-sys_time = 0
 while True:
 
 	final_buff=bytearray()
 
-	sys_time+=10 # ms
 	time.sleep(1) # 1 device
 	filePath = '/home/avilon/exchangeData/latlng.ini'
 
@@ -249,7 +246,7 @@ while True:
 			# Print the extracted values
 		data["RIDdata"][0]["Location"]["Latitude"] = float(lat)
 		data["RIDdata"][0]["Location"]["Longitude"] = float(lng)
-		data["RIDdata"][0]["Location"]["Height"] = alt
+		data["RIDdata"][0]["Location"]["Height"] = float(alt)
 		data["RIDdata"][0]["Location"]["GPSTime"] = get_utc_time()
 		# print(itow)
 		print(data)

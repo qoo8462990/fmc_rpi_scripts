@@ -10,15 +10,25 @@ from cryptography.hazmat.backends import default_backend
 from avilink_lib import avilink
 import pyrebase
 import argparse
+import yaml
 
+# Load the YAML file
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+    data = yaml.safe_load(file)
 
+# Access the value on line 11 (/dev/ttyUSB1)
+port_value = data['fc_info']['port']
+
+# Print the result
+print(port_value)
+# exit()
 # os.system('sudo systemctl restart avicon_upgrade.service')
 
 parser = argparse.ArgumentParser()
 parser.add_argument('-t', type=str,required=True)
 parser.add_argument('-f', type=str,required=True)
 args = parser.parse_args()
-print(args.t,args.f)
+print(port_value, args.t,args.f)
 # from firebase import firebase
 config = {
     "apiKey": "AIzaSyBt2_wO12IXol5bVhjWPbUbrJ7eL01QHoU",
@@ -85,7 +95,7 @@ else:
 	os.system('sudo systemctl start mqtt_avicon.service')	
 	exit()
 
-if os.path.exists('/dev/'+args.t):
+if os.path.exists(port_value):
 	print("TTL Success.")
 else:
 	print("TTL Failed.")
@@ -115,7 +125,7 @@ if verbose == True:
 
 
 
-with serial.Serial('/dev/'+args.t, 460800) as ser:
+with serial.Serial(port_value, 460800) as ser:
 	ser.write(init_packet)
 	num_of_packets = file_size//2048;
 	if verbose == True:
