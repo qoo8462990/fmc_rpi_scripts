@@ -23,6 +23,14 @@ import io
 import shutil
 from pathlib import Path
 from os import walk
+import yaml
+
+# Load the YAML file
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+    data = yaml.safe_load(file)
+
+# Access the value on line 11 (/dev/ttyUSB1)
+port_value = data['fc_info']['port']
 
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
@@ -208,13 +216,12 @@ def on_message(client, userdata, message):
 			print(e)
 def on_subscribe(client, userdata, mid, granted_qos):
 		print("subcribe : ", client,userdata,mid,granted_qos)
-config = configparser.ConfigParser()
-config.read('/home/avilon/fmc_rpi_scripts/config.ini')
-config['server']['dronenet']
-mqtt_username = 'avicon'+config['fc_info']['displaySerial36']
-pw = config['fc_info']['coreSerial36']
-server = config['server']['dronenet']
-port = config['server'].getint('dronenet-port')
+
+mqtt_username = 'avicon'+data['fc_info']['displayserial36']
+pw = data['fc_info']['coreserial36']
+
+server = data['mqtt']['host']
+port = data['mqtt']['port']
 print(server,port,mqtt_username,pw)
 # start mqtt service
 client = mqtt.Client(mqtt_username+"vio_mission_upload")
@@ -226,7 +233,7 @@ client.on_message = on_message        #attach function to callback
 client.on_connect = on_connect
 client.on_subscribe = on_subscribe
 print("Connecting to avilon_server")
-client.connect(server, port, keepalive=10)
+client.connect(server, int(port), keepalive=10)
 
 client.loop_start()
 # test = {
