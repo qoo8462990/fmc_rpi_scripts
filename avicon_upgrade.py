@@ -27,6 +27,7 @@ print(port_value)
 parser = argparse.ArgumentParser()
 parser.add_argument('-t', type=str,required=True)
 parser.add_argument('-f', type=str,required=True)
+parser.add_argument('-g', type=str,required=True)
 args = parser.parse_args()
 print(port_value, args.t,args.f)
 # from firebase import firebase
@@ -48,7 +49,7 @@ if os.path.exists(file_path):
 
 firebase = pyrebase.initialize_app(config)
 storage = firebase.storage()
-download = "/bin/"+args.f
+download = "/bin/"+args.g+"/"+args.f
 # storage.child(download).download(filename="20230204_test.bin", path=os.path.basename(download))
 storage.child(download).download(filename="/home/avilon/fmc_rpi_scripts/"+args.f,path=os.path.basename(download))
 os.system('sudo systemctl stop mqtt_avicon.service')

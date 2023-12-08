@@ -22,9 +22,18 @@ import configparser
 import io
 import shutil
 from pathlib import Path
-config = configparser.ConfigParser()
-config.read('/home/avilon/fmc_rpi_scripts/config.ini')
-config['server']['dronenet']
+import yaml
+
+# Load the YAML file
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+    data = yaml.safe_load(file)
+
+# Access the value on line 11 (/dev/ttyUSB1)
+port_value = data['fc_info']['port']
+
+# config = configparser.ConfigParser()
+# config.read('/home/avilon/fmc_rpi_scripts/config.ini')
+# config['server']['dronenet']
 
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
@@ -65,9 +74,10 @@ def on_message(client, userdata, message):
         if pkg_id == 'aviconUpgrade':
             timestamp = payload_info["timestamp"]
             upgrade_port = payload_info["upgrade_port"]
+            upgrade_group = payload_info["upgrade_group"]
             upgrade_file = payload_info["upgrade_file"]
 
-            cmd = '/home/avilon/fmc_rpi_scripts/.pyenv/bin/python /home/avilon/fmc_rpi_scripts/avicon_upgrade.py -t '+ upgrade_port +' -f ' +upgrade_file
+            cmd = '/home/avilon/fmc_rpi_scripts/.pyenv/bin/python /home/avilon/fmc_rpi_scripts/avicon_upgrade.py -t '+ port_value +' -g '+ upgrade_group + ' -f ' +upgrade_file
             print(cmd)
             os.system(cmd)
 
@@ -77,8 +87,9 @@ def on_connect(client, userdata, flags, rc):
     client.subscribe("Security/system_info/time")
     client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/upgrade/#")
 
-mqtt_username = 'avicon'+config['fc_info']['displaySerial36']
-pw = config['fc_info']['coreSerial36']
+
+mqtt_username = 'avicon'+data['fc_info']['displayserial36']
+pw = data['fc_info']['coreserial36']
 
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username+"_avicon_upgrade")
@@ -92,10 +103,10 @@ mqtt_client1.on_disconnect = on_disconnect
 mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.on_unsubscribe = on_unsubscribe
 try:
-    server = config['server']['dronenet']
-    port = config['server'].getint('dronenet-port')
-    print(server,port)
-    mqtt_client1.connect(server, port) #connect to broker
+    server = data['mqtt']['host']
+    port = data['mqtt']['port']
+    print(server,port,mqtt_username,pw)
+    mqtt_client1.connect(server, int(port)) #connect to broker
 except:
     time.sleep(10)
     exit()
