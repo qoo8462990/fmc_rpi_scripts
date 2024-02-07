@@ -20,6 +20,34 @@ import json
 import configparser
 import io
 import yaml
+import binascii
+from itertools import count
+from sqlite3 import Timestamp
+import crcmod
+import sys
+import time
+from pathlib import Path
+import os
+import paho.mqtt.client as mqtt
+from struct import *
+from influxdb import InfluxDBClient
+import argparse
+import math
+import urllib.request
+from multiprocessing import Process
+import urllib3
+import time
+import datetime
+import pytz
+from getpass import getpass
+import hashing_passwords as hp
+import mysql.connector
+from enum import IntEnum
+import json
+import ast
+import yaml
+# import sendEmail as sendEmail
+
 
 config = configparser.ConfigParser()
 config.read('/home/avilon/fmc_rpi_scripts/config.ini')
@@ -156,6 +184,46 @@ base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['display
 base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
 base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 
+# replace yaml file 
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+    data = yaml.safe_load(file)
+# Access the value on line 11 (/dev/ttyUSB1)
+data['mqtt']['host'] = config['server']['dronenet']
+data['media']['host'] = config['server']['media-dronenet']
 
-                        
-    
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'w') as file:
+    yaml.dump(data, file, default_flow_style=False)
+
+
+# Register to server
+deviceName = 'avicon'+config['fc_info']['displaySerial36']
+pw = config['fc_info']['coreSerial36']
+hash_pw = hp.make_hash(pw)
+print (deviceName, pw, hash_pw, config['server']['dronenet'])
+
+cnx_avilon = mysql.connector.connect(user='root', password='avilon1205mysql',host=config['server']['dronenet'])
+cursor_avilon = cnx_avilon.cursor()
+
+sql = "DELETE FROM mqttauth.users WHERE (username = '%s')" % (deviceName)
+cursor_avilon.execute(sql)
+sql = "INSERT INTO mqttauth.users (username, pw) VALUES ('%s', '%s');" % (deviceName, hash_pw)
+cursor_avilon.execute(sql)
+
+sql = "DELETE FROM mqttauth.acls WHERE (username = '%s')" % (deviceName)
+cursor_avilon.execute(sql)
+sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'rtk/#');" % (deviceName)
+cursor_avilon.execute(sql)
+sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'Security/system_info/time/#');" % (deviceName)
+cursor_avilon.execute(sql)
+sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'Security/%s/mqtt_server/avilink/#');" % (deviceName, deviceName)
+cursor_avilon.execute(sql)
+sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'Security/mqtt_server/%s/avilink/#');" % (deviceName, deviceName)
+cursor_avilon.execute(sql)
+
+sql = "DELETE FROM avilon.Device WHERE (SerialNumber = '%s')" % (deviceName)
+cursor_avilon.execute(sql)
+sql = "INSERT INTO avilon.Device (SerialNumber) VALUES ('%s');" % (deviceName)
+cursor_avilon.execute(sql)
+cnx_avilon.commit()
+
+print('Adding device to MySQL ok')
