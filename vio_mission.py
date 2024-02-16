@@ -44,15 +44,16 @@ def get_utc_time():
 		return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
 ######################################################################################
 def on_connect(client, userdata, flags, rc):
-		if rc == 0: 
-				try:
-    					client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_upload")
-    					client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_select")
-    					print(mqtt_username)
-				except Exception as e:
-						print(e)
-		else:
-				print("MQTT connected fail\n")
+	if rc == 0: 
+		try:
+			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_upload")
+			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_select")
+			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/rtab_map")
+			print(mqtt_username)
+		except Exception as e:
+			print(e)
+	else:
+		print("MQTT connected fail\n")
 def on_message(client, userdata, message):
 		try:
 			topic = str(message.topic)
@@ -75,7 +76,7 @@ def on_message(client, userdata, message):
 						# print('flightPath :',flightPath)
 						# print('delayTime: ',delayTime)
 
-						cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_mission.sh '+ flightPath
+						cmd = 'sh /home/avilon/indoor_gcs_python/onboard_send_mission.sh '+ flightPath
 						# cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_mission.sh auo_mission_demo'
 						# print(cmd)
 						return_code = os.system(cmd)
@@ -99,7 +100,7 @@ def on_message(client, userdata, message):
 						# print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
 					elif pkg_type == 'cmd' and pkg_id == 'vioReturnHome':	
-						cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_return.sh'
+						cmd = 'sh /home/avilon/indoor_gcs_python/onboard_send_pause.sh'
 						print(cmd)
 						return_code = os.system(cmd)
 											
@@ -119,7 +120,7 @@ def on_message(client, userdata, message):
 						print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)						
 					elif pkg_type == 'cmd' and pkg_id == 'vioEmergencyLand':	
-						cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_emergency.sh'
+						cmd = 'sh /home/avilon/indoor_gcs_python/onboard_send_pause.sh'
 						print(cmd)
 						return_code = os.system(cmd)
 											
@@ -139,7 +140,7 @@ def on_message(client, userdata, message):
 						print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
 					elif pkg_type == 'cmd' and pkg_id == 'vioMissionList':
-						path = '/home/avilon/auo_mission_commander/src/auo_mission_commander_pkg/missions'
+						path = '/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions/'
 						filenames = ','.join(next(walk(path), (None, None, []))[2])
 						print(filenames)
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"mission_list":filenames,"ack":1}
@@ -150,7 +151,7 @@ def on_message(client, userdata, message):
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
 					elif pkg_type == 'cmd' and pkg_id == 'vioMissionContent':
 						file_name = payload_info["file_name"]
-						file_path = '/home/avilon/auo_mission_commander/src/auo_mission_commander_pkg/missions/' + file_name+".mission"
+						file_path = '/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions/' + file_name+".mission"
 						contents = Path(file_path).read_text()
 						print(contents)
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":file_name,"content":contents,"ack":1}
@@ -158,7 +159,7 @@ def on_message(client, userdata, message):
 						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						print(resTopic)
-						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)			
 				except Exception as e:
 					print("exception:" , e)
 					ack = 0
@@ -188,7 +189,7 @@ def on_message(client, userdata, message):
 						print('csv: ',csv)
 						
 					
-						with open("/home/avilon/auo_mission_commander/src/auo_mission_commander_pkg/missions/"+flleName+".mission", 'w') as file:
+						with open("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions/"+flleName+".mission", 'w') as file:
 							file.write(csv)
 						
 						ack = 1
@@ -199,7 +200,7 @@ def on_message(client, userdata, message):
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_upload" % droneSN
 						print(resTopic,"\n")
-						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)				
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)										
 				except Exception as e:
 					print(e)
 					ack = 0
@@ -211,7 +212,82 @@ def on_message(client, userdata, message):
 					respPayload = json.dumps(respJson)
 					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_upload" % droneSN
 					print(resTopic,"\n")
-					client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
+					client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
+			#rtab map
+			elif topicArray[3] == 'avilink' and topicArray[4] == 'fmu_cmd' and topicArray[5] == 'rtab_map':
+				try:
+					print('rtab_map:',message.payload)
+					payload = message.payload.decode('utf-8')
+					payload_info = json.loads(payload)
+					pkg_type = payload_info["pkg_type"]
+					pkg_id = payload_info["pkg_id"]
+		
+					if pkg_type == 'cmd' and pkg_id == 'rtabMapList':
+						path = '/home/avilon/rtabmap_ws/map_storage/'
+						filenames = ','.join(next(walk(path), (None, None, []))[2])
+						print(filenames)
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"map_list":filenames,"ack":1}
+						respPayload = json.dumps(respJson)
+						print(respPayload)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
+						print(resTopic)
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
+					elif pkg_type == 'cmd' and pkg_id == 'buildMap':
+						#build map
+						file_name = payload_info["file_name"]
+						with open("/home/avilon/rtabmap_ws/services/cmd.setting","w") as f:
+							f.write("-b {file_name}".format(file_name=file_name))
+						######⭣⭣⭣⭣⭣⭣⭣change below code to start service
+						cmd = 'source /home/avilon/rtabmap_ws/services/start_service.sh'
+						print(cmd)
+						return_code = os.system(cmd)
+						######⭡⭡⭡⭡⭡⭡⭡
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":1}
+						respPayload = json.dumps(respJson)
+						print(respPayload)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
+						print(resTopic)
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
+					elif pkg_type == 'cmd' and pkg_id == 'stopBuild':
+						#stop build map here
+						######⭣⭣⭣⭣⭣⭣⭣ add stop service here
+						cmd = 'source /home/avilon/rtabmap_ws/services/stop_service.sh'
+						print(cmd)
+						return_code = os.system(cmd)
+						######⭡⭡⭡⭡⭡⭡⭡
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":1}
+						respPayload = json.dumps(respJson)
+						print(respPayload)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
+						print(resTopic)
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
+					elif pkg_type == 'cmd' and pkg_id == 'readMap':
+						#read map
+						file_name = payload_info["file_name"]
+						with open("/home/avilon/rtabmap_ws/services/cmd.setting","w") as f:
+							f.write("-r {file_name}".format(file_name=file_name))
+						######⭣⭣⭣⭣⭣⭣⭣ change below code to start service
+						cmd = 'source /home/avilon/rtabmap_ws/services/start_service.sh'
+						print(cmd)
+						return_code = os.system(cmd)
+						######⭡⭡⭡⭡⭡⭡⭡
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":1}
+						respPayload = json.dumps(respJson)
+						print(respPayload)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
+						print(resTopic)
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)														
+				except Exception as e:
+					print(e)
+					ack = 0
+					respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":ack}
+					
+					print(respJson)
+			
+					respPayload = json.dumps(respJson)
+					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
+					print(resTopic,"\n")
+					client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)						
 		except Exception as e:
 			print(e)
 def on_subscribe(client, userdata, mid, granted_qos):
