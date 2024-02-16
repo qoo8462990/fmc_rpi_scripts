@@ -9,6 +9,7 @@ yaml_file="/home/avilon/fmu-core/cmd/rb5/config.yaml"
 
 if [ "$new_type_value" == "wwan" ]; then
     wwan_setup="true"
+    systemctl start 4g_online.service
 elif [ "$new_type_value" == "wifi" ]; then
     wwan_setup="false"
     systemctl stop 4g_online.service
