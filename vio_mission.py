@@ -311,7 +311,7 @@ client.on_subscribe = on_subscribe
 print("Connecting to avilon_server")
 client.connect(server, int(port), keepalive=10)
 
-client.loop_start()
+client.loop_forever()
 # test = {
 #     "pkg_type": "cmd",
 #     "pkg_id": "vioUploadMission",
@@ -330,11 +330,11 @@ client.loop_start()
 # json_string = json.dumps(test, indent=4)  # You can adjust the indentation level
 
 # print(json_string)
-def runtime(client):
+# def runtime(client):
 
-	while True:
-		# print(mqtt_username)            
-		# client.publish(topic="Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_select", payload=json_string, qos=0, retain=False)
-		time.sleep(5)
+# 	while True:
+# 		# print(mqtt_username)            
+# 		# client.publish(topic="Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_select", payload=json_string, qos=0, retain=False)
+# 		time.sleep(5)
 
-runtime(client)
+# runtime(client)
