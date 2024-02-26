@@ -49,7 +49,8 @@ def on_connect(client, userdata, flags, rc):
 			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_upload")
 			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_select")
 			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/rtab_map")
-			print(mqtt_username)
+			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_cmd")
+			#print(mqtt_username)
 		except Exception as e:
 			print(e)
 	else:
@@ -306,27 +307,27 @@ def on_message(client, userdata, message):
 							cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/start_vio_service.sh'	
 						print("VIO CMD:",cmd)
 						return_code = os.system(cmd)
-						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"map_list":filenames,"ack":1}
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":1}
 						respPayload = json.dumps(respJson)
 						print(respPayload)
-						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
-						print(resTopic)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_cmd" % droneSN
+						print("resp topic:",resTopic)
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)															
 				except Exception as e:
 					print(e)
-					ack = 0
-					respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":ack}
+					respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":0}
 					
 					print(respJson)
 			
 					respPayload = json.dumps(respJson)
-					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
+					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_cmd" % droneSN
 					print(resTopic,"\n")
-					client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)		
+					client.publish("resp topic:",topic = resTopic, payload = respPayload , qos = 0, retain = False)		
 		except Exception as e:
 			print(e)
+
 def on_subscribe(client, userdata, mid, granted_qos):
-		print("subcribe : ", client,userdata,mid,granted_qos)
+		print("on_subcribe() : ", client,userdata,mid,granted_qos)
 
 mqtt_username = 'avicon'+data['fc_info']['displayserial36']
 pw = data['fc_info']['coreserial36']
