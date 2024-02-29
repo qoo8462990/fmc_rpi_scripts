@@ -49,7 +49,7 @@ def on_connect(client, userdata, flags, rc):
 			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_upload")
 			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_select")
 			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/rtab_map")
-			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_cmd")
+			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/fmc_cmd")
 			#print(mqtt_username)
 		except Exception as e:
 			print(e)
@@ -289,28 +289,39 @@ def on_message(client, userdata, message):
 					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
 					print(resTopic,"\n")
 					client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)						
-			#vio cmd
-			elif topicArray[3] == 'avilink' and topicArray[4] == 'fmu_cmd' and topicArray[5] == 'vio_cmd':
+			#fmc cmd (vio,vio_record,update_detect_result)
+			elif topicArray[3] == 'avilink' and topicArray[4] == 'fmu_cmd' and topicArray[5] == 'fmc_cmd':
 				try:
+					print("\n\n")
 					payload = message.payload.decode('utf-8')
 					payload_info = json.loads(payload)
 					pkg_type = payload_info["pkg_type"]
 					pkg_id = payload_info["pkg_id"]
-		
+					action = payload_info["action"]
 					if pkg_type == 'cmd':
 						cmd = ""
-						if pkg_id == 'VIO_START':
-							cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/start_vio_service.sh'
-						elif pkg_id == "VIO_STOP":
-							cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/stop_vio_service.sh'
-						elif pkg_id == "VIO_RESTART":
-							cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/start_vio_service.sh'	
-						print("VIO CMD:",cmd)
-						return_code = os.system(cmd)
-						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":1}
+						if pkg_id == "vio_cmd":
+							if action == 'VIO_START':
+								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/start_vio_service.sh'
+							elif action == "VIO_STOP":
+								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/stop_vio_service.sh'
+							elif action == "VIO_RESTART":
+								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/start_vio_service.sh'
+						elif pkg_id == "vio_record_cmd":
+							if action == 'VIO_RECORD_START':
+								cmd = 'sudo systemctl start vio_record.service'
+							elif action == "VIO_RECORD_STOP":
+								cmd = 'sudo systemctl stop vio_record.service'
+						elif pkg_id == "update_detect_result":	
+							if action == "UPDATE_DETECT_RESULT":
+								cmd = 'sudo sh /home/avilon/rb5-barcode-detector/run_detect.sh'													
+						print("FMC CMD:",cmd)
+						return_code = os.popen(cmd)
+						print("return_code:",return_code)
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"action":action,"timestamp":get_utc_time(),"ack":1}
 						respPayload = json.dumps(respJson)
 						print(respPayload)
-						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_cmd" % droneSN
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/fmc_cmd" % droneSN
 						print("resp topic:",resTopic)
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)															
 				except Exception as e:
@@ -320,7 +331,7 @@ def on_message(client, userdata, message):
 					print(respJson)
 			
 					respPayload = json.dumps(respJson)
-					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_cmd" % droneSN
+					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/fmc_cmd" % droneSN
 					print(resTopic,"\n")
 					client.publish("resp topic:",topic = resTopic, payload = respPayload , qos = 0, retain = False)		
 		except Exception as e:
