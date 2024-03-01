@@ -314,7 +314,7 @@ def on_message(client, userdata, message):
 								cmd = 'sudo systemctl stop vio_record.service'
 						elif pkg_id == "update_detect_result":	
 							if action == "UPDATE_DETECT_RESULT":
-								cmd = 'sudo sh /home/avilon/rb5-barcode-detector/run_detect.sh'													
+								cmd = 'sudo sh /home/avilon/warehouse_management_backend/app_update_detected_result.sh'												
 						print("FMC CMD:",cmd)
 						return_code = os.popen(cmd)
 						print("return_code:",return_code)
