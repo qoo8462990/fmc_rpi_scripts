@@ -309,9 +309,9 @@ def on_message(client, userdata, message):
 								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/start_vio_service.sh'
 						elif pkg_id == "vio_record_cmd":
 							if action == 'VIO_RECORD_START':
-								cmd = 'sudo systemctl start vio_record.service'
+								cmd = 'sudo systemctl start bag_debug.service'
 							elif action == "VIO_RECORD_STOP":
-								cmd = 'sudo systemctl stop vio_record.service'
+								cmd = 'sudo systemctl stop bag_debug.service'
 						elif pkg_id == "update_detect_result":	
 							if action == "UPDATE_DETECT_RESULT":
 								cmd = 'sudo sh /home/avilon/warehouse_management_backend/app_update_detected_result.sh'												
