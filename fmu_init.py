@@ -48,6 +48,13 @@ import ast
 import yaml
 # import sendEmail as sendEmail
 
+# Temporary lines start
+import shutil
+
+template = '/home/avilon/fmc_rpi_scripts/conf_template.ini'
+template_to = '/home/avilon/fmc_rpi_scripts/config.ini'
+shutil.copy(template, template_to)
+# Temporary lines End
 
 config = configparser.ConfigParser()
 config.read('/home/avilon/fmc_rpi_scripts/config.ini')
