@@ -254,6 +254,17 @@ cursor_avilon.execute(sql)
 sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'Security/mqtt_server/%s/avilink/#');" % (deviceName, deviceName)
 cursor_avilon.execute(sql)
 
+sql = "SELECT * FROM avilon.Device WHERE (SerialNumber = '%s');" %(deviceName)
+cursor_avilon.execute(sql)
+
+result = cursor_avilon.fetchone()
+
+if result == None:
+	print("add drone to MySQL Device Table")
+	sql = "INSERT INTO avilon.Device (SerialNumber) VALUES ('%s');" % (deviceName)
+	cursor_avilon.execute(sql)
+else:
+    print("No need to add drone to MySQL avilon.Device table")
 # sql = "DELETE FROM avilon.Device WHERE (SerialNumber = '%s')" % (deviceName)
 # cursor_avilon.execute(sql)
 # sql = "INSERT INTO avilon.Device (SerialNumber) VALUES ('%s');" % (deviceName)
