@@ -3,7 +3,7 @@ zz
 # Define the base directory path
 PHOTO_PATH="/sdcard/photo/rgb"
 
-if ping -q -c 1 -W 1 www.google.com >/dev/null; then
+# if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     echo "IPv4 is up"
     # echo "API Key: $1"
     # echo "Drone Serial: $2"
@@ -61,6 +61,6 @@ if ping -q -c 1 -W 1 www.google.com >/dev/null; then
         exit
     # fi
     
-else
-    echo "IPv4 is down"
-fi
+# else
+#     echo "IPv4 is down"
+# fi

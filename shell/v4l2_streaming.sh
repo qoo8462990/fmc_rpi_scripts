@@ -1,4 +1,4 @@
-if ping -q -c 1 -W 1 www.google.com >/dev/null; then
+# if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     echo "IPv4 is up"
 
     video=/dev/iTL612
@@ -44,7 +44,7 @@ if ping -q -c 1 -W 1 www.google.com >/dev/null; then
     else
         echo "video mount point not exist, that is not reasonable!!!!!!!!!!!!"
     fi  
-else
-    echo "IPv4 is down"
-fi
+# else
+#     echo "IPv4 is down"
+# fi
 
