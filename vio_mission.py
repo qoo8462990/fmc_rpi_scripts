@@ -24,6 +24,7 @@ import shutil
 from pathlib import Path
 from os import walk
 import yaml
+import base64
 
 # Load the YAML file
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
@@ -50,6 +51,7 @@ def on_connect(client, userdata, flags, rc):
 			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/vio_mission_select")
 			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/rtab_map")
 			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/fmc_cmd")
+			client.subscribe("Security/mqtt_server/"+mqtt_username+"/avilink/fmu_cmd/indoor_basemap")
 			#print(mqtt_username)
 		except Exception as e:
 			print(e)
@@ -90,15 +92,16 @@ def on_message(client, userdata, message):
 						else:
 							print("error code: wrong mission select")	
 							ack = 0
-									
 
-						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"flightPath":flightPath,"delay_time":delayTime,"ack":ack}
-					
-						# print(respJson)
-			
+						file_path = '/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions/' + flightPath+".mission"
+						print(file_path)
+						contents = Path(file_path).read_text()
+						print(contents)
+
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"flightPath":flightPath,"content":contents,"ack":ack}
+
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
-						# print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
 					elif pkg_type == 'cmd' and pkg_id == 'vioReturnHome':	
 						cmd = 'sh /home/avilon/indoor_gcs_python/onboard_send_pause.sh'
@@ -154,7 +157,7 @@ def on_message(client, userdata, message):
 						file_name = payload_info["file_name"]
 						file_path = '/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions/' + file_name+".mission"
 						contents = Path(file_path).read_text()
-						print(contents)
+						
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":file_name,"content":contents,"ack":1}
 						respPayload = json.dumps(respJson)
 						print(respPayload)
@@ -332,6 +335,37 @@ def on_message(client, userdata, message):
 			
 					respPayload = json.dumps(respJson)
 					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/fmc_cmd" % droneSN
+					print(resTopic,"\n")
+					client.publish("resp topic:",topic = resTopic, payload = respPayload , qos = 0, retain = False)		
+			#indoor basemap
+			elif topicArray[3] == 'avilink' and topicArray[4] == 'fmu_cmd' and topicArray[5] == 'indoor_basemap':
+				try:
+					payload = message.payload.decode('utf-8')
+					payload_info = json.loads(payload)
+					pkg_type = payload_info["pkg_type"]
+					pkg_id = payload_info["pkg_id"]				
+					base64_string = ""
+					ack = 0
+					if pkg_type == 'cmd':
+						with open('/home/avilon/fmc_rpi_scripts/indoor_basemap_2.png', 'rb') as image_file:
+							base64_bytes = base64.b64encode(image_file.read())
+							#print(base64_bytes)
+							base64_string = base64_bytes.decode()
+							#print(base64_string)
+							ack = 1
+						respJson = {"pkg_type":"res","pkg_id":"indoor_basemap","timestamp":get_utc_time(),"image":base64_string,"ack":ack}
+						respPayload = json.dumps(respJson)
+						#print(respPayload)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/indoor_basemap" % droneSN
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False) 
+				except Exception as e:
+					print(e)
+					respJson = {"pkg_type":"res","pkg_id":"indoor_basemap","timestamp":get_utc_time(),"image":"","ack":0}
+					
+					print(respJson)
+			
+					respPayload = json.dumps(respJson)
+					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/indoor_basemap" % droneSN
 					print(resTopic,"\n")
 					client.publish("resp topic:",topic = resTopic, payload = respPayload , qos = 0, retain = False)		
 		except Exception as e:
