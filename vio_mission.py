@@ -156,10 +156,16 @@ def on_message(client, userdata, message):
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
 					elif pkg_type == 'cmd' and pkg_id == 'vioMissionContent':
 						file_name = payload_info["file_name"]
+
+						device_unique_id = None
+						if "device_unique_id" in payload_info:
+							device_unique_id=payload_info["device_unique_id"]
 						file_path = '/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions/' + file_name+".mission"
 						contents = Path(file_path).read_text()
 						
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":file_name,"content":contents,"ack":1}
+						if device_unique_id:
+							respJson.put("device_unique_id", device_unique_id);
 						respPayload = json.dumps(respJson)
 						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
