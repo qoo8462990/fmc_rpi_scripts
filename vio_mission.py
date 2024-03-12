@@ -26,6 +26,7 @@ from os import walk
 import yaml
 import base64
 
+from vio_lib.vio_utils import BackEndCsv2MissionVsv
 # Load the YAML file
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
     data = yaml.safe_load(file)
@@ -187,19 +188,18 @@ def on_message(client, userdata, message):
 			
 					flleName = payload_info["file_name"]
 					csv = payload_info["csv"]
+					mission_str = BackEndCsv2MissionVsv(csv)
 
 					if pkg_type == 'cmd' and pkg_id == 'vioUploadMission':	
 						print('flleName :',flleName)
-						print('csv: ',csv)
+						print('mission_str: ',mission_str)
 						
 					
 						with open("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions/"+flleName+".mission", 'w') as file:
-							file.write(csv)
+							file.write(mission_str)
 						
 						ack = 1
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":flleName,"csv":csv,"ack":ack}
-					
-						print("lalalalalaalal\n", respJson)
 			
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_upload" % droneSN
