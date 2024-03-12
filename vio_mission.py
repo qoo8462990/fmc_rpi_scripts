@@ -165,7 +165,7 @@ def on_message(client, userdata, message):
 						
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":file_name,"content":contents,"ack":1}
 						if device_unique_id:
-							respJson.put("device_unique_id", device_unique_id);
+							respJson["device_unique_id"]=device_unique_id
 						respPayload = json.dumps(respJson)
 						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
