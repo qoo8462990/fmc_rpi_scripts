@@ -52,6 +52,15 @@ import yaml
 import shutil
 import glob
 
+# Init indoor START
+indoor_setting_template = "/home/avilon/fmc_rpi_scripts/indoor_config/setting_template.json"
+indoor_setting_template_to = '/home/avilon/fmc_rpi_scripts/indoor_config/setting.json'
+if os.path.exists(indoor_setting_template_to):
+    print("indoor setting already exist, skip.")
+else:
+    shutil.copy(indoor_setting_template, indoor_setting_template_to)
+# Init indoor END
+
 template_folder = '/home/avilon/fmc_rpi_scripts/config_templates'
 templates  = glob.glob("{}/*.ini".format(template_folder))
 

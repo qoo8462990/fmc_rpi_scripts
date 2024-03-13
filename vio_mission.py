@@ -27,6 +27,10 @@ import yaml
 import base64
 
 from vio_lib.vio_utils import BackEndCsv2MissionVsv
+from vio_lib.vio_utils import Indoor2DLoader
+
+indoor2Dconfig = Indoor2DLoader("/home/avilon/fmc_rpi_scripts/indoor_config/setting.json")
+
 # Load the YAML file
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
     data = yaml.safe_load(file)
@@ -353,7 +357,7 @@ def on_message(client, userdata, message):
 					base64_string = ""
 					ack = 0
 					if pkg_type == 'cmd':
-						with open('/home/avilon/fmc_rpi_scripts/indoor_basemap_2.png', 'rb') as image_file:
+						with open(indoor2Dconfig.image_path, 'rb') as image_file:
 							base64_bytes = base64.b64encode(image_file.read())
 							#print(base64_bytes)
 							base64_string = base64_bytes.decode()

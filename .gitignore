@@ -139,3 +139,11 @@ dmypy.json
 cython_debug/
 
 config.ini
+
+#indoor setting
+indoor_config/*.png
+indoor_config/*.jpg
+indoor_config/setting.json
+!indoor_config/indoor_basemap_1.png
+!indoor_config/indoor_basemap_2.png
+!indoor_config/setting_template.json

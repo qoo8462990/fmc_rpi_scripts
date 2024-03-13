@@ -1,0 +1,8 @@
+{
+    "image":"/home/avilon/fmc_rpi_scripts/indoor_basemap_2.png",
+    "map_config":{
+        "origin":[250,250],
+        "drone_size":[70,70],
+        "scale": 1
+   }
+}
