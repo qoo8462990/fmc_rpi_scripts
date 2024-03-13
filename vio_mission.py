@@ -377,6 +377,7 @@ def on_message(client, userdata, message):
 							#print(base64_string)
 							ack = 1
 						respJson = {"pkg_type":"res","pkg_id":"indoor_basemap","timestamp":get_utc_time(),"image":base64_string,"ack":ack}
+						respJson["map_config"] = indoor2Dconfig.map_config
 						respPayload = json.dumps(respJson)
 						#print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/indoor_basemap" % droneSN
