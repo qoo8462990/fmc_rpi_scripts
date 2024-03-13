@@ -341,7 +341,7 @@ def on_message(client, userdata, message):
 							elif action == "VIO_STOP":
 								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/stop_vio_service.sh'
 							elif action == "VIO_RESTART":
-								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/start_vio_service.sh'
+								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/restart_vio_service.sh'
 						elif pkg_id == "vio_record_cmd":
 							if action == 'VIO_RECORD_START':
 								cmd = 'sudo systemctl start bag_debug.service'
