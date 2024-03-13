@@ -26,10 +26,10 @@ from os import walk
 import yaml
 import base64
 
-from vio_lib.vio_utils import BackEndCsv2MissionVsv
-from vio_lib.vio_utils import Indoor2DLoader
+from vio_lib.vio_utils import BackEndCsv2MissionVsv,Indoor2DLoader,OnboardMissionLoader
 
 indoor2Dconfig = Indoor2DLoader("/home/avilon/fmc_rpi_scripts/indoor_config/setting.json")
+missionLoader = OnboardMissionLoader("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions")
 
 # Load the YAML file
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
@@ -116,11 +116,12 @@ def on_message(client, userdata, message):
 						print(contents)
 
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"flightPath":flightPath,"content":contents,"ack":ack}
-						respJson["error"] = "None" if not err else err
-						
+						respJson["error"] = "None" if not err else err.decode("utf-8")
+
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
+
 					elif pkg_type == 'cmd' and pkg_id == 'vioReturnHome':	
 						cmd = 'sh /home/avilon/indoor_gcs_python/onboard_send_pause.sh'
 						print(cmd)
@@ -162,9 +163,8 @@ def on_message(client, userdata, message):
 						print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
 					elif pkg_type == 'cmd' and pkg_id == 'vioMissionList':
-						path = '/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions/'
-						filenames = ','.join(next(walk(path), (None, None, []))[2])
-						print(filenames)
+						filenames = missionLoader.GetMissionListStr()
+						print("filenames:",filenames)
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"mission_list":filenames,"ack":1}
 						respPayload = json.dumps(respJson)
 						print(respPayload)
@@ -203,20 +203,19 @@ def on_message(client, userdata, message):
 			#upload vio mission
 			elif topicArray[3] == 'avilink' and topicArray[4] == 'fmu_cmd' and topicArray[5] == 'vio_mission_upload':
 				try:
-					# print('vio_mission_upload:',message.payload)
+					print('vio_mission_upload:',message.payload)
 					payload = message.payload.decode('utf-8')
 					payload_info = json.loads(payload)
 					pkg_type = payload_info["pkg_type"]
 					pkg_id = payload_info["pkg_id"]
 			
 					flleName = payload_info["file_name"]
-					csv = payload_info["csv"]
-					mission_str = BackEndCsv2MissionVsv(csv)
 
 					if pkg_type == 'cmd' and pkg_id == 'vioUploadMission':	
+						csv = payload_info["csv"]
+						mission_str = BackEndCsv2MissionVsv(csv)
 						print('flleName :',flleName)
 						print('mission_str: ',mission_str)
-						
 					
 						with open("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions/"+flleName+".mission", 'w') as file:
 							file.write(mission_str)
@@ -227,7 +226,17 @@ def on_message(client, userdata, message):
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_upload" % droneSN
 						print(resTopic,"\n")
-						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)										
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
+					elif pkg_type == 'cmd' and pkg_id == 'vioRemoveMission':	
+						print('vioRemoveMission:',flleName)
+						ret = missionLoader.RemoveMission(flleName)
+						ack = 1 if ret else 0
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":flleName,"ack":ack}
+						respPayload = json.dumps(respJson)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_upload" % droneSN
+						print(resTopic,"\n")
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
+
 				except Exception as e:
 					print(e)
 					ack = 0

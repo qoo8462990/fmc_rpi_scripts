@@ -1,4 +1,6 @@
 import json
+import glob
+import os 
 
 def BackEndCsv2MissionVsv(vsv_str):
     pose_str_list = vsv_str.split("\n")
@@ -9,6 +11,31 @@ def BackEndCsv2MissionVsv(vsv_str):
     return mission_csv_str
 
 
+class OnboardMissionLoader:
+    def __init__(self,mission_folder_path):
+        self._mission_folder_path = mission_folder_path
+        self._mission_finder = '{}/*.mission'.format(self._mission_folder_path)
+
+    def GetMissionList(self):
+        mission_name_list = []
+        for filepath in glob.glob(self._mission_finder):
+            mission_name_list.append(os.path.splitext(os.path.basename(filepath))[0])
+        return  mission_name_list
+
+    def GetMissionListStr(self):
+        return ','.join([os.path.basename(f) for f in glob.glob(self._mission_finder)])
+
+    def RemoveMission(self,name):
+        missino_list = self.GetMissionList()
+        if name not in missino_list:
+            return False
+        try:
+            os.remove('{}/{}.mission'.format(self._mission_folder_path,name))
+        except Exception as e:
+            print("An error occurred: ",e)
+            return False
+        return True
+        
 class Indoor2DLoader:
 
     def __init__(self,json_file):
