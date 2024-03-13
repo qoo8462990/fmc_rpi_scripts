@@ -40,6 +40,17 @@ port_value = data['fc_info']['port']
 
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
+
+
+def run_command(cmd):
+    proc = subprocess.Popen(cmd,
+        stdout = subprocess.PIPE,
+        stderr = subprocess.PIPE,
+    )
+    stdout, stderr = proc.communicate()
+ 
+    return proc.returncode, stdout, stderr
+
 def get_Host_name_IP():
 		f=open('/home/avilon_server/dronenet/configuration')
 		lines=f.readlines()
@@ -84,17 +95,18 @@ def on_message(client, userdata, message):
 						# print('flightPath :',flightPath)
 						# print('delayTime: ',delayTime)
 
-						cmd = 'sh /home/avilon/indoor_gcs_python/onboard_send_mission.sh '+ flightPath
+						script_path = '/home/avilon/indoor_gcs_python/onboard_send_mission.sh'
 						# cmd = 'sh /home/avilon/auo_mission_commander/pub_auo_mission.sh auo_mission_demo'
 						# print(cmd)
-						return_code = os.system(cmd)
+						code, out, err = run_command(['bash', script_path,flightPath])
 						# print(return_code)
 						
 
-						if return_code == 0:
+						if not err:
 							print("Select Correct and avaliable mission")		
 							ack = 1
 						else:
+							print("Error: ",err.decode("utf-8"))
 							print("error code: wrong mission select")	
 							ack = 0
 
