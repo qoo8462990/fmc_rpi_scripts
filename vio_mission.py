@@ -116,7 +116,7 @@ def on_message(client, userdata, message):
 						print(contents)
 
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"flightPath":flightPath,"content":contents,"ack":ack}
-						respJson["error"] = = "None" if not err else err
+						respJson["error"] = "None" if not err else err
 						
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
