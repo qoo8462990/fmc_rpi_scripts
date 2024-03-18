@@ -125,7 +125,12 @@ def on_message(client, userdata, message):
 					elif pkg_type == 'cmd' and pkg_id == 'vioTakeoffMission':
 
 						script_path = '/home/avilon/indoor_gcs_python/onboard_send_takeoff.sh'
-						code, out, err = run_command(['bash', script_path])
+						cmd = ['bash', script_path]
+						if "flightPath" in payload_info:
+							flightPath = payload_info["payload_info"]
+							if flightPath and len(flightPath)>0:
+								cmd = ['bash', script_path,"--mission",flightPath]
+						code, out, err = run_command(cmd)
 						if not err:
 							print("Published takeoff")		
 							ack = 1
