@@ -122,22 +122,36 @@ def on_message(client, userdata, message):
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
 
-					elif pkg_type == 'cmd' and pkg_id == 'vioReturnHome':	
-						cmd = 'sh /home/avilon/indoor_gcs_python/onboard_send_pause.sh'
-						print(cmd)
-						return_code = os.system(cmd)
-											
-						if return_code == 0:
-							print("Select Correct and avaliable mission")		
+					elif pkg_type == 'cmd' and pkg_id == 'vioTakeoffMission':
+
+						script_path = '/home/avilon/indoor_gcs_python/onboard_send_takeoff.sh'
+						code, out, err = run_command(['bash', script_path])
+						if not err:
+							print("Published takeoff")		
 							ack = 1
 						else:
-							print("error code: wrong mission select")	
+							print("Error: ",err.decode("utf-8"))
+							print("error code: takeoff error")	
 							ack = 0
 
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":ack}
-					
-						# print(respJson)
-			
+						respPayload = json.dumps(respJson)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
+
+					elif pkg_type == 'cmd' and pkg_id == 'vioReturnHome':	
+
+						script_path = '/home/avilon/indoor_gcs_python/onboard_send_return_origin.sh'
+						code, out, err = run_command(['bash', script_path])
+						if not err:
+							print("Published return home")		
+							ack = 1
+						else:
+							print("Error: ",err.decode("utf-8"))
+							print("error code: return home error")	
+							ack = 0
+
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":ack}
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						print(resTopic,"\n")
