@@ -394,7 +394,10 @@ def on_message(client, userdata, message):
 					payload = message.payload.decode('utf-8')
 					payload_info = json.loads(payload)
 					pkg_type = payload_info["pkg_type"]
-					pkg_id = payload_info["pkg_id"]				
+					pkg_id = payload_info["pkg_id"]	
+					device_unique_id = None
+					if "device_unique_id" in payload_info:
+						device_unique_id=payload_info["device_unique_id"]			
 					base64_string = ""
 					ack = 0
 					if pkg_type == 'cmd':
@@ -406,6 +409,8 @@ def on_message(client, userdata, message):
 							ack = 1
 						respJson = {"pkg_type":"res","pkg_id":"indoor_basemap","timestamp":get_utc_time(),"image":base64_string,"ack":ack}
 						respJson["map_config"] = indoor2Dconfig.map_config
+						if device_unique_id:
+							respJson["device_unique_id"]=device_unique_id
 						respPayload = json.dumps(respJson)
 						#print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/indoor_basemap" % droneSN
