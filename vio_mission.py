@@ -127,7 +127,7 @@ def on_message(client, userdata, message):
 						script_path = '/home/avilon/indoor_gcs_python/onboard_send_takeoff.sh'
 						cmd = ['bash', script_path]
 						if "flightPath" in payload_info:
-							flightPath = payload_info["payload_info"]
+							flightPath = payload_info["flightPath"]
 							if flightPath and len(flightPath)>0:
 								cmd = ['bash', script_path,"--mission",flightPath]
 						code, out, err = run_command(cmd)
