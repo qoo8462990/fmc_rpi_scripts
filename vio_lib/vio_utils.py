@@ -2,7 +2,7 @@ import json
 import glob
 import os 
 
-def BackEndCsv2MissionVsv(vsv_str):
+def BackEndCsv2MissionCsv(vsv_str):
     pose_str_list = vsv_str.split("\n")
     mission_csv_str = ""
     for pose_str in pose_str_list:
