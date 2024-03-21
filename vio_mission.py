@@ -26,7 +26,7 @@ from os import walk
 import yaml
 import base64
 
-from vio_lib.vio_utils import BackEndCsv2MissionVsv,Indoor2DLoader,OnboardMissionLoader
+from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardMissionLoader
 
 indoor2Dconfig = Indoor2DLoader("/home/avilon/fmc_rpi_scripts/indoor_config/setting.json")
 missionLoader = OnboardMissionLoader("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions")
@@ -237,7 +237,7 @@ def on_message(client, userdata, message):
 
 					if pkg_type == 'cmd' and pkg_id == 'vioUploadMission':	
 						csv = payload_info["csv"]
-						mission_str = BackEndCsv2MissionVsv(csv)
+						mission_str = BackEndCsv2MissionCsv(csv)
 						print('flleName :',flleName)
 						print('mission_str: ',mission_str)
 					
