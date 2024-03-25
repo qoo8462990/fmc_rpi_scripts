@@ -4,7 +4,7 @@
     video=/dev/iTL612
     if [ -c "$video" ]; then
         echo "iTL612 detected"
-        /home/avilon/camera-app-itl612/cmd/rb5/rb5
+        /home/avilon/camera-app/cmd/rb5/rb5 -config /home/avilon/camera-app/cmd/rb5/config_thermal.yaml
     fi  
 
     video=/dev/video2
@@ -40,7 +40,7 @@
 
     sleep 1
     if [ -c "$video" ]; then
-        /home/avilon/camera-app-v4l2/cmd/rb5/rb5
+        /home/avilon/camera-app-v4l2/cmd/rb5/rb5 -config /home/avilon/camera-app-v4l2/cmd/rb5/config.yaml
     else
         echo "video mount point not exist, that is not reasonable!!!!!!!!!!!!"
     fi  
