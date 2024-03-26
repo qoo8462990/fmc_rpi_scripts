@@ -1,0 +1,11 @@
+[Unit]
+Description= qmmf streaming service camera 2
+After=4g_online.service
+[Service]
+User=root
+Type=idle
+ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/shell/qmmf_streaming_camera_2.sh"
+Restart=always
+RestartSec=3s
+[Install]
+WantedBy=multi-user.target
