@@ -1,5 +1,5 @@
 [Unit]
-Description= qmmf streaming service
+Description= qmmf streaming service cam 2
 After=4g_online.service
 [Service]
 User=root

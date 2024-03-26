@@ -85,13 +85,21 @@ sudo systemctl daemon-reload
 sudo systemctl start qmmf_streaming.service
 sudo systemctl enable qmmf_streaming.service
 
-echo "depply v4l2_streaming..."
-sudo systemctl stop v4l2_streaming.service
-sudo cp ./v4l2_streaming.service /lib/systemd/system/v4l2_streaming.service
-sudo chmod 644 /lib/systemd/system/v4l2_streaming.service
+echo "depply qmmf_streaming_cam2..."
+sudo systemctl stop qmmf_streaming_cam2.service
+sudo cp ./qmmf_streaming_cam2.service /lib/systemd/system/qmmf_streaming_cam2.service
+sudo chmod 644 /lib/systemd/system/qmmf_streaming_cam2.service
 sudo systemctl daemon-reload
-sudo systemctl start v4l2_streaming.service
-sudo systemctl enable v4l2_streaming.service
+sudo systemctl start qmmf_streaming_cam2.service
+sudo systemctl enable qmmf_streaming_cam2.service
+
+# echo "depply v4l2_streaming..."
+# sudo systemctl stop v4l2_streaming.service
+# sudo cp ./v4l2_streaming.service /lib/systemd/system/v4l2_streaming.service
+# sudo chmod 644 /lib/systemd/system/v4l2_streaming.service
+# sudo systemctl daemon-reload
+# sudo systemctl start v4l2_streaming.service
+# sudo systemctl enable v4l2_streaming.service
 
 # echo "depply rtk_rover_correction..."
 # sudo systemctl stop rtk_rover_correction.service
