@@ -48,9 +48,42 @@ import ast
 import yaml
 # import sendEmail as sendEmail
 
-# Temporary lines start
+# Init configure lines start
 import shutil
 import glob
+
+config_file='/home/avilon/fmc_rpi_scripts/config.ini'
+if not os.path.exists(config_file):
+    template_folder = '/home/avilon/fmc_rpi_scripts/config_templates'
+    templates  = glob.glob("{}/*.ini".format(template_folder))
+
+    print("No configure file detected.")
+    print("Please select a template to initialize with: ")
+    for i,file_path in enumerate(templates):
+        base_name = os.path.basename(file_path).split(".")[0]
+        print(f"[{i}] {base_name}")
+
+    # Ask the user to select a file by its index
+    user_input = input("Enter the index: ")
+
+    # Ensure the input is an integer and within the range of available files
+    try:
+        file_index = int(user_input)
+        if 0 <= file_index < len(templates):
+            selected_file = templates[file_index]
+            print(f"Selected: {selected_file}")
+        else:
+            print("Error: Index out of range.")
+            exit()
+    except ValueError:
+        print("Error: Please enter a valid integer index.")
+        exit()
+
+    template = selected_file
+    shutil.copy(template, config_file)
+    print("After modify the config.ini , run this script again...")
+    exit()
+
 
 # Init indoor START
 indoor_setting_template = "/home/avilon/fmc_rpi_scripts/indoor_config/setting_template.json"
@@ -61,36 +94,7 @@ else:
     shutil.copy(indoor_setting_template, indoor_setting_template_to)
 # Init indoor END
 
-template_folder = '/home/avilon/fmc_rpi_scripts/config_templates'
-templates  = glob.glob("{}/*.ini".format(template_folder))
-
-print("Please select a template to initialize with: ")
-for i,file_path in enumerate(templates):
-    base_name = os.path.basename(file_path).split(".")[0]
-    print(f"[{i}] {base_name}")
-
-# Ask the user to select a file by its index
-user_input = input("Enter the index: ")
-
-# Ensure the input is an integer and within the range of available files
-try:
-    file_index = int(user_input)
-    if 0 <= file_index < len(templates):
-        selected_file = templates[file_index]
-        print(f"Selected: {selected_file}")
-    else:
-        print("Error: Index out of range.")
-        exit()
-except ValueError:
-    print("Error: Please enter a valid integer index.")
-    exit()
-
-template = selected_file
-
-# template = '/home/avilon/fmc_rpi_scripts/conf_template.ini'
-template_to = '/home/avilon/fmc_rpi_scripts/config.ini'
-shutil.copy(template, template_to)
-# Temporary lines End
+# Init configure lines End
 
 config = configparser.ConfigParser()
 config.read('/home/avilon/fmc_rpi_scripts/config.ini')
