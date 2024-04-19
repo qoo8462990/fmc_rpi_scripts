@@ -5,8 +5,17 @@ network_card=$(iw dev | grep -o wl.*)
 ifconfig $network_card down
 sleep 1
 
-ssid=$(cat /sys/bus/soc/devices/soc0/serial_number)
-echo $ssid
+#!/bin/bash
+
+# Path to the config file
+config_file="/home/avilon/fmc_rpi_scripts/config.ini"
+
+# Extract the value associated with displayserial36 using grep, sed, and tr
+ssid=$(grep -a 'displayserial36' "$config_file" | sed 's/displayserial36 *= *//' | tr -d '[:space:]')
+
+# Print the serial number
+echo "Serial number is SSID: $ssid"
+
 sed -i 's/^ssid=.*/ssid='"avilon$ssid"'/g' /data/misc/wifi/hostapd.conf
 sed -i 's/^wpa_passphrase=.*/wpa_passphrase='"$ssid"'/g' /data/misc/wifi/hostapd.conf
 

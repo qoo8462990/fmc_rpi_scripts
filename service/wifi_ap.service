@@ -1,0 +1,10 @@
+[Unit]
+Description=wifi ap service
+After=4g_online.service
+[Service]
+User=root
+Type=idle
+ExecStart=/bin/bash -c "/home/avilon/fmc_rpi_scripts/shell/wifi_ap.sh"
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

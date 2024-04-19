@@ -1,37 +1,82 @@
 # if ping -q -c 1 -W 1 www.google.com >/dev/null; then
 #     echo "IPv4 is up, no need to do anything"
+#     exit
 # else
 #     echo "IPv4 is down, run dialing"
 # fi
-module=/dev/QUECTEL_AT
-if [ -c "$module" ]; then
-    echo "QUECTEL Device detected"
-    echo -e "\nnameserver 8.8.8.8" >> /etc/resolv.conf
 
-    ifconfig wwan0 down; 
-    raw_ip=/sys/class/net/wwan0/qmi/raw_ip
-    if [ -c "$raw_ip" ]; then
-        echo Y > /sys/class/net/wwan0/qmi/raw_ip
+#!/bin/bash
+
+# Absolute path to config.yaml
+
+
+#!/bin/bash
+
+# Absolute path to config.yaml
+config_file="/home/avilon/fmu-core/cmd/rb5/config.yaml"
+
+# Function to extract value from YAML
+extract_value() {
+    local key="$1"
+    local filename="$2"
+    local value=$(sed -n -E "s/^\s*$key:\s*(.*)/\1/p" "$filename")
+    echo "$value"
+}
+
+# Extract the 'type' value from the 'internet' section
+type_value=$(extract_value "type" "$config_file")
+
+# Print the value of 'type'
+if [ -n "$type_value" ]; then
+    echo "The type is: $type_value"
+
+        # Check if type_value is "wifi" or "wwan"
+    if [ "$type_value" = "wwan" ]; then
+        echo "This is either a wifi or wwan connection."
+        # Add your commands here for wifi or wwan connection
+
+        module=/dev/QUECTEL_AT
+        if [ -c "$module" ]; then
+            echo "QUECTEL Device detected"
+            echo -e "\nnameserver 8.8.8.8" >> /etc/resolv.conf
+
+            ifconfig wwan0 down; 
+            raw_ip=/sys/class/net/wwan0/qmi/raw_ip
+            if [ -c "$raw_ip" ]; then
+                echo Y > /sys/class/net/wwan0/qmi/raw_ip
+            fi
+
+            /home/avilon/quectel-CM/quectel-CM -s internet
+        fi
+
+        echo 1bc7 1060 > /sys/bus/usb-serial/drivers/option1/new_id
+        echo 1bc7 1061 > /sys/bus/usb-serial/drivers/option1/new_id
+        echo 1bc7 1062 > /sys/bus/usb-serial/drivers/option1/new_id
+        echo 1bc7 1063 > /sys/bus/usb-serial/drivers/option1/new_id
+
+        module2=/dev/TELIT_DIAG3
+        if [ -c "$module2" ]; then
+            echo "TELIT Device detected"
+            echo -e "\nnameserver 8.8.8.8" >> /etc/resolv.conf
+
+            ifconfig wwan0 down; 
+            raw_ip=/sys/class/net/wwan0/qmi/raw_ip
+            if [ -c "$raw_ip" ]; then
+                echo Y > /sys/class/net/wwan0/qmi/raw_ip
+            fi
+
+            /home/avilon/quectel-CM/quectel-CM -s internet
+        fi
+
+    else
+        echo "This is not a wifi or wwan connection."
+        ifconfig wwan0 down
+        ifconfig usb0 down
+        # Add your commands here for other types of connections
     fi
 
-    /home/avilon/quectel-CM/quectel-CM -s internet
+else
+    echo "Type not found in config.yaml or internet section does not exist."
 fi
 
-echo 1bc7 1060 > /sys/bus/usb-serial/drivers/option1/new_id
-echo 1bc7 1061 > /sys/bus/usb-serial/drivers/option1/new_id
-echo 1bc7 1062 > /sys/bus/usb-serial/drivers/option1/new_id
-echo 1bc7 1063 > /sys/bus/usb-serial/drivers/option1/new_id
 
-module2=/dev/TELIT_DIAG3
-if [ -c "$module2" ]; then
-    echo "TELIT Device detected"
-    echo -e "\nnameserver 8.8.8.8" >> /etc/resolv.conf
-
-    ifconfig wwan0 down; 
-    raw_ip=/sys/class/net/wwan0/qmi/raw_ip
-    if [ -c "$raw_ip" ]; then
-        echo Y > /sys/class/net/wwan0/qmi/raw_ip
-    fi
-
-    /home/avilon/quectel-CM/quectel-CM -s internet
-fi

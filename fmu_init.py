@@ -52,6 +52,16 @@ import yaml
 import shutil
 import glob
 
+parser = argparse.ArgumentParser(description="Your script description here")
+parser.add_argument("-i", "--interface", choices=["wwan", "wifi"], default="wifi", help="Specify the interface (wwan or wifi)")
+    
+args = parser.parse_args()
+try:
+    args = parser.parse_args()
+except argparse.ArgumentError:
+    # If an invalid argument is provided, set the default interface to wifi
+    args = argparse.Namespace(interface="wifi")
+
 config_file='/home/avilon/fmc_rpi_scripts/config.ini'
 if not os.path.exists(config_file):
     template_folder = '/home/avilon/fmc_rpi_scripts/config_templates'
@@ -112,7 +122,7 @@ with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
     data = yaml.safe_load(file)
 
 # Access the value on line 11 (/dev/ttyUSB1)
-port_value = data['fc_info']['port']
+port_value = config['fmu_info']['avicon_port']
 
 # Print the result
 print(port_value)
@@ -210,33 +220,37 @@ with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
     config.write(configfile)
 
 qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config.yaml'
-base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"\n")
-base.replace_line(qmmf_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
-base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"\n")
-base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+if os.path.exists(qmmf_streaming_path):
+    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
+    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_thermal.yaml'
-base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
-base.replace_line(qmmf_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
-base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+if os.path.exists(qmmf_streaming_path):
+    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
+    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
-base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
-base.replace_line(v4l2_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
-base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+if os.path.exists(v4l2_streaming_path):
+    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
+    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 v4l2_streaming_path = '/home/avilon/camera-app-itl612/cmd/rb5/config.yaml'
-base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
-base.replace_line(v4l2_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
-base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+if os.path.exists(v4l2_streaming_path):
+    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
+    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 
 # replace yaml file 
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
@@ -244,7 +258,9 @@ with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
 # Access the value on line 11 (/dev/ttyUSB1)
 data['mqtt']['host'] = config['server']['dronenet']
 data['media']['host'] = config['server']['media-dronenet']
-data['internet']['type'] = config['internet']['type']
+data['internet']['type'] = args.interface
+data['fc_info']['port'] = config['fmu_info']['avicon_port']
+print("RB5 internet configuration is set to:",args.interface )
 
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'w') as file:
     yaml.dump(data, file, default_flow_style=False)

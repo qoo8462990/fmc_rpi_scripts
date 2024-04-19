@@ -93,13 +93,21 @@ sudo systemctl daemon-reload
 sudo systemctl start qmmf_streaming_camera_2.service
 sudo systemctl enable qmmf_streaming_camera_2.service
 
-# echo "depply v4l2_streaming..."
-# sudo systemctl stop v4l2_streaming.service
-# sudo cp ./v4l2_streaming.service /lib/systemd/system/v4l2_streaming.service
-# sudo chmod 644 /lib/systemd/system/v4l2_streaming.service
-# sudo systemctl daemon-reload
-# sudo systemctl start v4l2_streaming.service
-# sudo systemctl enable v4l2_streaming.service
+echo "depply v4l2_streaming..."
+sudo systemctl stop v4l2_streaming.service
+sudo cp ./v4l2_streaming.service /lib/systemd/system/v4l2_streaming.service
+sudo chmod 644 /lib/systemd/system/v4l2_streaming.service
+sudo systemctl daemon-reload
+sudo systemctl start v4l2_streaming.service
+sudo systemctl enable v4l2_streaming.service
+
+echo "depply wifi_ap..."
+sudo systemctl stop wifi_ap.service
+sudo cp ./wifi_ap.service /lib/systemd/system/wifi_ap.service
+sudo chmod 644 /lib/systemd/system/wifi_ap.service
+sudo systemctl daemon-reload
+sudo systemctl stop wifi_ap.service
+sudo systemctl disable wifi_ap.service
 
 # echo "depply rtk_rover_correction..."
 # sudo systemctl stop rtk_rover_correction.service
@@ -125,3 +133,4 @@ sudo systemctl enable qmmf_streaming_camera_2.service
 # sudo systemctl daemon-reload
 # sudo systemctl stop deploy.service
 # sudo systemctl enable deploy.service
+
