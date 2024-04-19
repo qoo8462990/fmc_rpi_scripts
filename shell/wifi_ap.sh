@@ -1,11 +1,26 @@
+config_file="/home/avilon/fmu-core/cmd/rb5/config.yaml"
 
+# Function to extract value from YAML
+extract_value() {
+    local key="$1"
+    local filename="$2"
+    local value=$(sed -n -E "s/^\s*$key:\s*(.*)/\1/p" "$filename")
+    echo "$value"
+}
+
+# Extract the 'type' value from the 'internet' section
+type_value=$(extract_value "type" "$config_file")
+if [ "$type_value" = "wwan" ]; then
+    echo 'Using wwan now, can switch wifi to AP mode'
+else
+    echo 'Using wifi now, cannot switch wifi to AP mode'
+    exit
+fi
 
 network_card=$(iw dev | grep -o wl.*)
 
 ifconfig $network_card down
 sleep 1
-
-#!/bin/bash
 
 # Path to the config file
 config_file="/home/avilon/fmc_rpi_scripts/config.ini"
