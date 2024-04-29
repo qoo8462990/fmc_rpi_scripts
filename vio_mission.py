@@ -357,14 +357,23 @@ def on_message(client, userdata, message):
 					pkg_type = payload_info["pkg_type"]
 					pkg_id = payload_info["pkg_id"]
 					action = payload_info["action"]
+					odom_srv_arg_file_path = "/home/avilon/multi_vio_v2_ws/services/odom_argument.app_cmd"
 					if pkg_type == 'cmd':
 						cmd = ""
 						if pkg_id == "vio_cmd":
 							if action == 'VIO_START':
+								with open(odom_srv_arg_file_path,"w") as odom_arg_file:
+									odom_arg_file.write("")#reset argument
 								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/start_vio_service.sh'
 							elif action == "VIO_STOP":
 								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/stop_vio_service.sh'
 							elif action == "VIO_RESTART":
+								with open(odom_srv_arg_file_path,"w") as odom_arg_file:
+									odom_arg_file.write("")#reset argument
+								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/restart_vio_service.sh'
+							elif action == "VIO_RESTART_NON_CORRECTION":
+								with open(odom_srv_arg_file_path,"w") as f:
+									odom_arg_file.write("-dl")#VIO_RESTART_NON_CORRECTION
 								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/restart_vio_service.sh'
 						elif pkg_id == "vio_record_cmd":
 							if action == 'VIO_RECORD_START':
