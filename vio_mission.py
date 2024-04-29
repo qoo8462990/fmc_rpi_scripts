@@ -372,7 +372,7 @@ def on_message(client, userdata, message):
 									odom_arg_file.write("")#reset argument
 								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/restart_vio_service.sh'
 							elif action == "VIO_RESTART_NON_CORRECTION":
-								with open(odom_srv_arg_file_path,"w") as f:
+								with open(odom_srv_arg_file_path,"w") as odom_arg_file:
 									odom_arg_file.write("-dl")#VIO_RESTART_NON_CORRECTION
 								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/restart_vio_service.sh'
 						elif pkg_id == "vio_record_cmd":
