@@ -26,10 +26,11 @@ from os import walk
 import yaml
 import base64
 
-from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardMissionLoader,MarkerConfigLoader
+from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardFileLoader,MarkerConfigLoader
 
 indoor2Dconfig = Indoor2DLoader("/home/avilon/fmc_rpi_scripts/indoor_config/setting.json")
-missionLoader = OnboardMissionLoader("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions")
+missionLoader = OnboardFileLoader("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions",".mission")
+mapLoader = OnboardFileLoader("/home/avilon/rtabmap_ws/map_storage",".db")
 markerLoader = MarkerConfigLoader("/home/avilon/rtabmap_ws/map_storage/tags_config.json")
 
 # Load the YAML file
@@ -188,7 +189,7 @@ def on_message(client, userdata, message):
 						print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
 					elif pkg_type == 'cmd' and pkg_id == 'vioMissionList':
-						filenames = missionLoader.GetMissionListStr()
+						filenames = missionLoader.GetListStr()
 						print("filenames:",filenames)
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"mission_list":filenames,"ack":1}
 						respPayload = json.dumps(respJson)
@@ -254,7 +255,7 @@ def on_message(client, userdata, message):
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
 					elif pkg_type == 'cmd' and pkg_id == 'vioRemoveMission':	
 						print('vioRemoveMission:',flleName)
-						ret = missionLoader.RemoveMission(flleName)
+						ret = missionLoader.RemoveFile(flleName)
 						ack = 1 if ret else 0
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":flleName,"ack":ack}
 						respPayload = json.dumps(respJson)
@@ -287,14 +288,23 @@ def on_message(client, userdata, message):
 						device_unique_id=payload_info["device_unique_id"]	
 
 					if pkg_type == 'cmd' and pkg_id == 'rtabMapList':
-						path = '/home/avilon/rtabmap_ws/map_storage/'
-						filenames = ','.join(next(walk(path), (None, None, []))[2])
+						filenames = mapLoader.GetListStr()
 						print(filenames)
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"map_list":filenames,"ack":1}
 						respPayload = json.dumps(respJson)
 						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
 						print(resTopic)
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
+					elif pkg_type == 'cmd' and pkg_id == 'RemoveMap':
+						file_name = payload_info["file_name"]
+						print('Remove Map:',flleName)
+						ret = mapLoader.RemoveFile(flleName)
+						ack = 1 if ret else 0
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":flleName,"ack":ack}
+						respPayload = json.dumps(respJson)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
+						print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
 					elif pkg_type == 'cmd' and pkg_id == 'buildMap':
 						#build map

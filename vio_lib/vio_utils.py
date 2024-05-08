@@ -25,27 +25,30 @@ class MarkerConfigLoader:
         with open(self.config_path,"w") as file:
             json.dump(json_data,file,indent=2)
 
+class OnboardFileLoader:
+    def __init__(self,folder_path,finder_str):
+        self._folder_path = folder_path
+        self._finder_str = finder_str
+        self._finder = '{}/*{}'.format(self._folder_path,self._finder_str)
+        print("Init loader. Finder:",self._finder)
 
-class OnboardMissionLoader:
-    def __init__(self,mission_folder_path):
-        self._mission_folder_path = mission_folder_path
-        self._mission_finder = '{}/*.mission'.format(self._mission_folder_path)
+    def GetList(self):
+        name_list = []
+        for filepath in glob.glob(self._finder):
+            name_list.append(os.path.splitext(os.path.basename(filepath))[0])
+        return  name_list
 
-    def GetMissionList(self):
-        mission_name_list = []
-        for filepath in glob.glob(self._mission_finder):
-            mission_name_list.append(os.path.splitext(os.path.basename(filepath))[0])
-        return  mission_name_list
+    def GetListStr(self):
+        return ','.join([os.path.basename(f) for f in glob.glob(self._finder)])
 
-    def GetMissionListStr(self):
-        return ','.join([os.path.basename(f) for f in glob.glob(self._mission_finder)])
-
-    def RemoveMission(self,name):
-        missino_list = self.GetMissionList()
-        if name not in missino_list:
+    def RemoveFile(self,name):
+        file_list = self.GetList()
+        # print(file_list)
+        if name not in file_list:
+            print("remove fail. name error")
             return False
         try:
-            os.remove('{}/{}.mission'.format(self._mission_folder_path,name))
+            os.remove('{}/{}{}'.format(self._folder_path,name,self._finder_str))
         except Exception as e:
             print("An error occurred: ",e)
             return False
