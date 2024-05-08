@@ -10,6 +10,21 @@ def BackEndCsv2MissionCsv(vsv_str):
             mission_csv_str+=pose_str+",0,''\n"
     return mission_csv_str
 
+class MarkerConfigLoader:
+    def __init__(self,config_path):
+        self.config_path = config_path
+    
+    def GetConfigJsonData(self):
+        if not os.path.exists(self.config_path):
+            return None
+        with open(self.config_path,"r") as file:
+            json_data = json.load(file)
+            return json_data
+
+    def SaveConfigJsonData(self,json_data):
+        with open(self.config_path,"w") as file:
+            json.dump(json_data,file,indent=2)
+
 
 class OnboardMissionLoader:
     def __init__(self,mission_folder_path):
