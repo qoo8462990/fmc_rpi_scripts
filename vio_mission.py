@@ -296,12 +296,13 @@ def on_message(client, userdata, message):
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
 						print(resTopic)
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
-					elif pkg_type == 'cmd' and pkg_id == 'RemoveMap':
+					elif pkg_type == 'cmd' and pkg_id == 'removeMap':
 						file_name = payload_info["file_name"]
-						print('Remove Map:',flleName)
-						ret = mapLoader.RemoveFile(flleName)
+						print('Remove Map:',file_name)
+						ret = mapLoader.RemoveFile(file_name)
 						ack = 1 if ret else 0
-						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":flleName,"ack":ack}
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":file_name,"ack":ack}
+						print(respJson)
 						if device_unique_id:
 							respJson["device_unique_id"]=device_unique_id
 						respPayload = json.dumps(respJson)
