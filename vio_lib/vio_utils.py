@@ -6,8 +6,19 @@ def BackEndCsv2MissionCsv(vsv_str):
     pose_str_list = vsv_str.split("\n")
     mission_csv_str = ""
     for pose_str in pose_str_list:
-        if len(pose_str.split(","))==5:
-            mission_csv_str+=pose_str+",0,''\n"
+        if len(pose_str)>0:
+            # print("pose_str:",pose_str)
+            pt = pose_str.split(",")
+            pt_len = len(pt)
+            new_pt = [0,0,0,0,2.0,0," "]
+            new_pt_len=len(new_pt)
+            new_pt[:pt_len] =pt
+            for i,index_data in enumerate(new_pt):
+                mission_csv_str+=str(index_data)
+                if i <new_pt_len-1:
+                    mission_csv_str+=","
+                else:
+                    mission_csv_str+="\n"
     return mission_csv_str
 
 class MarkerConfigLoader:
