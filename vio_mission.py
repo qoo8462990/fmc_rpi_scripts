@@ -302,6 +302,8 @@ def on_message(client, userdata, message):
 						ret = mapLoader.RemoveFile(flleName)
 						ack = 1 if ret else 0
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":flleName,"ack":ack}
+						if device_unique_id:
+							respJson["device_unique_id"]=device_unique_id
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
 						print(resTopic,"\n")
