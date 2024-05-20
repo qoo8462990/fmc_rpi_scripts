@@ -423,7 +423,10 @@ def on_message(client, userdata, message):
 								cmd = 'sudo systemctl stop bag_debug.service'
 						elif pkg_id == "update_detect_result":	
 							if action == "UPDATE_DETECT_RESULT":
-								cmd = 'sudo sh /home/avilon/warehouse_management_backend/app_update_detected_result.sh'												
+								cmd = 'sudo sh /home/avilon/warehouse_management_backend/app_update_detected_result.sh'		
+						elif pkg_id == "camera_cmd":	
+							if action == "camera_capture":
+								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/pub_cam_capture.sh'										
 						print("FMC CMD:",cmd)
 						return_code = os.popen(cmd)
 						print("return_code:",return_code)
