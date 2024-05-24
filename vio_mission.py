@@ -27,6 +27,7 @@ import yaml
 import base64
 
 from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardFileLoader,MarkerConfigLoader
+from vio_lib.system_info import GetDiskFreeSpaceInfo
 
 indoor2Dconfig = Indoor2DLoader("/home/avilon/fmc_rpi_scripts/indoor_config/setting.json")
 missionLoader = OnboardFileLoader("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions",".mission")
@@ -506,7 +507,18 @@ client.on_subscribe = on_subscribe
 print("Connecting to avilon_server")
 client.connect(server, int(port), keepalive=10)
 
-client.loop_forever()
+# client.loop_forever()
+client.loop_start()
+
+
+system_info_topic = "Security/%s/mqtt_server/avilink/fmu_cmd/system_info" % mqtt_username
+print("system_info_topic: ",system_info_topic)
+while True:
+	system_info_json_data = GetDiskFreeSpaceInfo("/")
+	print("system_info:",system_info_json_data)
+	system_info_payload = json.dumps(system_info_json_data)
+	client.publish(topic = system_info_topic, payload = system_info_payload , qos = 0, retain = False)		
+	time.sleep(1)
 # test = {
 #     "pkg_type": "cmd",
 #     "pkg_id": "vioUploadMission",
