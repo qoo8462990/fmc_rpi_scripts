@@ -27,6 +27,7 @@ import yaml
 import base64
 
 from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardFileLoader,MarkerConfigLoader
+from vio_lib.system_info import GetDiskFreeSpaceInfo
 
 indoor2Dconfig = Indoor2DLoader("/home/avilon/fmc_rpi_scripts/indoor_config/setting.json")
 missionLoader = OnboardFileLoader("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions",".mission")
@@ -423,7 +424,10 @@ def on_message(client, userdata, message):
 								cmd = 'sudo systemctl stop bag_debug.service'
 						elif pkg_id == "update_detect_result":	
 							if action == "UPDATE_DETECT_RESULT":
-								cmd = 'sudo sh /home/avilon/warehouse_management_backend/app_update_detected_result.sh'												
+								cmd = 'sudo sh /home/avilon/warehouse_management_backend/app_update_detected_result.sh'		
+						elif pkg_id == "camera_cmd":	
+							if action == "camera_capture":
+								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/pub_cam_capture.sh'										
 						print("FMC CMD:",cmd)
 						return_code = os.popen(cmd)
 						print("return_code:",return_code)
@@ -503,7 +507,18 @@ client.on_subscribe = on_subscribe
 print("Connecting to avilon_server")
 client.connect(server, int(port), keepalive=10)
 
-client.loop_forever()
+# client.loop_forever()
+client.loop_start()
+
+
+system_info_topic = "Security/%s/mqtt_server/avilink/fmu_cmd/system_info" % mqtt_username
+print("system_info_topic: ",system_info_topic)
+while True:
+	system_info_json_data = GetDiskFreeSpaceInfo("/")
+	print("system_info:",system_info_json_data)
+	system_info_payload = json.dumps(system_info_json_data)
+	client.publish(topic = system_info_topic, payload = system_info_payload , qos = 0, retain = False)		
+	time.sleep(1)
 # test = {
 #     "pkg_type": "cmd",
 #     "pkg_id": "vioUploadMission",
