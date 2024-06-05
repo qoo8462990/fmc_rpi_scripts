@@ -45,7 +45,7 @@ if [ -n "$type_value" ]; then
             if [ -c "$raw_ip" ]; then
                 echo Y > /sys/class/net/wwan0/qmi/raw_ip
             fi
-
+            systemctl restart mqtt_avicon.service
             /home/avilon/quectel-CM/quectel-CM -s internet
         fi
 
@@ -64,7 +64,7 @@ if [ -n "$type_value" ]; then
             if [ -c "$raw_ip" ]; then
                 echo Y > /sys/class/net/wwan0/qmi/raw_ip
             fi
-
+            systemctl restart mqtt_avicon.service
             /home/avilon/quectel-CM/quectel-CM -s internet
         fi
 
