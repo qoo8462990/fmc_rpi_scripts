@@ -106,8 +106,8 @@ sudo systemctl stop wifi_ap.service
 sudo cp ./wifi_ap.service /lib/systemd/system/wifi_ap.service
 sudo chmod 644 /lib/systemd/system/wifi_ap.service
 sudo systemctl daemon-reload
-sudo systemctl stop wifi_ap.service
-sudo systemctl disable wifi_ap.service
+sudo systemctl start wifi_ap.service
+sudo systemctl enable wifi_ap.service
 
 # echo "depply rtk_rover_correction..."
 # sudo systemctl stop rtk_rover_correction.service

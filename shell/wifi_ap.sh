@@ -8,14 +8,41 @@ extract_value() {
     echo "$value"
 }
 
-# Extract the 'type' value from the 'internet' section
-type_value=$(extract_value "type" "$config_file")
-if [ "$type_value" = "wwan" ]; then
-    echo 'Using wwan now, can switch wifi to AP mode'
+sleep 1
+
+
+# Check if wlan0 exists and has an IP address
+ip_address=$(ip addr show wlan0 | grep 'inet ' | awk '{print $2}')
+
+if [ -z "$ip_address" ]; then
+    echo "wlan0 does not have an IP address."
+    # Add any additional actions you want to take if wlan0 doesn't have an IP
 else
-    echo 'Using wifi now, cannot switch wifi to AP mode'
+    echo "wlan0 has an IP address: $ip_address"
+    # Add any additional actions you want to take if wlan0 has an IP
     exit
 fi
+
+# if : >/dev/tcp/8.8.8.8/53; then
+#     echo 'Internet available.'
+#     type_value=$(extract_value "type" "$config_file")
+#     if [ "$type_value" = "wwan" ]; then
+#         echo 'Using wwan now, can switch wifi to AP mode'
+#     else
+#         echo 'Using wifi now, cannot switch wifi to AP mode'
+#         exit
+#     fi
+# else
+#   echo 'Offline. Switch to AP mode'
+# fi
+# # Extract the 'type' value from the 'internet' section
+# type_value=$(extract_value "type" "$config_file")
+# if [ "$type_value" = "wwan" ]; then
+#     echo 'Using wwan now, can switch wifi to AP mode'
+# else
+#     echo 'Using wifi now, cannot switch wifi to AP mode'
+#     exit
+# fi
 
 network_card=$(iw dev | grep -o wl.*)
 
