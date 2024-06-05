@@ -8,7 +8,7 @@ extract_value() {
     echo "$value"
 }
 
-sleep 1
+sleep 30
 
 
 # Check if wlan0 exists and has an IP address
