@@ -17,9 +17,33 @@ ip_address=$(ip addr show wlan0 | grep 'inet ' | awk '{print $2}')
 if [ -z "$ip_address" ]; then
     echo "wlan0 does not have an IP address."
     # Add any additional actions you want to take if wlan0 doesn't have an IP
+    # Add any additional actions you want to take if wlan0 has an IP
+    
+    # Define the device paths
+    device1="/dev/QUECTEL_AT"
+    device2="/dev/TELIT_DIAG3"
+    # Check if either device exists
+    if [ -e "$device1" ]; then
+        yaml_file="/home/avilon/fmu-core/cmd/rb5/config.yaml"
+        sed -i -e '/internet:/,/^type:/s/^\( *type: *\).*/\1wwan/' "$yaml_file"
+    elif [ -e "$device2" ]; then
+        yaml_file="/home/avilon/fmu-core/cmd/rb5/config.yaml"
+        sed -i -e '/internet:/,/^type:/s/^\( *type: *\).*/\1wwan/' "$yaml_file"
+    else
+        echo "Neither $device1 nor $device2 exists."
+    fi
+    systemctl restart mqtt_avicon.service
+    echo "nameserver 8.8.8.8" >> /etc/resolv.conf
 else
     echo "wlan0 has an IP address: $ip_address"
+
+
+    echo "Set fmu-core to wifi mode"
     # Add any additional actions you want to take if wlan0 has an IP
+    yaml_file="/home/avilon/fmu-core/cmd/rb5/config.yaml"
+    sed -i -e '/internet:/,/^type:/s/^\( *type: *\).*/\1wifi/' "$yaml_file"
+    systemctl restart mqtt_avicon.service
+    systemctl stop 4g_online.service
     exit
 fi
 
@@ -82,3 +106,5 @@ dnsmasq -i wlan0 -l /data/dnsmasq.leases --no-daemon --no-resolv \
 # Forwarding configuration #
 echo 1 > /proc/sys/net/ipv4/ip_forward
 iptables -t nat -A POSTROUTING -o eth0 -j MASQUERADE
+
+echo "nameserver 8.8.8.8" >> /etc/resolv.conf
