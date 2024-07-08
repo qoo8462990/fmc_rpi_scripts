@@ -3,6 +3,6 @@
     "map_config":{
         "origin":[250,250],
         "drone_size":[70,70],
-        "scale_m": 100
+        "scale_m": -1
    }
 }
