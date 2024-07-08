@@ -1,12 +1,10 @@
 [Unit]
-Description=ntrip client service
-Require=rc.local.service 
-After=rc.local.service
+Description=ntrip_client service
+After=4g_online.service
 [Service]
-User=pi
+User=root
 Type=idle
-ExecStart=/bin/bash -c "/usr/bin/python /home/pi/fmc_rpi_scripts/rtk_correction/ntrip_client.py"
-Restart=always
-RestartSec=3s
+ExecStart=/bin/bash -c "sh /home/avilon/fmc_rpi_scripts/rtk_correction/ntrip_client.sh"
+RemainAfterExit=yes
 [Install]
 WantedBy=multi-user.target

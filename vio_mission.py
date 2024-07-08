@@ -427,7 +427,15 @@ def on_message(client, userdata, message):
 								cmd = 'sudo sh /home/avilon/warehouse_management_backend/app_update_detected_result.sh'		
 						elif pkg_id == "camera_cmd":	
 							if action == "camera_capture":
-								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/pub_cam_capture.sh'										
+								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/pub_cam_capture.sh'
+						elif pkg_id == 'rtk_cmd':
+							if action == "RTK_START":
+								with open('/home/avilon/fmc_rpi_scripts/rtk_correction/rtk_config', 'w') as file:
+									lines = [payload_info["lat"],"\n",payload_info["lon"],"\n",payload_info["user_name"],"\n",payload_info["pwd"],"\n",payload_info["caster"],"\n",payload_info["port"],"\n",payload_info["mount_point"],"\n"]
+									file.writelines(lines)
+								cmd = 'sudo systemctl restart ntrip_client.service'
+							elif action == "RTK_STOP":
+								cmd = 'sudo systemctl stop ntrip_client.service'														
 						print("FMC CMD:",cmd)
 						return_code = os.popen(cmd)
 						print("return_code:",return_code)
