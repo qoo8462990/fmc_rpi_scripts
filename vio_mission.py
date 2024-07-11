@@ -468,6 +468,9 @@ def on_message(client, userdata, message):
 					base64_string = ""
 					ack = 0
 					if pkg_type == 'cmd':
+						if indoor2Dconfig.image_path is None or indoor2Dconfig.map_config is None:
+							print("Bad indoor configuration.Ignore command.")
+							return
 						with open(indoor2Dconfig.image_path, 'rb') as image_file:
 							base64_bytes = base64.b64encode(image_file.read())
 							#print(base64_bytes)

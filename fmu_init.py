@@ -96,10 +96,18 @@ if not os.path.exists(config_file):
 
 
 # Init indoor START
+print("Initializing indoor config...")
 indoor_setting_template = "/home/avilon/fmc_rpi_scripts/indoor_config/setting_template.json"
 indoor_setting_template_to = '/home/avilon/fmc_rpi_scripts/indoor_config/setting.json'
 if os.path.exists(indoor_setting_template_to):
-    print("indoor setting already exist, skip.")
+    #test file empty
+    with open(indoor_setting_template_to) as file:
+        if len(file.read())==0:
+            print("Detect empty config file. Try to fix it...")
+            shutil.copy(indoor_setting_template, indoor_setting_template_to)
+            print("Overwrite indoor config done.")
+        else:
+            print("indoor setting already exist, skip.")
 else:
     shutil.copy(indoor_setting_template, indoor_setting_template_to)
 # Init indoor END
