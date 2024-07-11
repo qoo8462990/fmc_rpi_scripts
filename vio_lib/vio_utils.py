@@ -1,6 +1,7 @@
 import json
 import glob
 import os 
+import shutil
 
 def BackEndCsv2MissionCsv(vsv_str):
     pose_str_list = vsv_str.split("\n")
@@ -68,7 +69,12 @@ class OnboardFileLoader:
 class Indoor2DLoader:
 
     def __init__(self,json_file):
-        with open(json_file,"r") as file:
-            json_data = json.load(file)
-            self.image_path = json_data["image"]
-            self.map_config = json_data["map_config"]
+        self.image_path = None
+        self.map_config = None
+        try:
+            with open(json_file,"r") as file:
+                json_data = json.load(file)
+                self.image_path = json_data["image"]
+                self.map_config = json_data["map_config"]
+        except:
+            print("Fail to load indoor config.")
