@@ -32,7 +32,7 @@ from vio_lib.system_info import GetDiskFreeSpaceInfo
 indoor2Dconfig = Indoor2DLoader("/home/avilon/fmc_rpi_scripts/indoor_config/setting.json")
 missionLoader = OnboardFileLoader("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions",".mission")
 mapLoader = OnboardFileLoader("/home/avilon/rtabmap_ws/map_storage",".db")
-markerLoader = MarkerConfigLoader("/home/avilon/rtabmap_ws/map_storage/tags_config.json")
+markerLoader = MarkerConfigLoader("/home/avilon/rtabmap_ws/map_storage")
 
 # Load the YAML file
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
