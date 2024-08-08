@@ -6,6 +6,8 @@ import numpy as np
 
 def quaternion_from_euler(ai, aj, ak):
     # Assuming axes is always 'rzyx' for this example
+    #input should be [yaw , pitch ,roll]
+    # return [x, y, z, w]
     ci = np.cos(ai / 2.0)
     si = np.sin(ai / 2.0)
     cj = np.cos(aj / 2.0)
@@ -63,7 +65,7 @@ class TagData:
         self.yaw = 0
 
     def GetQuaternions(self):
-        quaternion = quaternion_from_euler(self.roll, self.pitch, self.yaw)
+        quaternion = quaternion_from_euler(self.yaw, self.pitch, self.roll)
         return quaternion
         
     @staticmethod
