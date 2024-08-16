@@ -2,6 +2,7 @@ import json
 import glob
 import os 
 import shutil
+from vio_lib.TagStorage import TagStorage,TagData
 
 def BackEndCsv2MissionCsv(vsv_str):
     pose_str_list = vsv_str.split("\n")
@@ -23,9 +24,10 @@ def BackEndCsv2MissionCsv(vsv_str):
     return mission_csv_str
 
 class MarkerConfigLoader:
-    def __init__(self,config_path):
-        self.config_path = config_path
-    
+    def __init__(self,config_folder):
+        self.config_path = os.path.join(config_folder,"tags_config.json")
+        self.storage = TagStorage(config_folder)
+        
     def GetConfigJsonData(self):
         if not os.path.exists(self.config_path):
             return None
@@ -34,8 +36,15 @@ class MarkerConfigLoader:
             return json_data
 
     def SaveConfigJsonData(self,json_data):
-        with open(self.config_path,"w") as file:
-            json.dump(json_data,file,indent=2)
+        try:
+            self.storage.LoadJson(json_data)
+        except Exception as e:
+            print("Fail to decode tag configuration: ",e)
+            
+        if not self.storage.Save():
+            print("Fail to save tag configuration")
+            
+        print("successfully update marker configuration")
 
 class OnboardFileLoader:
     def __init__(self,folder_path,finder_str):
