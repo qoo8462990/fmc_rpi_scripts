@@ -53,6 +53,49 @@ APRITLTAG_SUPPORT_MAP = {
     20: "tag36h11"
 }
 
+class TagMainQuad:
+    def __init__(self):
+        self.main_id = 0
+        self.main_size = 0
+        self.pose_x = 0
+        self.pose_y = 0
+        self.pose_z = 0
+        self.pose_qw = 1
+        self.pose_qx = 0
+        self.pose_qy = 0
+        self.pose_qz = 0
+        self.layout = []
+    
+    def AddLayoutTag(self,ID,size,x,y,z,qw,qx,qy,qz):
+        layout_dict = {} 
+        layout_dict["id"] = ID
+        layout_dict["size"] = float(size)
+        layout_dict["x"] = float(x)
+        layout_dict["y"] = float(y)
+        layout_dict["z"] = float(z)
+        layout_dict["qw"] = float(qw)
+        layout_dict["qx"] = float(qx)
+        layout_dict["qy"] = float(qy)
+        layout_dict["qz"] = float(qz)
+        self.layout.append(layout_dict)
+        
+    def GenMainQuadDict(self):
+        result = {}
+        result["name"] = "Mainquad_"+str(self.main_id)
+        result["MainID"] = self.main_id
+        result["MainSize"] = float(self.main_size)
+        result["main_x"] = self.pose_x
+        result["main_y"] = self.pose_y
+        result["main_z"] = self.pose_z
+        result["main_qw"] = self.pose_qw
+        result["main_qx"] = self.pose_qx
+        result["main_qy"] = self.pose_qy
+        result["main_qz"] = self.pose_qz
+        result["layout"] = []
+        for layout_dict in self.layout:
+            result["layout"].append(layout_dict)
+        return result
+    
 class TagData:
 
     def __init__(self):
