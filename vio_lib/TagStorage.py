@@ -1,8 +1,8 @@
 import os 
 import json
 import yaml
-import yaml
 import numpy as np
+
 
 def quaternion_from_euler(ai, aj, ak):
     # Assuming axes is always 'rzyx' for this example
@@ -135,6 +135,8 @@ class TagStorage:
         self.tag_length = 0.16
         self.tag_dictionary_index = 0
         self.tag_maxRange = 2.0
+        self.tag_type = "Standalone" #Standalone,MainQuad
+        self.main_quad_indiv_size = 0.058
 
     def GetTagsList(self):
         return self._tags
@@ -158,6 +160,45 @@ class TagStorage:
             return False
         return True
     
+    def GenerateMainQuadConfig(self):
+        tag_MainQuads = []
+        tag_coor_factor = self.tag_length/1.41421356
+        for tag in self._tags:
+            main_quad = TagMainQuad()
+            main_quad.main_id = tag.id
+            main_quad.main_size = self.main_quad_indiv_size
+            main_quad.pose_x = tag.x
+            main_quad.pose_y = tag.y
+            main_quad.pose_z = tag.z
+            q = tag.GetQuaternions()
+            main_quad.pose_qx = float(q[0])
+            main_quad.pose_qy = float(q[1])
+            main_quad.pose_qz = float(q[2])
+            main_quad.pose_qw = float(q[3])
+            main_quad.AddLayoutTag(200,self.main_quad_indiv_size,-tag_coor_factor,tag_coor_factor,0,1,0,0,0)
+            main_quad.AddLayoutTag(201,self.main_quad_indiv_size,-2*tag_coor_factor,0,0,1,0,0,0)
+            main_quad.AddLayoutTag(202,self.main_quad_indiv_size,-tag_coor_factor,-tag_coor_factor,0,1,0,0,0)
+            tag_MainQuads.append(main_quad.GenMainQuadDict())
+        return tag_MainQuads
+            
+    def GenerateStandaloneConfig(self):
+        standalone_tags  = []
+        for tag in self._tags:
+            tag_data = {}
+            tag_data["id"] = tag.id
+            tag_data["size"] = float(self.tag_length)
+            tag_data["name"] = "tag_{}".format(int(tag.id))
+            tag_data["x"] = tag.x
+            tag_data["y"] = tag.y
+            tag_data["z"] = tag.z
+            q = tag.GetQuaternions()
+            tag_data["qx"] = float(q[0])
+            tag_data["qy"] = float(q[1])
+            tag_data["qz"] = float(q[2])
+            tag_data["qw"] = float(q[3])
+            standalone_tags.append(tag_data)
+        return standalone_tags
+                
     def SaveApriltagConfig(self):
         if self.tag_dictionary_index not in APRITLTAG_SUPPORT_MAP:
             print("Current dictionary do not support aprilttag configuration")
@@ -166,24 +207,15 @@ class TagStorage:
         yaml_data = {}
         try:
             yaml_data["tag_family"] = APRITLTAG_SUPPORT_MAP[self.tag_dictionary_index]
-            standalone_tags  = []
-            for tag in self._tags:
-                tag_data = {}
-                tag_data["id"] = tag.id
-                tag_data["size"] = float(self.tag_length)
-                tag_data["name"] = "tag_{}".format(int(tag.id))
-                tag_data["x"] = tag.x
-                tag_data["y"] = tag.y
-                tag_data["z"] = tag.z
-                q = tag.GetQuaternions()
-                tag_data["qx"] = float(q[0])
-                tag_data["qy"] = float(q[1])
-                tag_data["qz"] = float(q[2])
-                tag_data["qw"] = float(q[3])
-                standalone_tags.append(tag_data)
-                
-            if len(standalone_tags)>0:
-                yaml_data["standalone_tags"] = standalone_tags
+            
+            if self.tag_type == "Standalone":
+                standalone_tags = self.GenerateStandaloneConfig()
+                if len(standalone_tags)>0:
+                    yaml_data["standalone_tags"] = standalone_tags
+            elif self.tag_type == "MainQuad":
+                tag_MainQuads = self.GenerateMainQuadConfig()
+                if len(tag_MainQuads)>0:
+                    yaml_data["tag_MainQuads"] = tag_MainQuads
             
             with open(self.apriltag_ros_config_path, 'w') as file:
                 yaml.dump(yaml_data, file)
@@ -220,6 +252,11 @@ class TagStorage:
         for tag in tags_data:
             data = TagData.GenerateFromList(tag)
             self.AddTag(data)
+            
+        if "tag_type" in json_data:
+            self.tag_type = json_data["tag_type"]
+        if "tag_indiv_size" in json_data:
+            self.main_quad_indiv_size = float(json_data["tag_indiv_size"])
                     
     def Load(self):
         try:
