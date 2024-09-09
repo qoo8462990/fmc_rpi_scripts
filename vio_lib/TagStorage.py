@@ -135,7 +135,7 @@ class TagStorage:
         self.tag_length = 0.16
         self.tag_dictionary_index = 0
         self.tag_maxRange = 2.0
-        self.tag_type = "Standalone" #Standalone,MainQuad
+        self.tag_group = "Standalone" #Standalone,MainQuad
         self.main_quad_indiv_size = 0.058
 
     def GetTagsList(self):
@@ -208,11 +208,11 @@ class TagStorage:
         try:
             yaml_data["tag_family"] = APRITLTAG_SUPPORT_MAP[self.tag_dictionary_index]
             
-            if self.tag_type == "Standalone":
+            if self.tag_group == "Standalone":
                 standalone_tags = self.GenerateStandaloneConfig()
                 if len(standalone_tags)>0:
                     yaml_data["standalone_tags"] = standalone_tags
-            elif self.tag_type == "MainQuad":
+            elif self.tag_group == "MainQuad":
                 tag_MainQuads = self.GenerateMainQuadConfig()
                 if len(tag_MainQuads)>0:
                     yaml_data["tag_MainQuads"] = tag_MainQuads
@@ -253,8 +253,8 @@ class TagStorage:
             data = TagData.GenerateFromList(tag)
             self.AddTag(data)
             
-        if "tag_type" in json_data:
-            self.tag_type = json_data["tag_type"]
+        if "tag_group" in json_data:
+            self.tag_group = json_data["tag_group"]
         if "tag_indiv_size" in json_data:
             self.main_quad_indiv_size = float(json_data["tag_indiv_size"])
                     
