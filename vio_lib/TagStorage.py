@@ -175,9 +175,9 @@ class TagStorage:
             main_quad.pose_qy = float(q[1])
             main_quad.pose_qz = float(q[2])
             main_quad.pose_qw = float(q[3])
-            main_quad.AddLayoutTag(201,self.main_quad_indiv_size,-tag_coor_factor,tag_coor_factor,0,1,0,0,0)
-            main_quad.AddLayoutTag(202,self.main_quad_indiv_size,-2*tag_coor_factor,0,0,1,0,0,0)
-            main_quad.AddLayoutTag(203,self.main_quad_indiv_size,-tag_coor_factor,-tag_coor_factor,0,1,0,0,0)
+            main_quad.AddLayoutTag(200,self.main_quad_indiv_size,-tag_coor_factor,tag_coor_factor,0,1,0,0,0)
+            main_quad.AddLayoutTag(201,self.main_quad_indiv_size,-2*tag_coor_factor,0,0,1,0,0,0)
+            main_quad.AddLayoutTag(202,self.main_quad_indiv_size,-tag_coor_factor,-tag_coor_factor,0,1,0,0,0)
             tag_MainQuads.append(main_quad.GenMainQuadDict())
         return tag_MainQuads
             
