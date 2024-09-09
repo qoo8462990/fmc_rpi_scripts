@@ -136,7 +136,7 @@ class TagStorage:
         self.tag_dictionary_index = 0
         self.tag_maxRange = 2.0
         self.tag_group = "MainQuad" #Standalone,MainQuad
-        self.main_quad_indiv_size = 0.048
+        self.main_quad_indiv_size = 0.06
 
     def GetTagsList(self):
         return self._tags
@@ -162,7 +162,9 @@ class TagStorage:
     
     def GenerateMainQuadConfig(self):
         tag_MainQuads = []
-        tag_coor_factor = self.tag_length/1.41421356
+        # tag_coor_factor = self.tag_length/1.41421356  # Use the diagonal of the 'cross shape' as the length
+        tag_coor_factor = self.tag_length / 2  # Use the horizontal/vertical lines of the 'cross shape' as the length
+
         for tag in self._tags:
             main_quad = TagMainQuad()
             main_quad.main_id = tag.id
