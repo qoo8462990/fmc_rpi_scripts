@@ -204,22 +204,24 @@ class TagStorage:
         return True
     
     def SaveApriltagConfig(self):
-        if self.tag_dictionary_index not in APRITLTAG_SUPPORT_MAP:
+        
+        Target_dictionary_index = self.standalone_store.tag_dictionary_index
+        
+        if Target_dictionary_index not in APRITLTAG_SUPPORT_MAP:
             print("Current dictionary do not support aprilttag configuration")
             return True #ignore with warning
         
         yaml_data = {}
         try:
-            yaml_data["tag_family"] = APRITLTAG_SUPPORT_MAP[self.tag_dictionary_index]
+            yaml_data["tag_family"] = APRITLTAG_SUPPORT_MAP[Target_dictionary_index]
             
-            if self.tag_group == "Standalone":
-                standalone_tags = self.standalone_store.GenerateStandaloneConfig()
-                if len(standalone_tags)>0:
-                    yaml_data["standalone_tags"] = standalone_tags
-            elif self.tag_group == "MainQuad":
-                tag_MainQuads = self.mainquad_store.GenerateMainQuadConfig()
-                if len(tag_MainQuads)>0:
-                    yaml_data["tag_MainQuads"] = tag_MainQuads
+            standalone_tags = self.standalone_store.GenerateStandaloneConfig()
+            if len(standalone_tags)>0:
+                yaml_data["standalone_tags"] = standalone_tags
+                
+            tag_MainQuads = self.mainquad_store.GenerateMainQuadConfig()
+            if len(tag_MainQuads)>0:
+                yaml_data["tag_MainQuads"] = tag_MainQuads
             
             with open(self.apriltag_ros_config_path, 'w') as file:
                 yaml.dump(yaml_data, file)

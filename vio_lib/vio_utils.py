@@ -35,6 +35,12 @@ class MarkerConfigLoader:
             json_data = json.load(file)
             return json_data
 
+    # def TestConfig(self):
+    #     test_file = "/home/avilon/fmc_rpi_scripts/test_tag_config.json"
+    #     with open(test_file,"r") as file:
+    #         json_data = json.load(file)
+    #         self.SaveConfigJsonData(json_data["config_data"])
+        
     def SaveConfigJsonData(self,json_data):
         try:
             self.storage.LoadJson(json_data)
