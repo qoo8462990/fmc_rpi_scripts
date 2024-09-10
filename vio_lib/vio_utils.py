@@ -25,7 +25,7 @@ def BackEndCsv2MissionCsv(vsv_str):
 
 class MarkerConfigLoader:
     def __init__(self,config_folder):
-        self.config_path = os.path.join(config_folder,"tags_config.json")
+        self.config_path = os.path.join(config_folder,"tags_config_app.json")
         self.storage = TagStorage(config_folder)
         
     def GetConfigJsonData(self):
@@ -40,6 +40,12 @@ class MarkerConfigLoader:
             self.storage.LoadJson(json_data)
         except Exception as e:
             print("Fail to decode tag configuration: ",e)
+            
+        try:
+            with open(self.config_path,"w") as f:
+                json.dump(json_data, f,indent=2)
+        except Exception as e:
+            print("Fail to save tag configuration json for app: ",e)
             
         if not self.storage.Save():
             print("Fail to save tag configuration")

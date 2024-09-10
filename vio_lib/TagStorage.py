@@ -95,6 +95,36 @@ class TagMainQuad:
         for layout_dict in self.layout:
             result["layout"].append(layout_dict)
         return result
+
+class TagMainQuadStore:
+    def __init__(self):
+        self.tags = []
+        self.tag_length = 0.4
+        self.main_quad_indiv_size = 0.2
+        self.tag_dictionary_index = 0
+         
+    def GenerateMainQuadConfig(self):
+        tag_MainQuads = []
+        # tag_coor_factor = self.tag_length/1.41421356  # Use the diagonal of the 'cross shape' as the length
+        tag_coor_factor = self.tag_length / 2  # Use the horizontal/vertical lines of the 'cross shape' as the length
+
+        for tag in self.tags:
+            main_quad = TagMainQuad()
+            main_quad.main_id = tag.id
+            main_quad.main_size = self.main_quad_indiv_size
+            main_quad.pose_x = tag.x
+            main_quad.pose_y = tag.y
+            main_quad.pose_z = tag.z
+            q = tag.GetQuaternions()
+            main_quad.pose_qx = float(q[0])
+            main_quad.pose_qy = float(q[1])
+            main_quad.pose_qz = float(q[2])
+            main_quad.pose_qw = float(q[3])
+            main_quad.AddLayoutTag(200,self.main_quad_indiv_size,-tag_coor_factor,tag_coor_factor,0,1,0,0,0)
+            main_quad.AddLayoutTag(201,self.main_quad_indiv_size,-2*tag_coor_factor,0,0,1,0,0,0)
+            main_quad.AddLayoutTag(202,self.main_quad_indiv_size,-tag_coor_factor,-tag_coor_factor,0,1,0,0,0)
+            tag_MainQuads.append(main_quad.GenMainQuadDict())
+        return tag_MainQuads
     
 class TagData:
 
@@ -126,66 +156,15 @@ class TagData:
     def GetList(self):
         return [self.id,self.x,self.y,self.z,self.roll,self.pitch,self.yaw]
 
-class TagStorage:
-
-    def __init__(self,file_config_folder):
-        self.json_file_path = os.path.join(file_config_folder,"tags_config.json")
-        self.apriltag_ros_config_path = os.path.join(file_config_folder,"tag_detection_setting.yaml")
-        self._tags = []
+class TagStandaloneStore:
+    def __init__(self):
+        self.tags = []
         self.tag_length = 0.16
         self.tag_dictionary_index = 0
-        self.tag_maxRange = 2.0
-        self.tag_group = "MainQuad" #Standalone,MainQuad
-        self.main_quad_indiv_size = 0.06
-
-    def GetTagsList(self):
-        return self._tags
-
-    def AddTag(self,tag_data):
-        self._tags.append(tag_data)
     
-    def RemoveTag(self,index):
-        try:
-            del self._tags[index]
-        except Exception as e:
-            print("Remove tag fail: "+str(e))
-
-    def ClearTags(self):
-        del self._tags[:]
-    
-    def Save(self):
-        if not self.SaveTagJsonData():
-            return False
-        if not self.SaveApriltagConfig():
-            return False
-        return True
-    
-    def GenerateMainQuadConfig(self):
-        tag_MainQuads = []
-        # tag_coor_factor = self.tag_length/1.41421356  # Use the diagonal of the 'cross shape' as the length
-        tag_coor_factor = self.tag_length / 2  # Use the horizontal/vertical lines of the 'cross shape' as the length
-
-        for tag in self._tags:
-            main_quad = TagMainQuad()
-            main_quad.main_id = tag.id
-            main_quad.main_size = self.main_quad_indiv_size
-            main_quad.pose_x = tag.x
-            main_quad.pose_y = tag.y
-            main_quad.pose_z = tag.z
-            q = tag.GetQuaternions()
-            main_quad.pose_qx = float(q[0])
-            main_quad.pose_qy = float(q[1])
-            main_quad.pose_qz = float(q[2])
-            main_quad.pose_qw = float(q[3])
-            main_quad.AddLayoutTag(200,self.main_quad_indiv_size,-tag_coor_factor,tag_coor_factor,0,1,0,0,0)
-            main_quad.AddLayoutTag(201,self.main_quad_indiv_size,-2*tag_coor_factor,0,0,1,0,0,0)
-            main_quad.AddLayoutTag(202,self.main_quad_indiv_size,-tag_coor_factor,-tag_coor_factor,0,1,0,0,0)
-            tag_MainQuads.append(main_quad.GenMainQuadDict())
-        return tag_MainQuads
-            
     def GenerateStandaloneConfig(self):
         standalone_tags  = []
-        for tag in self._tags:
+        for tag in self.tags:
             tag_data = {}
             tag_data["id"] = tag.id
             tag_data["size"] = float(self.tag_length)
@@ -200,7 +179,30 @@ class TagStorage:
             tag_data["qw"] = float(q[3])
             standalone_tags.append(tag_data)
         return standalone_tags
-                
+    
+
+class TagStorage:
+
+    def __init__(self,file_config_folder):
+        self.json_file_path = os.path.join(file_config_folder,"tags_config.json")
+        self.apriltag_ros_config_path = os.path.join(file_config_folder,"tag_detection_setting.yaml")
+        
+        # rtabmap_marker_parameter
+        self.rtabmap_tag_length = 0.16
+        self.rtabmap_tag_dictionary_index = 0
+        self.rtabmap_tag_maxRange = 2.0
+        #
+        
+        self.standalone_store = TagStandaloneStore()
+        self.mainquad_store = TagMainQuadStore()
+    
+    def Save(self):
+        if not self.SaveRtabmapTagJsonConfig():
+            return False
+        if not self.SaveApriltagConfig():
+            return False
+        return True
+    
     def SaveApriltagConfig(self):
         if self.tag_dictionary_index not in APRITLTAG_SUPPORT_MAP:
             print("Current dictionary do not support aprilttag configuration")
@@ -211,11 +213,11 @@ class TagStorage:
             yaml_data["tag_family"] = APRITLTAG_SUPPORT_MAP[self.tag_dictionary_index]
             
             if self.tag_group == "Standalone":
-                standalone_tags = self.GenerateStandaloneConfig()
+                standalone_tags = self.standalone_store.GenerateStandaloneConfig()
                 if len(standalone_tags)>0:
                     yaml_data["standalone_tags"] = standalone_tags
             elif self.tag_group == "MainQuad":
-                tag_MainQuads = self.GenerateMainQuadConfig()
+                tag_MainQuads = self.mainquad_store.GenerateMainQuadConfig()
                 if len(tag_MainQuads)>0:
                     yaml_data["tag_MainQuads"] = tag_MainQuads
             
@@ -227,14 +229,16 @@ class TagStorage:
             print("Save apriltag configuration fail: "+str(e))
             return False
         
-    def SaveTagJsonData(self):
+    def SaveRtabmapTagJsonConfig(self):
         try:
             json_data = {}
-            json_data["tag_length"] = self.tag_length
-            json_data["tag_dictionary_index"]= self.tag_dictionary_index
-            json_data["tag_maxRange"] = self.tag_maxRange
+            json_data["tag_length"] = self.rtabmap_tag_length
+            json_data["tag_dictionary_index"]= self.rtabmap_tag_dictionary_index
+            json_data["tag_maxRange"] = self.rtabmap_tag_maxRange
             tags_data = []
-            for data in self._tags:
+            for data in self.standalone_store.tags:
+                tags_data.append(data.GetList())
+            for data in self.mainquad_store.tags:
                 tags_data.append(data.GetList())
             json_data["tags"] = tags_data
 
@@ -246,27 +250,23 @@ class TagStorage:
             return False
     
     def LoadJson(self,json_data):
-        self.tag_length = float(json_data["tag_length"])
-        self.tag_dictionary_index = int(json_data["tag_dictionary_index"])
-        self.tag_maxRange = float(json_data["tag_maxRange"])
-        tags_data = json_data["tags"]
-        self.ClearTags()
-        for tag in tags_data:
-            data = TagData.GenerateFromList(tag)
-            self.AddTag(data)
-            
-        if "tag_group" in json_data:
-            self.tag_group = json_data["tag_group"]
-        if "tag_indiv_size" in json_data:
-            self.main_quad_indiv_size = float(json_data["tag_indiv_size"])
+        if "Standalone" in json_data:
+            standalone_data = json_data["Standalone"]
+            self.standalone_store.tag_length = float(standalone_data["tag_length"])
+            self.standalone_store.tag_dictionary_index = int(standalone_data["tag_dictionary_index"])
+            self.standalone_store.tags = [] #clear tags
+            tags_data = standalone_data["tags"]
+            for tag in tags_data:
+                data = TagData.GenerateFromList(tag)
+                self.standalone_store.tags.append(data)
+        if "MainQuad" in json_data:
+            mainquad_data = json_data["MainQuad"]
+            self.mainquad_store.tag_length = float(mainquad_data["tag_length"])
+            self.mainquad_store.tag_dictionary_index = int(mainquad_data["tag_dictionary_index"])
+            self.mainquad_store.main_quad_indiv_size = float(mainquad_data["tag_indiv_size"])
+            self.mainquad_store.tags = [] #clear tags
+            tags_data = mainquad_data["tags"]
+            for tag in tags_data:
+                data = TagData.GenerateFromList(tag)
+                self.mainquad_store.tags.append(data)
                     
-    def Load(self):
-        try:
-            with open(self.json_file_path, 'r') as f:
-                json_data = json.load(f)
-                self.LoadJson(json_data)
-                return True
-        except Exception as e:
-            print("Load tag data fail: "+str(e))
-            return False
-            
