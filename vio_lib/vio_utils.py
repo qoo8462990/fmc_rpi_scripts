@@ -25,7 +25,7 @@ def BackEndCsv2MissionCsv(vsv_str):
 
 class MarkerConfigLoader:
     def __init__(self,config_folder):
-        self.config_path = os.path.join(config_folder,"tags_config.json")
+        self.config_path = os.path.join(config_folder,"tags_config_app.json")
         self.storage = TagStorage(config_folder)
         
     def GetConfigJsonData(self):
@@ -35,17 +35,33 @@ class MarkerConfigLoader:
             json_data = json.load(file)
             return json_data
 
+    # def TestConfig(self):
+    #     test_file = "/home/avilon/fmc_rpi_scripts/test_tag_config.json"
+    #     with open(test_file,"r") as file:
+    #         json_data = json.load(file)
+    #         self.SaveConfigJsonData(json_data["config_data"])
+        
     def SaveConfigJsonData(self,json_data):
         try:
             self.storage.LoadJson(json_data)
         except Exception as e:
             print("Fail to decode tag configuration: ",e)
+            return False
+            
+        try:
+            with open(self.config_path,"w") as f:
+                json.dump(json_data, f,indent=2)
+        except Exception as e:
+            print("Fail to save tag configuration json for app: ",e)
+            return False
             
         if not self.storage.Save():
             print("Fail to save tag configuration")
+            return False
             
         print("successfully update marker configuration")
-
+        return True
+    
 class OnboardFileLoader:
     def __init__(self,folder_path,finder_str):
         self._folder_path = folder_path
