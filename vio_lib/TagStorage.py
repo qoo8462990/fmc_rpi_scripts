@@ -209,7 +209,7 @@ class TagStorage:
         
         if Target_dictionary_index not in APRITLTAG_SUPPORT_MAP:
             print("Current dictionary do not support aprilttag configuration")
-            return True #ignore with warning
+            return False 
         
         yaml_data = {}
         try:

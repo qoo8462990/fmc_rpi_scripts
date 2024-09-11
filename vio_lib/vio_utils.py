@@ -46,18 +46,22 @@ class MarkerConfigLoader:
             self.storage.LoadJson(json_data)
         except Exception as e:
             print("Fail to decode tag configuration: ",e)
+            return False
             
         try:
             with open(self.config_path,"w") as f:
                 json.dump(json_data, f,indent=2)
         except Exception as e:
             print("Fail to save tag configuration json for app: ",e)
+            return False
             
         if not self.storage.Save():
             print("Fail to save tag configuration")
+            return False
             
         print("successfully update marker configuration")
-
+        return True
+    
 class OnboardFileLoader:
     def __init__(self,folder_path,finder_str):
         self._folder_path = folder_path

@@ -370,8 +370,10 @@ def on_message(client, userdata, message):
 					elif pkg_type == 'cmd' and pkg_id == 'save_tag':
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":0}
 						if "config_data" in payload_info:
-							markerLoader.SaveConfigJsonData(payload_info["config_data"])
-							respJson["ack"] = 1
+							if markerLoader.SaveConfigJsonData(payload_info["config_data"]) :
+								respJson["ack"] = 1
+							else:
+								respJson["ack"] = 0
 						if device_unique_id:
 							respJson["device_unique_id"]=device_unique_id
 						respPayload = json.dumps(respJson)
