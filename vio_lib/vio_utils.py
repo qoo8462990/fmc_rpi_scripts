@@ -30,11 +30,16 @@ class MarkerConfigLoader:
         
     def GetConfigJsonData(self):
         if not os.path.exists(self.config_path):
+            print("No tag configuration json file find for app")
             return None
-        with open(self.config_path,"r") as file:
-            json_data = json.load(file)
-            return json_data
-
+        try:
+            with open(self.config_path,"r") as file:
+                json_data = json.load(file)
+                return json_data
+        except Exception as e:
+            print("Fail to read tag configuration json file for app:",e)
+            return None
+        
     # def TestConfig(self):
     #     test_file = "/home/avilon/fmc_rpi_scripts/test_tag_config.json"
     #     with open(test_file,"r") as file:
