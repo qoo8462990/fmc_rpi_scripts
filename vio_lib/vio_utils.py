@@ -28,10 +28,28 @@ class MarkerConfigLoader:
         self.config_path = os.path.join(config_folder,"tags_config_app.json")
         self.storage = TagStorage(config_folder)
         
+    def GenerateTemplateJson(self):
+        print("GenerateTemplateJson:")
+        json_data = {
+            "Standalone": {
+                "tag_dictionary_index": 20,
+                "tag_length": 0.16,
+                "tags": []
+            },
+            "MainQuad": {
+                "tag_dictionary_index": 20,
+                "tag_length": 0.2,
+                "tag_indiv_size": 0.06,
+                "tags": []
+            }
+        }
+        print(json_data)
+        return json_data
+    
     def GetConfigJsonData(self):
         if not os.path.exists(self.config_path):
             print("No tag configuration json file find for app")
-            return None
+            return self.GenerateTemplateJson()
         try:
             with open(self.config_path,"r") as file:
                 json_data = json.load(file)
