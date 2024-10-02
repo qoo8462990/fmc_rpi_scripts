@@ -125,7 +125,7 @@ class TagMainQuadStore:
                 members_list = self.members_dict[tag.id]
                 for member in members_list:
                     member_id,x,y,z = member
-                    main_quad.AddLayoutTag(member_id,x,y,z,1,0,0,0) 
+                    main_quad.AddLayoutTag(member_id,self.main_quad_indiv_size,x,y,z,1,0,0,0) 
             else:
                 main_quad.AddLayoutTag(200,self.main_quad_indiv_size,-tag_coor_factor,tag_coor_factor,0,1,0,0,0)
                 main_quad.AddLayoutTag(201,self.main_quad_indiv_size,-2*tag_coor_factor,0,0,1,0,0,0)
@@ -283,7 +283,7 @@ class TagStorage:
                 self.mainquad_store.tags.append(data)
                 main_id = tag[0]
                 if len(tag) > 7 :
-                    member_tags_data = tag[8]
+                    member_tags_data = tag[7]
                     if not isinstance(member_tags_data,list):
                         return False
                     if len(member_tags_data) < 3:#need at least 3 members
@@ -292,6 +292,6 @@ class TagStorage:
                     for member_data in member_tags_data:
                         if len(member_data) != 4:#id,x,y,z
                             return False
-                        self.mainquad_store.members_dict[main_id] = append(member_data)
+                        self.mainquad_store.members_dict[main_id].append(member_data)
 
         return True
