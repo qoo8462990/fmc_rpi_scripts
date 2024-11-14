@@ -99,6 +99,7 @@ class TagMainQuad:
 class TagMainQuadStore:
     def __init__(self):
         self.tags = []
+        self.members_dict = {}
         self.tag_length = 0.4
         self.main_quad_indiv_size = 0.2
         self.tag_dictionary_index = 0
@@ -120,9 +121,16 @@ class TagMainQuadStore:
             main_quad.pose_qy = float(q[1])
             main_quad.pose_qz = float(q[2])
             main_quad.pose_qw = float(q[3])
-            main_quad.AddLayoutTag(200,self.main_quad_indiv_size,-tag_coor_factor,tag_coor_factor,0,1,0,0,0)
-            main_quad.AddLayoutTag(201,self.main_quad_indiv_size,-2*tag_coor_factor,0,0,1,0,0,0)
-            main_quad.AddLayoutTag(202,self.main_quad_indiv_size,-tag_coor_factor,-tag_coor_factor,0,1,0,0,0)
+            if tag.id in self.members_dict:
+                members_list = self.members_dict[tag.id]
+                for member in members_list:
+                    member_id,x,y,z = member
+                    main_quad.AddLayoutTag(member_id,self.main_quad_indiv_size,x,y,z,1,0,0,0) 
+            else:
+                main_quad.AddLayoutTag(200,self.main_quad_indiv_size,-tag_coor_factor,tag_coor_factor,0,1,0,0,0)
+                main_quad.AddLayoutTag(201,self.main_quad_indiv_size,-2*tag_coor_factor,0,0,1,0,0,0)
+                main_quad.AddLayoutTag(202,self.main_quad_indiv_size,-tag_coor_factor,-tag_coor_factor,0,1,0,0,0)
+           
             tag_MainQuads.append(main_quad.GenMainQuadDict())
         return tag_MainQuads
     
@@ -267,8 +275,23 @@ class TagStorage:
             self.mainquad_store.tag_dictionary_index = int(mainquad_data["tag_dictionary_index"])
             self.mainquad_store.main_quad_indiv_size = float(mainquad_data["tag_indiv_size"])
             self.mainquad_store.tags = [] #clear tags
+            self.mainquad_store.members_dict = {}
             tags_data = mainquad_data["tags"]
             for tag in tags_data:
+                main_tags = tag[:7]
                 data = TagData.GenerateFromList(tag)
                 self.mainquad_store.tags.append(data)
-                    
+                main_id = tag[0]
+                if len(tag) > 7 :
+                    member_tags_data = tag[7]
+                    if not isinstance(member_tags_data,list):
+                        return False
+                    if len(member_tags_data) < 3:#need at least 3 members
+                        return False
+                    self.mainquad_store.members_dict[main_id] = []
+                    for member_data in member_tags_data:
+                        if len(member_data) != 4:#id,x,y,z
+                            return False
+                        self.mainquad_store.members_dict[main_id].append(member_data)
+
+        return True

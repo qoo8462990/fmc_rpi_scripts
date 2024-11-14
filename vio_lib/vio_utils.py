@@ -66,7 +66,9 @@ class MarkerConfigLoader:
         
     def SaveConfigJsonData(self,json_data):
         try:
-            self.storage.LoadJson(json_data)
+            if not self.storage.LoadJson(json_data):
+                print("Error to load json for tag configuration")
+                return False
         except Exception as e:
             print("Fail to decode tag configuration: ",e)
             return False
