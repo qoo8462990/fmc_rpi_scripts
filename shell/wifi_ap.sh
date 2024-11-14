@@ -1,3 +1,4 @@
+exit
 config_file="/home/avilon/fmu-core/cmd/rb5/config.yaml"
 
 # Function to extract value from YAML

@@ -1,3 +1,5 @@
+# /home/avilon/quectel-CM/quectel-CM -s internet
+# exit
 # if ping -q -c 1 -W 1 www.google.com >/dev/null; then
 #     echo "IPv4 is up, no need to do anything"
 #     exit
