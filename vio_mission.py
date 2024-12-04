@@ -26,14 +26,13 @@ from os import walk
 import yaml
 import base64
 
-from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardFileLoader,MarkerConfigLoader
+from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardFileLoader,MapConfigLoader
 from vio_lib.system_info import GetDiskFreeSpaceInfo
 from vio_lib.wms import GetWmsUploadStatus
 
 indoor2Dconfig = Indoor2DLoader("/home/avilon/fmc_rpi_scripts/indoor_config/setting.json")
 missionLoader = OnboardFileLoader("/home/avilon/indoor_gcs_python/src/avilon_ground_control/scripts/missions",".mission")
-mapLoader = OnboardFileLoader("/home/avilon/rtabmap_ws/map_storage",".db")
-markerLoader = MarkerConfigLoader("/home/avilon/rtabmap_ws/map_storage")
+map_config_loader = MapConfigLoader("/home/avilon/fmu_map_storage")
 
 # Load the YAML file
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
@@ -290,7 +289,7 @@ def on_message(client, userdata, message):
 						device_unique_id=payload_info["device_unique_id"]	
 
 					if pkg_type == 'cmd' and pkg_id == 'rtabMapList':
-						filenames = mapLoader.GetListStr()
+						filenames = map_config_loader.GetListStr()
 						print(filenames)
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"map_list":filenames,"ack":1}
 						respPayload = json.dumps(respJson)
@@ -301,7 +300,7 @@ def on_message(client, userdata, message):
 					elif pkg_type == 'cmd' and pkg_id == 'removeMap':
 						file_name = payload_info["file_name"]
 						print('Remove Map:',file_name)
-						ret = mapLoader.RemoveFile(file_name)
+						ret = map_config_loader.RemoveMap(file_name)
 						ack = 1 if ret else 0
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"file_name":file_name,"ack":ack}
 						print(respJson)
@@ -357,9 +356,12 @@ def on_message(client, userdata, message):
 						print(resTopic)
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
 					elif pkg_type == 'cmd' and pkg_id == 'load_tag':
-						config_data = markerLoader.GetConfigJsonData()
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":0}
+						config_data = None
+						if "config_name" in payload_info:
+							config_data = map_config_loader.GetMap(payload_info["config_name"])
 						if config_data:
+							respJson["config_name"] = payload_info["config_name"]
 							respJson["config_data"] = config_data
 							respJson["ack"] = 1
 						if device_unique_id:
@@ -370,8 +372,8 @@ def on_message(client, userdata, message):
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
 					elif pkg_type == 'cmd' and pkg_id == 'save_tag':
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":0}
-						if "config_data" in payload_info:
-							if markerLoader.SaveConfigJsonData(payload_info["config_data"]) :
+						if "config_data" in payload_info and "config_name" in payload_info:
+							if map_config_loader.SaveMap(payload_info["config_data"],payload_info["config_name"]):
 								respJson["ack"] = 1
 							else:
 								respJson["ack"] = 0

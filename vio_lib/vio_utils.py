@@ -23,11 +23,60 @@ def BackEndCsv2MissionCsv(vsv_str):
                     mission_csv_str+="\n"
     return mission_csv_str
 
-class MarkerConfigLoader:
-    def __init__(self,config_folder):
-        self.config_path = os.path.join(config_folder,"tags_config_app.json")
-        self.storage = TagStorage(config_folder)
+class MapConfigLoader:
+    def __init__(self,files_storage_directory):
+        self.files_storage_directory = files_storage_directory
+        os.makedirs(self.files_storage_directory,exist_ok=True)
+        self.storage = TagStorage()
+    
+    def GetListStr(self):
+        return ",".join(self.GetMapList())
+    
+    def GetMapList(self):
+        return [os.path.basename(f).split(".")[0] for f in glob.glob(os.path.join(self.files_storage_directory,"*.json"))]
+    
+    def GetMap(self,map_name):
+        map_list = self.GetMapList()
+        if map_name not in map_list:
+            print("Map not found: ",map_name)
+            return None
         
+        try:
+            config_path = os.path.join(self.files_storage_directory,"{}.json".format(map_name))
+            with open(config_path,"r") as file:
+                json_data = json.load(file)
+                return json_data
+        except Exception as e:
+            print("Fail to get map config. "+str(e))
+            return None
+        return None
+    
+    def SaveMap(self,json_data,map_name):
+        try:
+            map_name = map_name.replace(" ","")
+            file_path = os.path.join(self.files_storage_directory,"{}.json".format(map_name))
+            with open(file_path,"w") as file:
+                json.dump(json_data,file)
+            self.storage.SaveJson(json_data)
+            return True
+        except Exception as e:
+            print("Fail to save map config. "+str(e))
+        return False
+    
+    def RemoveMap(self,map_name):
+        map_list = self.GetMapList()
+        if map_name not in map_list:
+            print("remove fail. name error")
+            return False
+        try:
+            config_path = os.path.join(self.files_storage_directory,"{}.json".format(map_name))
+            os.remove(config_path)
+            return True
+        except Exception as e:
+            print("Fail to remove map: ",e)
+        return False
+        
+    
     def GenerateTemplateJson(self):
         print("GenerateTemplateJson:")
         json_data = {
@@ -45,47 +94,6 @@ class MarkerConfigLoader:
         }
         print(json_data)
         return json_data
-    
-    def GetConfigJsonData(self):
-        if not os.path.exists(self.config_path):
-            print("No tag configuration json file find for app")
-            return self.GenerateTemplateJson()
-        try:
-            with open(self.config_path,"r") as file:
-                json_data = json.load(file)
-                return json_data
-        except Exception as e:
-            print("Fail to read tag configuration json file for app:",e)
-            return None
-        
-    # def TestConfig(self):
-    #     test_file = "/home/avilon/fmc_rpi_scripts/test_tag_config.json"
-    #     with open(test_file,"r") as file:
-    #         json_data = json.load(file)
-    #         self.SaveConfigJsonData(json_data["config_data"])
-        
-    def SaveConfigJsonData(self,json_data):
-        try:
-            if not self.storage.LoadJson(json_data):
-                print("Error to load json for tag configuration")
-                return False
-        except Exception as e:
-            print("Fail to decode tag configuration: ",e)
-            return False
-            
-        try:
-            with open(self.config_path,"w") as f:
-                json.dump(json_data, f,indent=2)
-        except Exception as e:
-            print("Fail to save tag configuration json for app: ",e)
-            return False
-            
-        if not self.storage.Save():
-            print("Fail to save tag configuration")
-            return False
-            
-        print("successfully update marker configuration")
-        return True
     
 class OnboardFileLoader:
     def __init__(self,folder_path,finder_str):
