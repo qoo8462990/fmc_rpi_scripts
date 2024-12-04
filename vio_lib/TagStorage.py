@@ -192,7 +192,7 @@ class TagStandaloneStore:
 class TagStorage:
 
     def __init__(self):
-        self.rtamap_tags_config_path = ["/home/avilon/rtabmap_ws/map_storage/tag_detection_setting.yaml"]
+        self.rtamap_tags_config_path = "/home/avilon/rtabmap_ws/map_storage/tags_config.json"
         self.apriltag_ros_config_paths = []
         self.apriltag_ros_config_paths.append("/home/avilon/rtabmap_ws/map_storage/tag_detection_setting.yaml")
         self.apriltag_ros_config_paths.append("/home/avilon/tag_correction_ws/tag_config/tag_detection_setting.yaml")
@@ -239,6 +239,7 @@ class TagStorage:
                 yaml_data["tag_MainQuads"] = tag_MainQuads
             
             for config_path in self.apriltag_ros_config_paths:
+                print("Saving ",config_path)
                 if os.path.isdir(os.path.dirname(config_path)):
                     with open(config_path, 'w') as file:
                         yaml.dump(yaml_data, file)
@@ -263,6 +264,7 @@ class TagStorage:
             json_data["tags"] = tags_data
 
             if os.path.isdir(os.path.dirname(self.rtamap_tags_config_path)):
+                print("Saving ",self.rtamap_tags_config_path)
                 with open(self.rtamap_tags_config_path,"w") as f:
                     json.dump(json_data, f,indent=2)
             else:

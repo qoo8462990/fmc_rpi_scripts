@@ -57,8 +57,8 @@ class MapConfigLoader:
             file_path = os.path.join(self.files_storage_directory,"{}.json".format(map_name))
             with open(file_path,"w") as file:
                 json.dump(json_data,file)
-            self.storage.SaveJson(json_data)
-            return True
+            if self.storage.SaveJson(json_data):
+                return True
         except Exception as e:
             print("Fail to save map config. "+str(e))
         return False
