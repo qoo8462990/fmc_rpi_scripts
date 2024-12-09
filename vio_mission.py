@@ -191,8 +191,13 @@ def on_message(client, userdata, message):
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
 					elif pkg_type == 'cmd' and pkg_id == 'vioMissionList':
 						filenames = missionLoader.GetListStr()
+						device_unique_id = None
+						if "device_unique_id" in payload_info:
+							device_unique_id=payload_info["device_unique_id"]
 						print("filenames:",filenames)
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"mission_list":filenames,"ack":1}
+						if device_unique_id:
+							respJson["device_unique_id"]=device_unique_id
 						respPayload = json.dumps(respJson)
 						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
@@ -292,9 +297,12 @@ def on_message(client, userdata, message):
 						filenames = map_config_loader.GetListStr()
 						print(filenames)
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"map_list":filenames,"ack":1}
+						if device_unique_id:
+							respJson["device_unique_id"]=device_unique_id					
 						respPayload = json.dumps(respJson)
 						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
+      					
 						print(resTopic)
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
 					elif pkg_type == 'cmd' and pkg_id == 'removeMap':
@@ -343,7 +351,7 @@ def on_message(client, userdata, message):
 						#read map
 						file_name = payload_info["file_name"]
 						with open("/home/avilon/rtabmap_ws/services/cmd.setting","w") as f:
-							f.write("-r {file_name}".format(file_name=file_name))
+							f.write("-r {fil_name}".format(file_name=file_name))
 						######⭣⭣⭣⭣⭣⭣⭣ change below code to start service
 						cmd = 'source /home/avilon/rtabmap_ws/services/start_service.sh'
 						print(cmd)
