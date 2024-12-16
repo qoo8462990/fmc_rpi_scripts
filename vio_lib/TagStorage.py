@@ -2,7 +2,7 @@ import os
 import json
 import yaml
 import numpy as np
-
+import glob
 
 def quaternion_from_euler(ai, aj, ak):
     # Assuming axes is always 'rzyx' for this example
@@ -191,10 +191,11 @@ class TagStandaloneStore:
 
 class TagStorage:
 
-    def __init__(self,file_config_folder):
-        self.json_file_path = os.path.join(file_config_folder,"tags_config.json")
-        self.apriltag_ros_config_path = os.path.join(file_config_folder,"tag_detection_setting.yaml")
-        
+    def __init__(self):
+        self.rtamap_tags_config_path = "/home/avilon/rtabmap_ws/map_storage/tags_config.json"
+        self.apriltag_ros_config_paths = []
+        self.apriltag_ros_config_paths.append("/home/avilon/rtabmap_ws/map_storage/tag_detection_setting.yaml")
+        self.apriltag_ros_config_paths.append("/home/avilon/tag_correction_ws/tag_config/tag_detection_setting.yaml")
         # rtabmap_marker_parameter
         self.rtabmap_tag_length = 0.16
         self.rtabmap_tag_dictionary_index = 0
@@ -204,10 +205,16 @@ class TagStorage:
         self.standalone_store = TagStandaloneStore()
         self.mainquad_store = TagMainQuadStore()
     
-    def Save(self):
-        if not self.SaveRtabmapTagJsonConfig():
-            return False
-        if not self.SaveApriltagConfig():
+    def SaveJson(self,json_data):
+        try:
+            if not self.LoadJson(json_data):
+                return False
+            if not self.SaveRtabmapTagJsonConfig():
+                return False
+            if not self.SaveApriltagConfig():
+                return False
+        except Exception as e:
+            print("Fail to save config. "+str(e))
             return False
         return True
     
@@ -231,13 +238,17 @@ class TagStorage:
             if len(tag_MainQuads)>0:
                 yaml_data["tag_MainQuads"] = tag_MainQuads
             
-            with open(self.apriltag_ros_config_path, 'w') as file:
-                yaml.dump(yaml_data, file)
-
+            for config_path in self.apriltag_ros_config_paths:
+                print("Saving ",config_path)
+                if os.path.isdir(os.path.dirname(config_path)):
+                    with open(config_path, 'w') as file:
+                        yaml.dump(yaml_data, file)
+                else:
+                    print("[Warning] Apriltag ros configuration directory not found: ",config_path)
             return True
         except Exception as e:
             print("Save apriltag configuration fail: "+str(e))
-            return False
+        return False
         
     def SaveRtabmapTagJsonConfig(self):
         try:
@@ -252,12 +263,16 @@ class TagStorage:
                 tags_data.append(data.GetList())
             json_data["tags"] = tags_data
 
-            with open(self.json_file_path,"w") as f:
-                json.dump(json_data, f,indent=2)
+            if os.path.isdir(os.path.dirname(self.rtamap_tags_config_path)):
+                print("Saving ",self.rtamap_tags_config_path)
+                with open(self.rtamap_tags_config_path,"w") as f:
+                    json.dump(json_data, f,indent=2)
+            else:
+                print("[Warning] Rtabmap configuration directory not found.")
             return True
         except Exception as e:
             print("Save tag data fail: "+str(e))
-            return False
+        return False
     
     def LoadJson(self,json_data):
         if "Standalone" in json_data:
