@@ -36,6 +36,9 @@ class MapConfigLoader:
     def GetMapList(self):
         return [os.path.basename(f).split(".")[0] for f in glob.glob(os.path.join(self.files_storage_directory,"*.json"))]
     
+    def GetRtabmapList(self):
+        return [os.path.basename(f).split(".")[0] for f in glob.glob(os.path.join("/home/avilon/rtabmap_ws/map_storage/","*.db"))]
+    
     def GetMap(self,map_name):
         self.error = "unknown"
         map_list = self.GetMapList()

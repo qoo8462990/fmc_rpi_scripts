@@ -351,19 +351,29 @@ def on_message(client, userdata, message):
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
 					elif pkg_type == 'cmd' and pkg_id == 'readMap':
 						#read map
-						file_name = payload_info["file_name"]
-						with open("/home/avilon/rtabmap_ws/services/cmd.setting","w") as f:
-							f.write("-r {fil_name}".format(file_name=file_name))
-						######⭣⭣⭣⭣⭣⭣⭣ change below code to start service
-						cmd = 'source /home/avilon/rtabmap_ws/services/start_service.sh'
-						print(cmd)
-						return_code = os.system(cmd)
-						######⭡⭡⭡⭡⭡⭡⭡
+						print("Read map !")
+						file_name = str(payload_info["file_name"])
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":1}
+						try:
+							with open("/home/avilon/rtabmap_ws/services/cmd.setting","w") as f:
+								f.write("-r {file_name}".format(file_name=file_name))
+						except:
+							print("Fail to write rtabmap commad")
+							respJson["ack"] = 0
+							respJson["error"] = "Fail to setup command"
+
+						if file_name in map_config_loader.GetRtabmapList():
+							cmd = 'source /home/avilon/rtabmap_ws/services/start_service.sh'
+							print(cmd)
+							return_code = os.system(cmd)
+						else:
+							respJson["error"] = "Map database not found"
+							respJson["ack"] = 0
+						
 						if device_unique_id:
 							respJson["device_unique_id"]=device_unique_id
+						print("respJson:",respJson)
 						respPayload = json.dumps(respJson)
-						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
 						print(resTopic)
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
