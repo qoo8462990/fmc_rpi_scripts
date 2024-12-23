@@ -204,12 +204,15 @@ class TagStorage:
         
         self.standalone_store = TagStandaloneStore()
         self.mainquad_store = TagMainQuadStore()
+        self.error = "unknown"
     
     def SaveJson(self,json_data):
+        self.error = "unknown"
         try:
             if not self.LoadJson(json_data):
                 return False
             if not self.SaveRtabmapTagJsonConfig():
+                self.error = "save map's tag config error"
                 return False
             if not self.SaveApriltagConfig():
                 return False
@@ -224,6 +227,7 @@ class TagStorage:
         
         if Target_dictionary_index not in APRITLTAG_SUPPORT_MAP:
             print("Current dictionary do not support aprilttag configuration")
+            self.error = "Type index error"
             return False 
         
         yaml_data = {}

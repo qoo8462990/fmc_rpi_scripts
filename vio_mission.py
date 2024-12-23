@@ -329,6 +329,8 @@ def on_message(client, userdata, message):
 						return_code = os.system(cmd)
 						######⭡⭡⭡⭡⭡⭡⭡
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":1}
+						if device_unique_id:
+							respJson["device_unique_id"]=device_unique_id
 						respPayload = json.dumps(respJson)
 						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
@@ -358,6 +360,8 @@ def on_message(client, userdata, message):
 						return_code = os.system(cmd)
 						######⭡⭡⭡⭡⭡⭡⭡
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":1}
+						if device_unique_id:
+							respJson["device_unique_id"]=device_unique_id
 						respPayload = json.dumps(respJson)
 						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
@@ -372,6 +376,9 @@ def on_message(client, userdata, message):
 							respJson["config_name"] = payload_info["config_name"]
 							respJson["config_data"] = config_data
 							respJson["ack"] = 1
+						else:
+							respJson["error"] = map_config_loader.error
+							respJson["ack"] = 0
 						if device_unique_id:
 							respJson["device_unique_id"]=device_unique_id
 						respPayload = json.dumps(respJson)
@@ -384,6 +391,7 @@ def on_message(client, userdata, message):
 							if map_config_loader.SaveMap(payload_info["config_data"],payload_info["config_name"]):
 								respJson["ack"] = 1
 							else:
+								respJson["error"] = map_config_loader.error
 								respJson["ack"] = 0
 						if device_unique_id:
 							respJson["device_unique_id"]=device_unique_id
