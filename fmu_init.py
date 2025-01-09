@@ -51,10 +51,11 @@ import yaml
 # Init configure lines start
 import shutil
 import glob
+# os.system('sudo systemctl stop mqtt_avicon.service')	
 
 parser = argparse.ArgumentParser(description="Your script description here")
-parser.add_argument("-i", "--interface", choices=["wwan", "wifi"], default="wifi", help="Specify the interface (wwan or wifi)")
-    
+parser.add_argument("-i", "--interface", choices=["wwan", "wifi", "p2p"], default="wifi", help="Specify the interface (wwan or wifi)")
+
 args = parser.parse_args()
 try:
     args = parser.parse_args()
@@ -224,57 +225,7 @@ config['fc_info']['firmwareVer'] = firmware_ver_str
 config['fc_info']['bootVer'] = boot_ver_str
 # overwrite the fcu info
 
-with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
-    config.write(configfile)
 
-qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config.yaml'
-if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
-    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
-qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_thermal.yaml'
-if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(qmmf_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
-    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
-qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_cam1.yaml'
-if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
-    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
-qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_cam2.yaml'
-if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(qmmf_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
-    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
-v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
-if os.path.exists(v4l2_streaming_path):
-    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(v4l2_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
-    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
-v4l2_streaming_path = '/home/avilon/camera-app-itl612/cmd/rb5/config.yaml'
-if os.path.exists(v4l2_streaming_path):
-    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(v4l2_streaming_path, 6, "  host: "+ config['server']['media-dronenet']+"\n")
-    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 
 # replace yaml file 
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
@@ -283,53 +234,117 @@ with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
 data['mqtt']['host'] = config['server']['dronenet']
 data['media']['host'] = config['server']['media-dronenet']
 data['internet']['type'] = args.interface
+if args.interface == 'p2p':
+    data['internet']['type'] = 'wifi'
+    data['mqtt']['host'] = '192.168.225.55'
+    data['media']['host'] = '192.168.225.55'
+    data['media']['host'] = '192.168.225.55'
+    data['mqtt']['self_sign_certificate'] = True
+else:
+    data['mqtt']['self_sign_certificate'] = False
 data['fc_info']['port'] = config['fmu_info']['avicon_port']
 print("RB5 internet configuration is set to:",args.interface )
+
+
+with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
+    config.write(configfile)
+
+qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config.yaml'
+if os.path.exists(qmmf_streaming_path):
+    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
+    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_thermal.yaml'
+if os.path.exists(qmmf_streaming_path):
+    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
+    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_cam1.yaml'
+if os.path.exists(qmmf_streaming_path):
+    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
+    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_cam2.yaml'
+if os.path.exists(qmmf_streaming_path):
+    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
+    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
+if os.path.exists(v4l2_streaming_path):
+    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
+    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+v4l2_streaming_path = '/home/avilon/camera-app-itl612/cmd/rb5/config.yaml'
+if os.path.exists(v4l2_streaming_path):
+    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
+    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
+    base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'w') as file:
     yaml.dump(data, file, default_flow_style=False)
 
 
+# os.system('sudo systemctl start mqtt_avicon.service')	
+# os.system('sudo systemctl restart 4g_online.service')	
 # Register to server
 deviceName = 'avicon'+config['fc_info']['displaySerial36']
 pw = config['fc_info']['coreSerial36']
 hash_pw = hp.make_hash(pw)
-print (deviceName, pw, hash_pw, config['server']['dronenet'])
+print (deviceName, pw, hash_pw, data['mqtt']['host'])
 
-cnx_avilon = mysql.connector.connect(user='root', password='avilon1205mysql',host=config['server']['dronenet'])
-cursor_avilon = cnx_avilon.cursor()
+if args.interface != 'p2p':
+    cnx_avilon = mysql.connector.connect(user='root', password='avilon1205mysql',host=config['server']['dronenet'])
+    cursor_avilon = cnx_avilon.cursor()
 
-sql = "DELETE FROM mqttauth.users WHERE (username = '%s')" % (deviceName)
-cursor_avilon.execute(sql)
-sql = "INSERT INTO mqttauth.users (username, pw) VALUES ('%s', '%s');" % (deviceName, hash_pw)
-cursor_avilon.execute(sql)
+    sql = "DELETE FROM mqttauth.users WHERE (username = '%s')" % (deviceName)
+    cursor_avilon.execute(sql)
+    sql = "INSERT INTO mqttauth.users (username, pw) VALUES ('%s', '%s');" % (deviceName, hash_pw)
+    cursor_avilon.execute(sql)
 
-sql = "DELETE FROM mqttauth.acls WHERE (username = '%s')" % (deviceName)
-cursor_avilon.execute(sql)
-sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'rtk/#');" % (deviceName)
-cursor_avilon.execute(sql)
-sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'Security/system_info/time/#');" % (deviceName)
-cursor_avilon.execute(sql)
-sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'Security/%s/mqtt_server/avilink/#');" % (deviceName, deviceName)
-cursor_avilon.execute(sql)
-sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'Security/mqtt_server/%s/avilink/#');" % (deviceName, deviceName)
-cursor_avilon.execute(sql)
+    sql = "DELETE FROM mqttauth.acls WHERE (username = '%s')" % (deviceName)
+    cursor_avilon.execute(sql)
+    sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'rtk/#');" % (deviceName)
+    cursor_avilon.execute(sql)
+    sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'Security/system_info/time/#');" % (deviceName)
+    cursor_avilon.execute(sql)
+    sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'Security/%s/mqtt_server/avilink/#');" % (deviceName, deviceName)
+    cursor_avilon.execute(sql)
+    sql = "INSERT INTO mqttauth.acls (username, topic) VALUES ('%s', 'Security/mqtt_server/%s/avilink/#');" % (deviceName, deviceName)
+    cursor_avilon.execute(sql)
 
-sql = "SELECT * FROM avilon.Device WHERE (SerialNumber = '%s');" %(deviceName)
-cursor_avilon.execute(sql)
+    sql = "SELECT * FROM avilon.Device WHERE (SerialNumber = '%s');" %(deviceName)
+    cursor_avilon.execute(sql)
 
-result = cursor_avilon.fetchone()
+    result = cursor_avilon.fetchone()
 
-if result == None:
-	print("add drone to MySQL Device Table")
-	sql = "INSERT INTO avilon.Device (SerialNumber) VALUES ('%s');" % (deviceName)
-	cursor_avilon.execute(sql)
-else:
-    print("No need to add drone to MySQL avilon.Device table")
-# sql = "DELETE FROM avilon.Device WHERE (SerialNumber = '%s')" % (deviceName)
-# cursor_avilon.execute(sql)
-# sql = "INSERT INTO avilon.Device (SerialNumber) VALUES ('%s');" % (deviceName)
-# cursor_avilon.execute(sql)
-cnx_avilon.commit()
+    if result == None:
+        print("add drone to MySQL Device Table")
+        sql = "INSERT INTO avilon.Device (SerialNumber) VALUES ('%s');" % (deviceName)
+        cursor_avilon.execute(sql)
+    else:
+        print("No need to add drone to MySQL avilon.Device table")
+    # sql = "DELETE FROM avilon.Device WHERE (SerialNumber = '%s')" % (deviceName)
+    # cursor_avilon.execute(sql)
+    # sql = "INSERT INTO avilon.Device (SerialNumber) VALUES ('%s');" % (deviceName)
+    # cursor_avilon.execute(sql)
+    cnx_avilon.commit()
 
-print('Adding device to MySQL ok')
+    print('Adding device to MySQL ok')

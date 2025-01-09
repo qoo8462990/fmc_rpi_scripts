@@ -34,6 +34,14 @@ if [ -n "$type_value" ]; then
 
         # Check if type_value is "wifi" or "wwan"
     if [ "$type_value" = "wwan" ]; then
+        if ip link show usb0 > /dev/null 2>&1; then
+            echo "usb0 exists. Bringing it down..."
+            ifconfig usb0 down
+            echo "usb0 is now down."
+        else
+            echo "usb0 does not exist. Nothing to do."
+        fi
+
         echo "This is either a wifi or wwan connection."
         # Add your commands here for wifi or wwan connection
 
@@ -56,7 +64,7 @@ if [ -n "$type_value" ]; then
         echo 1bc7 1062 > /sys/bus/usb-serial/drivers/option1/new_id
         echo 1bc7 1063 > /sys/bus/usb-serial/drivers/option1/new_id
 
-        module2=/dev/TELIT_DIAG3
+        module2=/dev/TELIT_DIAG2
         if [ -c "$module2" ]; then
             echo "TELIT Device detected"
             echo -e "\nnameserver 8.8.8.8" >> /etc/resolv.conf
@@ -72,8 +80,8 @@ if [ -n "$type_value" ]; then
 
     else
         echo "This is not a wifi or wwan connection."
-        ifconfig wwan0 down
-        ifconfig usb0 down
+        # ifconfig wwan0 down
+        # ifconfig usb0 down
         # Add your commands here for other types of connections
     fi
 
