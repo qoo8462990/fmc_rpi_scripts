@@ -431,18 +431,23 @@ def on_message(client, userdata, message):
 					pkg_id = payload_info["pkg_id"]
 					action = payload_info["action"]
 					odom_srv_arg_file_path = "/home/avilon/multi_vio_v2_ws/services/odom_argument.app_cmd"
+					non_correction_mode = False
+					if "enable_correction" in payload_info:
+						non_correction_mode = payload_info["enable_correction"] != 1
 					if pkg_type == 'cmd':
 						cmd = ""
 						if pkg_id == "vio_cmd":
-							if action == 'VIO_START':
+							if non_correction_mode:
+								with open(odom_srv_arg_file_path,"w") as odom_arg_file:
+									odom_arg_file.write("-dl")#non correction flag
+							else:
 								with open(odom_srv_arg_file_path,"w") as odom_arg_file:
 									odom_arg_file.write("")#reset argument
+							if action == 'VIO_START':
 								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/start_vio_service.sh'
 							elif action == "VIO_STOP":
 								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/stop_vio_service.sh'
 							elif action == "VIO_RESTART":
-								with open(odom_srv_arg_file_path,"w") as odom_arg_file:
-									odom_arg_file.write("")#reset argument
 								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/restart_vio_service.sh'
 							elif action == "VIO_RESTART_NON_CORRECTION":
 								with open(odom_srv_arg_file_path,"w") as odom_arg_file:

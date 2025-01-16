@@ -27,9 +27,20 @@ class MapConfigLoader:
     def __init__(self,files_storage_directory):
         self.files_storage_directory = files_storage_directory
         os.makedirs(self.files_storage_directory,exist_ok=True)
+        if len(self.GetMapList()) == 0:
+            self.GenerateExampleMap()
         self.storage = TagStorage()
         self.error = "unknown"
     
+    def GenerateExampleMap(self):
+        example_file = "/home/avilon/fmc_rpi_scripts/indoor_config/tag_map_example.json"
+        dst_file = os.path.join(self.files_storage_directory,"example.json")
+        try:
+            # Copy the file
+            shutil.copy(example_file, dst_file)
+        except Exception as e:
+            print(f"An error occurred: {e}")
+            
     def GetListStr(self):
         return ",".join(self.GetMapList())
     
