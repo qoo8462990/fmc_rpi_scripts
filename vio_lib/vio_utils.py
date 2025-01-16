@@ -28,6 +28,7 @@ class MapConfigLoader:
         self.files_storage_directory = files_storage_directory
         os.makedirs(self.files_storage_directory,exist_ok=True)
         self.storage = TagStorage()
+        self.error = "unknown"
     
     def GetListStr(self):
         return ",".join(self.GetMapList())
@@ -35,10 +36,15 @@ class MapConfigLoader:
     def GetMapList(self):
         return [os.path.basename(f).split(".")[0] for f in glob.glob(os.path.join(self.files_storage_directory,"*.json"))]
     
+    def GetRtabmapList(self):
+        return [os.path.basename(f).split(".")[0] for f in glob.glob(os.path.join("/home/avilon/rtabmap_ws/map_storage/","*.db"))]
+    
     def GetMap(self,map_name):
+        self.error = "unknown"
         map_list = self.GetMapList()
         if map_name not in map_list:
             print("Map not found: ",map_name)
+            self.error = "map not found"
             return None
         
         try:
@@ -48,10 +54,12 @@ class MapConfigLoader:
                 return json_data
         except Exception as e:
             print("Fail to get map config. "+str(e))
+            self.error = "unknown"
             return None
         return None
     
     def SaveMap(self,json_data,map_name):
+        self.error = "unknown"
         try:
             map_name = map_name.replace(" ","")
             file_path = os.path.join(self.files_storage_directory,"{}.json".format(map_name))
@@ -59,11 +67,15 @@ class MapConfigLoader:
                 json.dump(json_data,file)
             if self.storage.SaveJson(json_data):
                 return True
+            else:
+                self.error = self.storage.error
         except Exception as e:
             print("Fail to save map config. "+str(e))
+            self.error = "unknown"
         return False
     
     def RemoveMap(self,map_name):
+        self.error = "unknown"
         map_list = self.GetMapList()
         if map_name not in map_list:
             print("remove fail. name error")
@@ -71,6 +83,9 @@ class MapConfigLoader:
         try:
             config_path = os.path.join(self.files_storage_directory,"{}.json".format(map_name))
             os.remove(config_path)
+            rtabmap_map_path = f"/home/avilon/rtabmap_ws/map_storage/{map_name}.db"
+            if os.path.exists(rtabmap_map_path):
+                os.remove(rtabmap_map_path)
             return True
         except Exception as e:
             print("Fail to remove map: ",e)

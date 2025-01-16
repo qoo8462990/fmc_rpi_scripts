@@ -133,4 +133,4 @@ sudo systemctl enable ntrip_client.service
 # sudo systemctl daemon-reload
 # sudo systemctl stop deploy.service
 # sudo systemctl enable deploy.service
-
+sudo sh ../setup_hostname.sh ../config.ini
