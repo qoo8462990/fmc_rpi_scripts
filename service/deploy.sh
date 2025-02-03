@@ -1,3 +1,5 @@
+cd /home/avilon/fmc_rpi_scripts/service
+
 echo "depply 4g_online..."
 sudo systemctl stop 4g_online.service
 sudo cp ./4g_online.service /lib/systemd/system/4g_online.service
@@ -77,21 +79,27 @@ sudo systemctl enable vio_mission.service
 # sudo systemctl start video_player.service
 # sudo systemctl enable video_player.service
 
-echo "depply qmmf_streaming..."
-sudo systemctl stop qmmf_streaming.service
-sudo cp ./qmmf_streaming.service /lib/systemd/system/qmmf_streaming.service
-sudo chmod 644 /lib/systemd/system/qmmf_streaming.service
-sudo systemctl daemon-reload
-sudo systemctl start qmmf_streaming.service
-sudo systemctl enable qmmf_streaming.service
 
-echo "depply qmmf_streaming_camera_2..."
-sudo systemctl stop qmmf_streaming_camera_2.service
-sudo cp ./qmmf_streaming_camera_2.service /lib/systemd/system/qmmf_streaming_camera_2.service
-sudo chmod 644 /lib/systemd/system/qmmf_streaming_camera_2.service
-sudo systemctl daemon-reload
-sudo systemctl start qmmf_streaming_camera_2.service
-sudo systemctl enable qmmf_streaming_camera_2.service
+if [ -d "/home/avilon/multi_vio_v2_ws/src/camera_app" ]; then
+    echo "Use camera app ros node."
+else
+    echo "depply qmmf_streaming..."
+    sudo systemctl stop qmmf_streaming.service
+    sudo cp ./qmmf_streaming.service /lib/systemd/system/qmmf_streaming.service
+    sudo chmod 644 /lib/systemd/system/qmmf_streaming.service
+    sudo systemctl daemon-reload
+    sudo systemctl start qmmf_streaming.service
+    sudo systemctl enable qmmf_streaming.service
+
+    echo "depply qmmf_streaming_camera_2..."
+    sudo systemctl stop qmmf_streaming_camera_2.service
+    sudo cp ./qmmf_streaming_camera_2.service /lib/systemd/system/qmmf_streaming_camera_2.service
+    sudo chmod 644 /lib/systemd/system/qmmf_streaming_camera_2.service
+    sudo systemctl daemon-reload
+    sudo systemctl start qmmf_streaming_camera_2.service
+    sudo systemctl enable qmmf_streaming_camera_2.service
+fi
+
 
 echo "depply v4l2_streaming..."
 sudo systemctl stop v4l2_streaming.service
