@@ -109,7 +109,8 @@ def on_connect(client, userdata, flags, rc):
 
 client1 = mqtt.Client("avilon")
 client1.username_pw_set(username="avilon",password="Avilon@6495")
-# client1.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+client1.tls_set(config['server']['certificates'])
+client1.tls_insecure_set(True)
 # client1.tls_set(ca_certs='./tw_server.crt',tls_version=ssl.PROTOCOL_TLSv1_1)
 # client1.tls_insecure_set(True)
 

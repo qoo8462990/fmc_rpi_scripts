@@ -68,7 +68,8 @@ def on_message(client, userdata, message):
 
 mqtt_client1 = mqtt.Client(mqtt_username+'_rtk_correction')
 mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
-mqtt_client1.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+mqtt_client1.tls_set(config['server']['certificates'])
+mqtt_client1.tls_insecure_set(True)
 mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.on_message = on_message
 mqtt_client1.connect(server, port,keepalive=20)

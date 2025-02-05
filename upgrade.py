@@ -277,7 +277,7 @@ pw = data['fc_info']['coreserial36']
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username+"_avicon_upgrade")
 mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
-mqtt_client1.tls_set(ca_certs=certificates_path)
+mqtt_client1.tls_set(config['server']['certificates'])
 mqtt_client1.tls_insecure_set(True)
 mqtt_client1.on_message = on_message
 mqtt_client1.on_connect = on_connect
