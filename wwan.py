@@ -216,7 +216,8 @@ def serial_4g_receive(serial_usb,ser):
     pw = config['fc_info']['coreserial36']
     mq_client = mqtt.Client(usrname+"_internet_statys")
     mq_client.username_pw_set(username=usrname,password=pw)
-    mq_client.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+    mq_client.tls_set(config['server']['certificates'])
+    mq_client.tls_insecure_set(True)
     try:
         server = config['server']['dronenet']
         port = config['server'].getint('dronenet-port')
