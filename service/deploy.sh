@@ -80,25 +80,21 @@ sudo systemctl enable vio_mission.service
 # sudo systemctl enable video_player.service
 
 
-if [ -d "/home/avilon/multi_vio_v2_ws/src/camera_app" ]; then
-    echo "Use camera app ros node."
-else
-    echo "depply qmmf_streaming..."
-    sudo systemctl stop qmmf_streaming.service
-    sudo cp ./qmmf_streaming.service /lib/systemd/system/qmmf_streaming.service
-    sudo chmod 644 /lib/systemd/system/qmmf_streaming.service
-    sudo systemctl daemon-reload
-    sudo systemctl start qmmf_streaming.service
-    sudo systemctl enable qmmf_streaming.service
+echo "depply qmmf_streaming..."
+sudo systemctl stop qmmf_streaming.service
+sudo cp ./qmmf_streaming.service /lib/systemd/system/qmmf_streaming.service
+sudo chmod 644 /lib/systemd/system/qmmf_streaming.service
+sudo systemctl daemon-reload
+sudo systemctl start qmmf_streaming.service
+sudo systemctl enable qmmf_streaming.service
 
-    echo "depply qmmf_streaming_camera_2..."
-    sudo systemctl stop qmmf_streaming_camera_2.service
-    sudo cp ./qmmf_streaming_camera_2.service /lib/systemd/system/qmmf_streaming_camera_2.service
-    sudo chmod 644 /lib/systemd/system/qmmf_streaming_camera_2.service
-    sudo systemctl daemon-reload
-    sudo systemctl start qmmf_streaming_camera_2.service
-    sudo systemctl enable qmmf_streaming_camera_2.service
-fi
+echo "depply qmmf_streaming_camera_2..."
+sudo systemctl stop qmmf_streaming_camera_2.service
+sudo cp ./qmmf_streaming_camera_2.service /lib/systemd/system/qmmf_streaming_camera_2.service
+sudo chmod 644 /lib/systemd/system/qmmf_streaming_camera_2.service
+sudo systemctl daemon-reload
+sudo systemctl start qmmf_streaming_camera_2.service
+sudo systemctl enable qmmf_streaming_camera_2.service
 
 
 echo "depply v4l2_streaming..."
