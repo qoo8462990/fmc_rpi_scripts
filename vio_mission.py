@@ -550,8 +550,9 @@ print(server,port,mqtt_username,pw)
 # start mqtt service
 client = mqtt.Client(mqtt_username+"vio_mission_upload")
 client.username_pw_set(username=mqtt_username,password=pw)
-client.tls_set(ca_certs=certificates_path)
+client.tls_set(config['server']['certificates'])
 client.tls_insecure_set(True)
+
 client.on_message = on_message        #attach function to callback
 client.on_connect = on_connect
 client.on_subscribe = on_subscribe
