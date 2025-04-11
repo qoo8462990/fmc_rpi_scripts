@@ -26,7 +26,7 @@ from os import walk
 import yaml
 import base64
 
-from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardFileLoader,MapConfigLoader
+from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardFileLoader,MapConfigLoader,GetTagMissionLoaderStatus
 from vio_lib.system_info import GetDiskFreeSpaceInfo
 from vio_lib.wms import GetWmsUploadStatus
 
@@ -36,7 +36,7 @@ map_config_loader = MapConfigLoader("/home/avilon/fmu_map_storage")
 
 # Load the YAML file
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
-    data = yaml.safe_load(file)
+	data = yaml.safe_load(file)
 
 # Access the value on line 11 (/dev/ttyUSB1)
 port_value = data['fc_info']['port']
@@ -51,13 +51,13 @@ config.read('/home/avilon/fmc_rpi_scripts/config.ini')
 certificates_path =  config['server']['certificates']
 
 def run_command(cmd):
-    proc = subprocess.Popen(cmd,
-        stdout = subprocess.PIPE,
-        stderr = subprocess.PIPE,
-    )
-    stdout, stderr = proc.communicate()
+	proc = subprocess.Popen(cmd,
+		stdout = subprocess.PIPE,
+		stderr = subprocess.PIPE,
+	)
+	stdout, stderr = proc.communicate()
  
-    return proc.returncode, stdout, stderr
+	return proc.returncode, stdout, stderr
 
 def get_Host_name_IP():
 		f=open('/home/avilon_server/dronenet/configuration')
@@ -129,7 +129,28 @@ def on_message(client, userdata, message):
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
-
+      
+					elif pkg_type == 'cmd' and pkg_id == 'LoadMissionFromMarker':	
+						action="start"
+						if "action" in payload_info:
+							action = payload_info["action"]
+						if action == "start":
+							cmd = ['sudo','systemctl','start','mission_from_tag.service']		
+						else:
+							cmd = ['sudo','systemctl','stop','mission_from_tag.service']		
+						code, out, err = run_command(cmd)
+						if not err:
+							print("updated tag mission loading service")		
+							ack = 1
+						else:
+							print("Error: ",err.decode("utf-8"))
+							ack = 0
+						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":ack}
+						respPayload = json.dumps(respJson)
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
+						print(resTopic,"\n")
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
+      
 					elif pkg_type == 'cmd' and pkg_id == 'vioTakeoffMission':
 
 						script_path = '/home/avilon/indoor_gcs_python/onboard_send_takeoff.sh'
@@ -219,7 +240,8 @@ def on_message(client, userdata, message):
 						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						print(resTopic)
-						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)			
+						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)		
+      
 				except Exception as e:
 					print("exception:" , e)
 					ack = 0
@@ -268,7 +290,6 @@ def on_message(client, userdata, message):
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_upload" % droneSN
 						print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
-
 				except Exception as e:
 					print(e)
 					ack = 0
@@ -302,7 +323,7 @@ def on_message(client, userdata, message):
 						respPayload = json.dumps(respJson)
 						print(respPayload)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/rtab_map" % droneSN
-      					
+
 						print(resTopic)
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
 					elif pkg_type == 'cmd' and pkg_id == 'removeMap':
@@ -567,20 +588,41 @@ system_info_topic = "Security/%s/mqtt_server/avilink/fmu_cmd/system_info" % mqtt
 print("system_info_topic: ",system_info_topic)
 wms_status_topic = "Security/%s/mqtt_server/avilink/fmu_cmd/upload_status" % mqtt_username
 print("wms_status_topic: ",wms_status_topic)
+misison_from_tag_status_topic = "Security/%s/mqtt_server/avilink/fmu_cmd/loading_mission_status" % mqtt_username
+print("misison_from_tag_status_topic: ",misison_from_tag_status_topic)
+
+timer_1hz = time.time()
+timer_5hz = time.time()
 while True:
-	system_info_json_data = GetDiskFreeSpaceInfo("/")
-	print("system_info:",system_info_json_data)
-	system_info_payload = json.dumps(system_info_json_data)
-	client.publish(topic = system_info_topic, payload = system_info_payload , qos = 0, retain = False)	
- 
-	wms_status = GetWmsUploadStatus("/home/avilon/warehouse_management_backend/status.json")
-	if wms_status is not None:
-		wms_status_data = {"wms_upload_status": wms_status}
-		print("pub upload status:", wms_status_data)
-		wms_status_payload = json.dumps(wms_status_data)
-		client.publish(topic = wms_status_topic, payload = wms_status_payload , qos = 0, retain = False)
-    
-	time.sleep(1)
+	time_now = time.time()
+	
+	if time_now-timer_1hz>=1.0:
+		system_info_json_data = GetDiskFreeSpaceInfo("/")
+		print("system_info:",system_info_json_data)
+		system_info_payload = json.dumps(system_info_json_data)
+		client.publish(topic = system_info_topic, payload = system_info_payload , qos = 0, retain = False)	
+		timer_1hz = time.time()
+  
+		wms_status = GetWmsUploadStatus("/home/avilon/warehouse_management_backend/status.json")
+		if wms_status is not None:
+			wms_status_data = {"wms_upload_status": wms_status}
+			print("pub upload status:", wms_status_data)
+			wms_status_payload = json.dumps(wms_status_data)
+			client.publish(topic = wms_status_topic, payload = wms_status_payload , qos = 0, retain = False)
+	
+	if time_now-timer_5hz > 0.2:
+		mission_loader_status = GetTagMissionLoaderStatus("/tmp/tag_mission_loader_status.json")
+		if mission_loader_status is not None:
+			last_update_time = mission_loader_status["last_update_time"]
+			if time_now-last_update_time<2:
+				status_data = {"mission_loader_status": mission_loader_status}
+				print("mission_loader_status:", status_data)
+				status_payload = json.dumps(status_data)
+				client.publish(topic = misison_from_tag_status_topic, payload = status_payload , qos = 0, retain = False)
+   
+		timer_5hz = time.time()
+  
+	time.sleep(0.05)
  
 # test = {
 #     "pkg_type": "cmd",

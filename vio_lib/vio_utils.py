@@ -3,6 +3,8 @@ import glob
 import os 
 import shutil
 from vio_lib.TagStorage import TagStorage,TagData
+from vio_lib.system_info import CheckServiceStatus
+import time
 
 def BackEndCsv2MissionCsv(vsv_str):
     pose_str_list = vsv_str.split("\n")
@@ -22,6 +24,26 @@ def BackEndCsv2MissionCsv(vsv_str):
                 else:
                     mission_csv_str+="\n"
     return mission_csv_str
+
+def GetTagMissionLoaderStatus(status_file):
+    # srv_status = CheckServiceStatus(service_name="mission_from_tag.service")//cause high cpu loading
+    # if srv_status is None:
+    #     return None
+    # if srv_status != "active":
+    #     return None
+    if not os.path.exists(status_file):
+        return None
+    
+    try:
+        with open(status_file,"r") as file:
+            json_data = json.load(file)
+            return json_data
+            
+    except Exception as e:
+        print(e)
+        return None
+    
+    return None
 
 class MapConfigLoader:
     def __init__(self,files_storage_directory):
