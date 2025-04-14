@@ -129,7 +129,7 @@ def on_message(client, userdata, message):
 						respPayload = json.dumps(respJson)
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)
-      
+	  
 					elif pkg_type == 'cmd' and pkg_id == 'LoadMissionFromMarker':	
 						action="start"
 						if "action" in payload_info:
@@ -150,7 +150,7 @@ def on_message(client, userdata, message):
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)	
-      
+	  
 					elif pkg_type == 'cmd' and pkg_id == 'vioTakeoffMission':
 
 						script_path = '/home/avilon/indoor_gcs_python/onboard_send_takeoff.sh'
@@ -241,7 +241,7 @@ def on_message(client, userdata, message):
 						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/vio_mission_select" % droneSN
 						print(resTopic)
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)		
-      
+	  
 				except Exception as e:
 					print("exception:" , e)
 					ack = 0
@@ -456,7 +456,7 @@ def on_message(client, userdata, message):
 					if "enable_correction" in payload_info:
 						non_correction_mode = payload_info["enable_correction"] != 1
 					if pkg_type == 'cmd':
-						cmd = ""
+						cmd = []
 						if pkg_id == "vio_cmd":
 							if non_correction_mode:
 								with open(odom_srv_arg_file_path,"w") as odom_arg_file:
@@ -465,41 +465,40 @@ def on_message(client, userdata, message):
 								with open(odom_srv_arg_file_path,"w") as odom_arg_file:
 									odom_arg_file.write("")#reset argument
 							if action == 'VIO_START':
-								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/start_vio_service.sh'
+								cmd = ['bash', "/home/avilon/multi_vio_v2_ws/services/start_vio_service.sh"]
 							elif action == "VIO_STOP":
-								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/stop_vio_service.sh'
+								cmd = ['bash', "/home/avilon/multi_vio_v2_ws/services/stop_vio_service.sh"]
 							elif action == "VIO_RESTART":
-								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/restart_vio_service.sh'
+								cmd = ['bash', "/home/avilon/multi_vio_v2_ws/services/restart_vio_service.sh"]
 							elif action == "VIO_RESTART_NON_CORRECTION":
 								with open(odom_srv_arg_file_path,"w") as odom_arg_file:
 									odom_arg_file.write("-dl")#VIO_RESTART_NON_CORRECTION
-								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/restart_vio_service.sh'
+								cmd = ['bash', "/home/avilon/multi_vio_v2_ws/services/restart_vio_service.sh"]
 						elif pkg_id == "vio_record_cmd":
 							if action == 'VIO_RECORD_START':
-								cmd = 'sudo systemctl start bag_debug.service'
+								cmd = ['systemctl', "start","bag_debug.service"]
 							elif action == "VIO_RECORD_STOP":
-								cmd = 'sudo systemctl stop bag_debug.service'
+								cmd = ['systemctl', "stop","bag_debug.service"]
 						elif pkg_id == "update_detect_result":	
 							if action == "start":
-								cmd = 'sudo systemctl start wms_upload_srv.service'
+								cmd = ['systemctl', "start","wms_upload_srv.service"]
 							elif action == "stop":
-								cmd = 'sudo systemctl stop wms_upload_srv.service'
+								cmd = ['systemctl', "stop","wms_upload_srv.service"]
 							else:
 								print("[Warn] Unknown action: ",action)
 						elif pkg_id == "camera_cmd":	
 							if action == "camera_capture":
-								cmd = 'sudo sh /home/avilon/multi_vio_v2_ws/services/pub_cam_capture.sh'
+								cmd = ['bash', "/home/avilon/multi_vio_v2_ws/services/pub_cam_capture.sh"]
 						elif pkg_id == 'rtk_cmd':
 							if action == "RTK_START":
 								with open('/home/avilon/fmc_rpi_scripts/rtk_correction/rtk_config', 'w') as file:
 									lines = [payload_info["lat"],"\n",payload_info["lon"],"\n",payload_info["user_name"],"\n",payload_info["pwd"],"\n",payload_info["caster"],"\n",payload_info["port"],"\n",payload_info["mount_point"],"\n"]
 									file.writelines(lines)
-								cmd = 'sudo systemctl restart ntrip_client.service'
-							elif action == "RTK_STOP":
-								cmd = 'sudo systemctl stop ntrip_client.service'														
+								cmd = ['systemctl', "restart","ntrip_client.service"]
+							elif action == "RTK_STOP":	
+								cmd = ['systemctl', "stop","ntrip_client.service"]
 						print("FMC CMD:",cmd)
-						return_code = os.popen(cmd)
-						print("return_code:",return_code)
+						code, out, err = run_command(cmd)
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"action":action,"timestamp":get_utc_time(),"ack":1}
 						respPayload = json.dumps(respJson)
 						print(respPayload)
