@@ -420,10 +420,17 @@ def on_message(client, userdata, message):
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"timestamp":get_utc_time(),"ack":0}
 						if "config_data" in payload_info and "config_name" in payload_info:
 							if map_config_loader.SaveMap(payload_info["config_data"],payload_info["config_name"]):
-								respJson["ack"] = 1
+								code, out, err = run_command(["bash","/home/avilon/tag_correction_ws/reload_tag_config.sh"])
+								if err:
+									print("Fail to reload tag config: ",out)
+									respJson["error"] = "fail to reload config"
+									respJson["ack"] = 0
+								else:
+									respJson["ack"] = 1
 							else:
 								respJson["error"] = map_config_loader.error
 								respJson["ack"] = 0
+							
 						if device_unique_id:
 							respJson["device_unique_id"]=device_unique_id
 						respPayload = json.dumps(respJson)
