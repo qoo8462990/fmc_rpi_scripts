@@ -281,6 +281,7 @@ with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
     data = yaml.safe_load(file)
 # Access the value on line 11 (/dev/ttyUSB1)
 data['mqtt']['host'] = config['server']['dronenet']
+data['mqtt']['self_sign_certificate'] = True
 data['mqtt']['self_sign_certificate_path'] = config['server']['certificates']
 data['media']['host'] = config['server']['media-dronenet']
 data['internet']['type'] = args.interface
