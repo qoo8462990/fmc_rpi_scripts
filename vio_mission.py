@@ -191,7 +191,7 @@ def on_message(client, userdata, message):
 						print(resTopic,"\n")
 						client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)						
 					elif pkg_type == 'cmd' and pkg_id == 'vioEmergencyLand':	
-						cmd = 'sh /home/avilon/indoor_gcs_python/onboard_send_pause.sh'
+						cmd = 'systemctl start auto_landing'
 						print(cmd)
 						return_code = os.system(cmd)
 											
