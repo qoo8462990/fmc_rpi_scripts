@@ -157,7 +157,9 @@ class OnboardFileLoader:
         return  name_list
 
     def GetListStr(self):
-        return ','.join([os.path.basename(f) for f in glob.glob(self._finder)])
+        file_list = [os.path.basename(f) for f in glob.glob(self._finder)]
+        file_list.sort()
+        return ','.join(file_list)
 
     def RemoveFile(self,name):
         file_list = self.GetList()
