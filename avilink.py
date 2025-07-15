@@ -63,6 +63,7 @@ AVILINK_CMD_REQUEST_FC_VER_AND_ID = 28
 AVILINK_RESP_REQUEST_FC_VER_AND_ID = 28
 AVILINK_MAG_RAW_PKT_ID = 30
 AVILINK_lOGGER_STATUS_ID=32
+AVILINK_LOGGER_STATUS_SET_ID=249
 AVILINK_INTERNET_INFO_PKT_ID = 35
 AVILINK_COMPUTER_MODULE_CONTROL = 36
 AVILINK_FC_LOG = 39
@@ -195,7 +196,7 @@ class Monitor:
 
 
 				else:
-					print("error",binascii.hexlify(self.buffer))
+					# print("error",binascii.hexlify(self.buffer))
 					
 					self.parser_state = AVILINK_PARSE_STATE_IDLE
 					self.idx =0
@@ -527,6 +528,26 @@ class Monitor:
 							payload)
 		return final_packet, length
 
+	
+	def pack_logger_set(self,mode):
+		if not hasattr(self, '_pack_logger_set_cnt'):
+			self._pack_logger_set_cnt = 0
+		self._pack_logger_set_cnt += 1
+  
+		payload = bytearray(pack("<BBBB",
+								mode,
+								0,
+								0,
+								0))
+
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_COMMAND,
+							len(payload), 
+							AVILINK_COMPONENT_ID_NONE, 
+							AVILINK_COMPONENT_ID_AVICON, 
+							AVILINK_LOGGER_STATUS_SET_ID,
+							self._pack_logger_set_cnt, 
+							payload)
+		return final_packet, length
 
 	ext_logger_status_cnt = 0
 	def pack_logger_status(self,
@@ -695,7 +716,7 @@ class Monitor:
 	def decode_logger_status(self, packet):
 		if isinstance(packet,AviLinkPacket) is not True:
 			print("wrong type!")
-		return unpack("<BIHH",packet.payload)
+		return unpack("<IIIIHHI",packet.payload)
 
 	def decode_fc_log(self, packet):
 		if isinstance(packet,AviLinkPacket) is not True:
