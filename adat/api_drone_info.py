@@ -24,7 +24,18 @@ def on_subscribe_mq_avilon(client, userdata, mid, granted_qos):
     # os.system('sudo systemctl start webrtc_streaming.service')    
 def on_message_mq_avilon(client1, userdata, message):
 	
-	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/":
+	# if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/":
+	# 	print(  message.topic, message.payload)
+	# 	task = api_mission_upload.decode_api_json(message.payload)
+	# 	if task == "Auto_Start":
+	# 	    print('Auto_Start')
+	# 	elif task == "process_stop":
+	# 	    print('process_stop')
+	# 	elif task == "auto_RTL":
+	# 	    print('auto_RTL')
+	# 	else :
+	# 	    print('Wrong Task')
+	if message.topic == "ai/target":
 		print(  message.topic, message.payload)
 		task = api_mission_upload.decode_api_json(message.payload)
 		if task == "Auto_Start":
@@ -102,17 +113,17 @@ client_mq_avilon.loop_start()
 
 
 # Orin Mqtt server 
-orin_username = 'dronenet_admin'                  # wait for broker
-orin_pw = 'dronenet_admin'                        # wait for broker
-orin_broker_address = 'dronenet-th.avilon.io' # wait for broker
-orin_port = 8883                        # wait for broker
+orin_username = 'avilon'                  # wait for broker
+orin_pw = 'avilon'                        # wait for broker
+orin_broker_address = '192.168.144.100' # wait for broker
+orin_port = 8889                        # wait for broker
 print("🍓 orin_server_mqtt:", orin_username, orin_pw, orin_broker_address, orin_port)
 
 
 client_mq_orin = mqtt.Client(orin_username+"api")
-client_mq_orin.username_pw_set(username=orin_username,password=orin_pw)
-client_mq_orin.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
-client_mq_orin.tls_insecure_set(True)
+# client_mq_orin.username_pw_set(username=orin_username,password=orin_pw)
+# client_mq_orin.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+# client_mq_orin.tls_insecure_set(True)
 
 client_mq_orin.on_message = on_message_mq_orin
 client_mq_orin.on_connect = on_connect_mq_orin
@@ -272,9 +283,9 @@ with serial.Serial(ser_port, 921600) as ser:
                             uav_info["status"] = "Complete"
 
 
-                        print(json.dumps(uav_info))
+                        # print(json.dumps(uav_info))
                         # enable this when ready
-                        # ret = client.publish(topic="uav/info", payload=json.dumps(data), qos=0, retain=False)
+                        ret = client_mq_orin.publish(topic="uav/info", payload=json.dumps(data), qos=0, retain=False)
 
 
 
