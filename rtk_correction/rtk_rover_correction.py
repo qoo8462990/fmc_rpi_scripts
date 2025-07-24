@@ -114,3 +114,4 @@ while True:
         #     print('server_timout or dead or internet lost')
             # os.system('sudo systemctl restart rtk_rover_correction.service')
         mqtt_client1.server_alive = False
+        time.sleep(1)

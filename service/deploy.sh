@@ -35,6 +35,14 @@ sudo chmod 644 /lib/systemd/system/vio_mission.service
 sudo systemctl daemon-reload
 sudo systemctl start vio_mission.service
 sudo systemctl enable vio_mission.service
+echo "depply drone_api..."
+sudo systemctl stop drone_api.service
+sudo cp ./drone_api.service /lib/systemd/system/drone_api.service
+sudo chmod 644 /lib/systemd/system/drone_api.service
+sudo systemctl daemon-reload
+sudo systemctl start drone_api.service
+sudo systemctl enable drone_api.service
+
 # echo "depply serial_port..."
 # sudo systemctl stop serial_port.service
 # sudo cp ./serial_port.service /lib/systemd/system/serial_port.service

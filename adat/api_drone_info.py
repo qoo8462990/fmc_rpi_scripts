@@ -1,0 +1,280 @@
+import paho.mqtt.client as mqtt
+import time
+import binascii
+import urllib.request
+import json
+import random
+import avilink_lib.avilink
+import avilink_lib.waypoint
+import serial
+import ssl
+import yaml
+import configparser
+import api_mission_upload
+import adat_json
+from datetime import datetime
+import fcntl
+import array
+
+uav_info = json.loads(adat_json.adat_uav_info)
+
+# avilon borker MQTT interupt
+def on_subscribe_mq_avilon(client, userdata, mid, granted_qos):
+    print("🍏 mq_avilon subcribe : ", client,userdata,mid,granted_qos)
+    # os.system('sudo systemctl start webrtc_streaming.service')    
+def on_message_mq_avilon(client1, userdata, message):
+	
+	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/":
+		print(  message.topic, message.payload)
+		task = api_mission_upload.decode_api_json(message.payload)
+		if task == "Auto_Start":
+		    print('Auto_Start')
+		elif task == "process_stop":
+		    print('process_stop')
+		elif task == "auto_RTL":
+		    print('auto_RTL')
+		else :
+		    print('Wrong Task')
+
+	
+def on_connect_mq_avilon(client, userdata, flags, rc):
+	# print(rc)
+	if rc == 0:
+		print("🍏 connected mq_avilon ok")
+	else:
+		print("🍏 connected mq_avilon fail")
+
+# Orin borker MQTT interupt
+def on_subscribe_mq_orin(client, userdata, mid, granted_qos):
+    print("🍓 mq_orin subcribe : ", client,userdata,mid,granted_qos)
+    # os.system('sudo systemctl start webrtc_streaming.service')    
+def on_message_mq_orin(client1, userdata, message):
+	
+	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/":
+		print(  message.topic, message.payload)
+		api_mission_upload.decode_api_json(message.payload)
+
+	
+def on_connect_mq_orin(client, userdata, flags, rc):
+	# print(rc)
+	if rc == 0:
+		print("🍓 connected mq_orin ok")
+	else:
+		print("🍓 connected mq_orin fail")
+
+
+# avilon server MQTT declaration
+# Load the YAML file
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+	data = yaml.safe_load(file)
+
+
+device_name = 'avicon'+data['fc_info']['displayserial36']
+base36pw = data['fc_info']['coreserial36']
+broker_address = data['mqtt']['host']
+port = data['mqtt']['port']
+print("🍏 avilon_server_mqtt:", device_name, base36pw, broker_address, port)
+
+
+client_mq_avilon = mqtt.Client(device_name+"api")
+client_mq_avilon.username_pw_set(username=device_name,password=base36pw)
+client_mq_avilon.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+# client1.tls_set(ca_certs='./droxo_local.crt')
+# client1.tls_set(ca_certs='./yi_rog_server.crt')
+client_mq_avilon.tls_insecure_set(True)
+
+client_mq_avilon.on_message = on_message_mq_avilon
+client_mq_avilon.on_connect = on_connect_mq_avilon
+client_mq_avilon.on_subscribe = on_subscribe_mq_avilon
+
+try:
+    client_mq_avilon.connect(broker_address, int(port), keepalive=5) #connect to broker
+except:
+    time.sleep(1)
+    print('🍏 mq_avilon connection failed')
+
+
+client_mq_avilon.subscribe("Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/#")
+# client_mq_avilon.subscribe("Security/landing_platform")
+# client_mq_avilon.subscribe("Security/system_info/time/#")
+# client_mq_avilon.subscribe("rtk/#")
+client_mq_avilon.loop_start()
+
+
+# Orin Mqtt server 
+orin_username = 'dronenet_admin'                  # wait for broker
+orin_pw = 'dronenet_admin'                        # wait for broker
+orin_broker_address = 'dronenet-th.avilon.io' # wait for broker
+orin_port = 8883                        # wait for broker
+print("🍓 orin_server_mqtt:", orin_username, orin_pw, orin_broker_address, orin_port)
+
+
+client_mq_orin = mqtt.Client(orin_username+"api")
+client_mq_orin.username_pw_set(username=orin_username,password=orin_pw)
+client_mq_orin.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+client_mq_orin.tls_insecure_set(True)
+
+client_mq_orin.on_message = on_message_mq_orin
+client_mq_orin.on_connect = on_connect_mq_orin
+client_mq_orin.on_subscribe = on_subscribe_mq_orin
+
+try:
+    client_mq_orin.connect(orin_broker_address, int(orin_port), keepalive=5) #connect to broker
+except:
+    time.sleep(1)
+    print('🍓 mq_orin connection failed')
+
+
+client_mq_orin.subscribe("#")
+client_mq_orin.loop_start()
+
+
+
+
+
+# enable avilink
+print('Start Decode avilink')
+avi = avilink_lib.avilink.Monitor() 
+packet = avilink_lib.avilink.AviLinkPacket()
+idx = 0
+ser_port = "/dev/FT_PORTD"
+with serial.Serial(ser_port, 921600) as ser:
+
+    if ser_port == "/dev/ttyHS1":
+        fd = ser.fileno()  # raw file-descriptor
+
+        # 2. Prepare a writable 4-byte buffer
+        status_buf = array.array('i', [0])   # signed 32-bit int on every glibc arch
+
+        # 3. Issue the ioctl.  mutate_flag=True makes ioctl() write back into the buffer.
+        TIOCPMGET = 0x544D                    # power-management (PM) status query
+        fcntl.ioctl(fd, TIOCPMGET, status_buf, True)
+
+        # 4. Read the result exactly as you would in C.
+        status = status_buf[0]
+        print(f"driver PM status = 0x{status:08X}")
+        start_time = time.time()
+        packet_count = 0
+
+        print("Starting packet monitoring...")
+        print("Press Ctrl+C to stop and see final report")
+
+
+    while True:
+        bs = ser.read(ser.in_waiting)
+        # bs = ser.readline()
+        # rx_byte = int.from_bytes(ser.read(), byteorder='little', signed=False)
+        # rx_buffer.append(rx_byte);
+        for b in bs:
+            if avi.decode(packet, b) == True:
+                if packet.op ==  avilink_lib.avilink.AVILINK_OPERATION_BROADCAST:
+                    if packet.id ==  avilink_lib.avilink.AVILINK_DRONE_STATUS_API_ID:
+                        sys_time, flight_time, unix_time, fc_mode, api_mode, error_state, lat, lon, alt, x, y, z, hs, vs, vvel, roll, pitch, yaw, numsv, pacc, fix_type, hmsl, battery_percentage, vbatt, ibatt, wp_tracking_index, total_wp, wp_h_dist, wp_v_dist, wp_run_state, api_mission_status, rssi, rsrp, m1, m2, m3, m4, m5, m6, m7, m8, temp_fc, temp_telem,reserve1, reserve2,reserve3,reserved4,reserved5 = avi.decode_drone_status_api(packet)
+                        
+                        idx = idx+1
+                        uav_info["timestamp"] = unix_time
+                        uav_info["index"] = idx
+
+                        # typedef enum {
+                        #         FC_RateMode = 0,
+                        #         FC_RateSafeMode,
+                        #         FC_AttitudeMode,
+                        #         FC_AltitudeMode,
+                        #         FC_GPSRateMode,
+                        #         FC_GPSWaypointMode,
+                        #         FC_GPSPOIMode,
+                        #         FC_GPSWP_ABMode,
+                        #         FC_GoHomeMode,
+                        #         FC_SmartGoHomeMode,
+                        #         FC_FailSafeMode,
+                        #         FC_SettingMode,
+                        #         FC_CalibrationMode,
+                        #         FC_TakeoffMode,
+                        #         FC_LandingMode,
+                        #         FC_GPSTapToGoMode,
+                        #         FC_VisionAiding,
+                        #         FC_VisionTapToGoMode,
+                        #         FC_AutoResume,
+                        #         FC_PrecisionManualGPS,
+                        #         FC_CNCInspect,
+                        #         FC_SentryMode,
+                        #         FC_VisionOFMode
+                        # }FCFlightMode;
+                        uav_info["navigation"]["fc_flight_mode"] = fc_mode
+                        # uav_info["navigation"]["flight_mode"] = api_mode
+                        if fc_mode == 5:
+                            uav_info["flight_mode"] = "Auto_Start"
+                        if fc_mode == 14:
+                            uav_info["flight_mode"] = "auto_RTL"
+                            uav_info["status"] = "OnGoing"
+
+                        uav_info["navigation"]["global_position"]["lat"] = lat
+                        uav_info["navigation"]["global_position"]["lat"] = lon
+                        uav_info["navigation"]["global_position"]["alt"] = alt
+
+                        uav_info["navigation"]["local_position"]["x"] = x
+                        uav_info["navigation"]["local_position"]["y"] = y
+                        uav_info["navigation"]["local_position"]["z"] = z
+
+                        uav_info["navigation"]["velocity"]["horizontal"] = vvel
+                        uav_info["navigation"]["velocity"]["vertical"] =  vs
+
+                        uav_info["sensors"]["gps"]["satellites"] =  numsv
+                        uav_info["sensors"]["gps"]["snr"] =  -1
+                        uav_info["sensors"]["gps"]["fix_type"] =  fix_type
+
+                        uav_info["sensors"]["imu"]["roll"] =  roll
+                        uav_info["sensors"]["imu"]["pitch"] =  pitch
+                        uav_info["sensors"]["imu"]["yaw"] =  yaw
+
+                        uav_info["power"]["battery"]["percentage"] =  battery_percentage
+                        uav_info["power"]["battery"]["voltage"] =  vbatt
+                        uav_info["power"]["battery"]["current"] =  ibatt
+                        uav_info["power"]["battery"]["temperature"] =  -1
+
+                        uav_info["mission"]["current_waypoint"] =  wp_tracking_index
+                        uav_info["mission"]["total_waypoints"] =  total_wp
+                        uav_info["mission"]["remaining_distance"] =  wp_h_dist
+
+                        uav_info["communication"]["rssi"] = rssi
+                        uav_info["communication"]["rsrp"] = -1
+
+                        uav_info["other"]["pacc"] = pacc
+                        uav_info["other"]["numsv"] = numsv
+                        uav_info["other"]["msl"] = hmsl
+                        uav_info["other"]["m1"] = m1
+                        uav_info["other"]["m2"] = m2
+                        uav_info["other"]["m3"] = m3
+                        uav_info["other"]["m4"] = m4
+                        uav_info["other"]["m5"] = m5
+                        uav_info["other"]["m6"] = m6
+                        uav_info["other"]["vvel"] = vvel
+                        uav_info["other"]["temperature_fc"] = temp_fc
+                        uav_info["other"]["temperature_telem"] = temp_telem
+
+                        
+                        # typedef enum {
+                        # 	WP_V2_STATUS_WAITING = 0,
+                        # 	WP_V2_STATUS_PENDING,
+                        # 	WP_V2_STATUS_ACTIVE,
+                        # 	WP_V2_STATUS_TRACKING,
+                        # 	WP_V2_STATUS_MISSION,
+                        # 	WP_V2_STATUS_REACH_TARGET,	
+                        # 	WP_V2_STATUS_DO_FUNCTION,
+                        # 	WP_V2_STATUS_DONE,
+                        # 	WP_V2_STATUS_ERROR,
+                        # 	WP_V2_STATUS_OBSTACLE_DETECTED
+                        # } WP_V2_RUN_STATUS;
+                        uav_info["mission_status"] = wp_run_state
+                        if wp_run_state == 3:
+                            uav_info["status"] = "OnGoing"
+                        elif wp_run_state == 7:
+                            uav_info["status"] = "Complete"
+
+
+                        print(json.dumps(uav_info))
+                        # enable this when ready
+                        # ret = client.publish(topic="uav/info", payload=json.dumps(data), qos=0, retain=False)
+
+
+

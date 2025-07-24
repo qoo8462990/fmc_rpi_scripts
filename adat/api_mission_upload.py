@@ -1,0 +1,145 @@
+import json
+import paho.mqtt.client as mqtt
+import time
+import binascii
+import urllib.request
+import os
+import sys
+import pytz
+import datetime
+import socket
+import crcmod
+import avilink_lib.avilink
+import avilink_lib.waypoint
+import serial
+
+# Example API Page9  (From ADAT Server)
+# Example API Page12 (From Orin)
+# Example API Page13 (From Orin)
+orin_mission_json_str = '''
+{
+  "timestamp": 1715749001.500,
+  "task": "Auto_Start",
+  "mission": [
+    { "waypoint": 1, "lat": 23.123456, "lon": 120.987654, "alt": 25.2, "ang": 10, "flight_speed": 4, "loiter_time": 3 },
+    { "waypoint": 2, "lat": 23.223456, "lon": 120.187654, "alt": 50.0, "ang": 10, "flight_speed": 4, "loiter_time": 3 },
+    { "waypoint": 3, "lat": 23.323456, "lon": 120.687654, "alt": 21.4, "ang": 30, "flight_speed": 4, "loiter_time": 3 }
+  ]
+}
+'''
+
+# Example API Page14
+orin_mission_stop = '''
+{  "timestamp": 1715749001.500, 
+   "task": "process_stop"
+}
+'''
+
+# Example API Page16
+orin_return_home = '''
+{  "timestamp": 1715749001.500, 
+   "task": "auto_RTL"
+}
+'''
+
+def decode_api_json(json_str):
+	print('YES')
+
+	# simlulate data
+	data = json.loads(json_str)
+
+	task = data.get("task", "")
+
+	port_value = '/dev/FT_PORTC'
+	avi = avilink_lib.avilink.Monitor()
+	packet = avilink_lib.avilink.AviLinkPacket()
+
+
+	if task == "process_stop":
+		print("mission pause")
+
+		# MISSION_PAUSE = 0;
+		# MISSION_START = 1;
+		# MISSION_RELOAD = 2;
+		# MISSION_CANCEL = 3;
+		# MISSION_GOTO_POINT = 4
+		# MISSION_RESUME = 5;
+		send_buff,length = avi.pack_mission_control(0, 0)
+		with serial.Serial(port_value, 460800) as ser:
+			ser.write(send_buff)
+
+	elif task == "auto_RTL":
+		print("auto return")
+		# typedef enum {
+		# 		FC_RateMode = 0,
+		# 		FC_RateSafeMode,
+		# 		FC_AttitudeMode,
+		# 		FC_AltitudeMode,
+		# 		FC_GPSRateMode,
+		# 		FC_GPSWaypointMode,
+		# 		FC_GPSPOIMode,
+		# 		FC_GPSWP_ABMode,
+		# 		FC_GoHomeMode,
+		# 		FC_SmartGoHomeMode,
+		# 		FC_FailSafeMode,
+		# 		FC_SettingMode,
+		# 		FC_CalibrationMode,
+		# 		FC_TakeoffMode,
+		# 		FC_LandingMode,
+		# 		FC_GPSTapToGoMode,
+		# 		FC_VisionAiding,
+		# 		FC_VisionTapToGoMode,
+		# 		FC_AutoResume,
+		# 		FC_PrecisionManualGPS,
+		# 		FC_CNCInspect,
+		# 		FC_SentryMode,
+		# 		FC_VisionOFMode
+		# }FCFlightMode;
+		send_buff,length = avi.pack_set_flight_mode(14, 0)
+		with serial.Serial(port_value, 460800) as ser:
+			ser.write(send_buff)
+
+	elif task == "Auto_Start":
+		print("mission start with list")
+		
+		# Process mission
+		if "mission" in data and isinstance(data["mission"], list) and len(data["mission"]) > 0:
+			if len(data["mission"]) > 0:
+				waypoints = []
+				for wp in data["mission"]:
+					waypoints.append(avilink_lib.waypoint.WaypointContent(
+						lat=wp["lat"],
+						lon=wp["lon"],
+						flight_height=wp["alt"],     # alt → flight_height
+						heading=wp["ang"],           # ang → heading
+						flight_speed=wp["flight_speed"],
+						loiter_time=wp["loiter_time"]
+					))
+
+				# # verification
+				# for i, wp in enumerate(waypoints):
+				# 	print(f"Waypoint {i+1}: lat={wp.lat}, lon={wp.lon}, height={wp.flight_height}, heading={wp.heading}, speed={wp.flight_speed}")
+
+				# example upload mission
+				with serial.Serial(port_value, 460800) as ser:
+					avilink_lib.waypoint.upload_waypoint(ser, waypoints)
+				time.sleep(0.5)
+
+				send_buff,length = avi.pack_set_flight_mode(5, 0)
+				with serial.Serial(port_value, 460800) as ser:
+					ser.write(send_buff)
+				
+		else:
+			print("mission not exsit and empty")
+
+		send_buff,length = avi.pack_mission_control(0, 1)
+		with serial.Serial(port_value, 460800) as ser:
+			ser.write(send_buff)
+			
+	else:
+		print("unknown mission type")
+		task = 'unknown'
+	
+	return task
+
+# decode_api_json(orin_mission_json_str)
