@@ -244,8 +244,8 @@ with serial.Serial(ser_port, 921600) as ser:
 
 
 
-                        uav_info["navigation"]["global_position"]["lat"] = lat
-                        uav_info["navigation"]["global_position"]["lon"] = lon
+                        uav_info["navigation"]["global_position"]["lat"] = lat*0.0000001
+                        uav_info["navigation"]["global_position"]["lon"] = lon*0.0000001
                         uav_info["navigation"]["global_position"]["alt"] = alt
 
                         uav_info["navigation"]["local_position"]["x"] = x
@@ -306,8 +306,9 @@ with serial.Serial(ser_port, 921600) as ser:
                             uav_info["status"] = "Complete"
 
 
-                        # print(json.dumps(uav_info))
+                        print(json.dumps(uav_info))
                         # print(sys_time,lat,lon,alt)
+                        # print(uav_info["navigation"]["global_position"]["lat"],uav_info["navigation"]["global_position"]["lon"])
                         # enable this when ready
                         ret = client_mq_orin.publish(topic="uav/info", payload=json.dumps(uav_info), qos=0, retain=False)
 
