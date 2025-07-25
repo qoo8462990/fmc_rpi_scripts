@@ -28,13 +28,23 @@ def on_message_mq_avilon(client1, userdata, message):
 		print(  message.topic, message.payload)
 		task = api_mission_upload.decode_api_json(message.payload)
 		if task == "Auto_Start":
-		    print('Auto_Start')
+			print('Auto_Start')
+			uav_info["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
 		elif task == "process_stop":
-		    print('process_stop')
+			print('process_stop')
+			uav_info["flight_mode"] = "process_stop"
+			uav_info["status"] = "OnGoing"
+		elif task == "process":
+			print('process')
+			uav_info["flight_mode"] = "process"
+			uav_info["status"] = "OnGoing"
 		elif task == "auto_RTL":
-		    print('auto_RTL')
+			print('auto_RTL')
+			uav_info["flight_mode"] = "auto_RTL"
+			uav_info["status"] = "OnGoing"
 		else :
-		    print('Wrong Task')
+			print('Wrong Task')
 
 	
 def on_connect_mq_avilon(client, userdata, flags, rc):
@@ -54,14 +64,26 @@ def on_message_mq_orin(client1, userdata, message):
 		print(  message.topic, message.payload)
 		task = api_mission_upload.decode_api_json(message.payload)
 		if task == "Auto_Start":
-		    print('Auto_Start')
+			print('Auto_Start')
+			uav_info["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
 		elif task == "process_stop":
-		    print('process_stop')
+			print('process_stop')
+			uav_info["flight_mode"] = "process_stop"
+			uav_info["status"] = "OnGoing"
+		elif task == "process":
+			print('process')
+			uav_info["flight_mode"] = "process"
+			uav_info["status"] = "OnGoing"
 		elif task == "auto_RTL":
-		    print('auto_RTL')
+			print('auto_RTL')
+			uav_info["flight_mode"] = "auto_RTL"
+			uav_info["status"] = "OnGoing"
 		else :
-		    print('Wrong Task')
+			print('Wrong Task')
 
+
+	
 	
 def on_connect_mq_orin(client, userdata, flags, rc):
 	# print(rc)
@@ -113,7 +135,7 @@ client_mq_avilon.loop_start()
 orin_username = 'avilon'                  # wait for broker
 orin_pw = 'avilon'                        # wait for broker
 orin_broker_address = '192.168.144.100' # wait for broker
-orin_port = 8889                        # wait for broker
+orin_port = 1883                        # wait for broker
 print("🍓 orin_server_mqtt:", orin_username, orin_pw, orin_broker_address, orin_port)
 
 
@@ -210,20 +232,20 @@ with serial.Serial(ser_port, 921600) as ser:
                         # }FCFlightMode;
                         uav_info["navigation"]["fc_flight_mode"] = fc_mode
                         # uav_info["navigation"]["flight_mode"] = api_mode
-                        if fc_mode == 5:
-                            uav_info["flight_mode"] = "Auto_Start"
-                        elif fc_mode == 14:
-                            uav_info["flight_mode"] = "auto_RTL"
-                            uav_info["status"] = "OnGoing"
-                        elif fc_mode == 15:
-                            uav_info["flight_mode"] = "process"
-                            if api_mission_status == 0:
-                                uav_info["flight_mode"] = "process_stop"
+                        # if fc_mode == 5:
+                        #     uav_info["flight_mode"] = "Auto_Start"
+                        # elif fc_mode == 14:
+                        #     uav_info["flight_mode"] = "auto_RTL"
+                        #     uav_info["status"] = "OnGoing"
+                        # elif fc_mode == 15:
+                        #     uav_info["flight_mode"] = "process"
+                        #     if api_mission_status == 0:
+                        #         uav_info["flight_mode"] = "process_stop"
 
 
 
                         uav_info["navigation"]["global_position"]["lat"] = lat
-                        uav_info["navigation"]["global_position"]["lat"] = lon
+                        uav_info["navigation"]["global_position"]["lon"] = lon
                         uav_info["navigation"]["global_position"]["alt"] = alt
 
                         uav_info["navigation"]["local_position"]["x"] = x
@@ -280,13 +302,12 @@ with serial.Serial(ser_port, 921600) as ser:
                         # 	WP_V2_STATUS_OBSTACLE_DETECTED
                         # } WP_V2_RUN_STATUS;
                         uav_info["mission_status"] = wp_run_state
-                        if wp_run_state == 3:
-                            uav_info["status"] = "OnGoing"
-                        elif wp_run_state == 7:
+                        if wp_run_state == 7:
                             uav_info["status"] = "Complete"
 
 
                         # print(json.dumps(uav_info))
+                        # print(sys_time,lat,lon,alt)
                         # enable this when ready
                         ret = client_mq_orin.publish(topic="uav/info", payload=json.dumps(uav_info), qos=0, retain=False)
 
