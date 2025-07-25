@@ -24,18 +24,7 @@ def on_subscribe_mq_avilon(client, userdata, mid, granted_qos):
     # os.system('sudo systemctl start webrtc_streaming.service')    
 def on_message_mq_avilon(client1, userdata, message):
 	
-	# if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/":
-	# 	print(  message.topic, message.payload)
-	# 	task = api_mission_upload.decode_api_json(message.payload)
-	# 	if task == "Auto_Start":
-	# 	    print('Auto_Start')
-	# 	elif task == "process_stop":
-	# 	    print('process_stop')
-	# 	elif task == "auto_RTL":
-	# 	    print('auto_RTL')
-	# 	else :
-	# 	    print('Wrong Task')
-	if message.topic == "ai/target":
+	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/":
 		print(  message.topic, message.payload)
 		task = api_mission_upload.decode_api_json(message.payload)
 		if task == "Auto_Start":
@@ -61,9 +50,17 @@ def on_subscribe_mq_orin(client, userdata, mid, granted_qos):
     # os.system('sudo systemctl start webrtc_streaming.service')    
 def on_message_mq_orin(client1, userdata, message):
 	
-	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/":
+	if message.topic == "ai/target":
 		print(  message.topic, message.payload)
-		api_mission_upload.decode_api_json(message.payload)
+		task = api_mission_upload.decode_api_json(message.payload)
+		if task == "Auto_Start":
+		    print('Auto_Start')
+		elif task == "process_stop":
+		    print('process_stop')
+		elif task == "auto_RTL":
+		    print('auto_RTL')
+		else :
+		    print('Wrong Task')
 
 	
 def on_connect_mq_orin(client, userdata, flags, rc):
@@ -215,9 +212,15 @@ with serial.Serial(ser_port, 921600) as ser:
                         # uav_info["navigation"]["flight_mode"] = api_mode
                         if fc_mode == 5:
                             uav_info["flight_mode"] = "Auto_Start"
-                        if fc_mode == 14:
+                        elif fc_mode == 14:
                             uav_info["flight_mode"] = "auto_RTL"
                             uav_info["status"] = "OnGoing"
+                        elif fc_mode == 15:
+                            uav_info["flight_mode"] = "process"
+                            if api_mission_status == 0:
+                                uav_info["flight_mode"] = "process_stop"
+
+
 
                         uav_info["navigation"]["global_position"]["lat"] = lat
                         uav_info["navigation"]["global_position"]["lat"] = lon
@@ -285,7 +288,7 @@ with serial.Serial(ser_port, 921600) as ser:
 
                         # print(json.dumps(uav_info))
                         # enable this when ready
-                        ret = client_mq_orin.publish(topic="uav/info", payload=json.dumps(data), qos=0, retain=False)
+                        ret = client_mq_orin.publish(topic="uav/info", payload=json.dumps(uav_info), qos=0, retain=False)
 
 
 

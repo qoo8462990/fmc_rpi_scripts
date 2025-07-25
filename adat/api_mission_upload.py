@@ -99,7 +99,7 @@ def decode_api_json(json_str):
 		with serial.Serial(port_value, 460800) as ser:
 			ser.write(send_buff)
 
-	elif task == "Auto_Start":
+	elif task == "Auto_Start" or task == "process":
 		print("mission start with list")
 		
 		# Process mission
