@@ -148,11 +148,11 @@ client_mq_orin.on_message = on_message_mq_orin
 client_mq_orin.on_connect = on_connect_mq_orin
 client_mq_orin.on_subscribe = on_subscribe_mq_orin
 
-try:
-    client_mq_orin.connect(orin_broker_address, int(orin_port), keepalive=5) #connect to broker
-except:
-    time.sleep(1)
-    print('🍓 mq_orin connection failed')
+# try:
+#     client_mq_orin.connect(orin_broker_address, int(orin_port), keepalive=5) #connect to broker
+# except:
+#     time.sleep(1)
+#     print('🍓 mq_orin connection failed')
 
 
 client_mq_orin.subscribe("#")
@@ -310,7 +310,7 @@ with serial.Serial(ser_port, 921600) as ser:
                         # print(sys_time,lat,lon,alt)
                         # print(uav_info["navigation"]["global_position"]["lat"],uav_info["navigation"]["global_position"]["lon"])
                         # enable this when ready
-                        ret = client_mq_orin.publish(topic="uav/info", payload=json.dumps(uav_info), qos=0, retain=False)
+                        # ret = client_mq_orin.publish(topic="uav/info", payload=json.dumps(uav_info), qos=0, retain=False)
 
 
 
