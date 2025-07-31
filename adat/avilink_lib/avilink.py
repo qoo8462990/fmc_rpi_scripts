@@ -755,16 +755,18 @@ class Monitor:
 				_descent_speed = waypoint.descent_speed
 				_heading = waypoint.heading
 				
-				if(start_index+i == len(waypoints)): 
-					_loiter_time = 5
-				else:
-					_loiter_time = waypoint.loiter_time	
+				# if(start_index+i == len(waypoints)): 
+				# 	_loiter_time = 5
+				# else:
+				# 	_loiter_time = waypoint.loiter_time	
+				_loiter_time = waypoint.loiter_time	
 				_reserved1 = waypoint.reserved1
 				_reserved2 = waypoint.reserved2
-				if(start_index+i == len(waypoints)): 
-					_mission_type = 2
-				else :
-					_mission_type = waypoint.mission_type
+				# if(start_index+i == len(waypoints)): 
+				# 	_mission_type = 2
+				# else :
+				# 	_mission_type = waypoint.mission_type
+				_mission_type = waypoint.mission_type
 				_param0 = waypoint.param0
 				_param1 = waypoint.param1
 				_param2 = waypoint.param2

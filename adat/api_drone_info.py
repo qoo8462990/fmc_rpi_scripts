@@ -15,6 +15,8 @@ import adat_json
 from datetime import datetime
 import fcntl
 import array
+import os
+import sys
 
 uav_info = json.loads(adat_json.adat_uav_info)
 
@@ -89,6 +91,7 @@ def on_connect_mq_orin(client, userdata, flags, rc):
 	# print(rc)
 	if rc == 0:
 		print("🍓 connected mq_orin ok")
+		client.subscribe("#")
 	else:
 		print("🍓 connected mq_orin fail")
 
@@ -148,15 +151,16 @@ client_mq_orin.on_message = on_message_mq_orin
 client_mq_orin.on_connect = on_connect_mq_orin
 client_mq_orin.on_subscribe = on_subscribe_mq_orin
 
-# try:
-#     client_mq_orin.connect(orin_broker_address, int(orin_port), keepalive=5) #connect to broker
-# except:
-#     time.sleep(1)
-#     print('🍓 mq_orin connection failed')
+try:
+    client_mq_orin.connect(orin_broker_address, int(orin_port), keepalive=5) #connect to broker
+except:
+    time.sleep(1)
+    print('🍓 mq_orin connection failed')
+    os.execv(sys.executable, [sys.executable] + sys.argv)
 
 
-client_mq_orin.subscribe("#")
 client_mq_orin.loop_start()
+
 
 
 
@@ -306,11 +310,11 @@ with serial.Serial(ser_port, 921600) as ser:
                             uav_info["status"] = "Complete"
 
 
-                        print(json.dumps(uav_info))
+                        # print(json.dumps(uav_info))
                         # print(sys_time,lat,lon,alt)
                         # print(uav_info["navigation"]["global_position"]["lat"],uav_info["navigation"]["global_position"]["lon"])
                         # enable this when ready
-                        # ret = client_mq_orin.publish(topic="uav/info", payload=json.dumps(uav_info), qos=0, retain=False)
+                        ret = client_mq_orin.publish(topic="uav/info", payload=json.dumps(uav_info), qos=0, retain=False)
 
 
 
