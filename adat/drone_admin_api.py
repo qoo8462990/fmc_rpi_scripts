@@ -75,7 +75,7 @@ adat_server_cmd = '''
 }
 '''
 
-ret = client1.publish(topic="Security/mqtt_server/avicon3XCJY0WUB2H/avilink/data/telemetry/api/", payload=adat_server_cmd, qos=0, retain=False)
+ret = client1.publish(topic="Security/mqtt_server/avicon3XCJY0WUB2H/avilink/data/telemetry/api/mission", payload=adat_server_cmd, qos=0, retain=False)
 print('publish:', adat_server_cmd)
 
 client1.loop_stop()

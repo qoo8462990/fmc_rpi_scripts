@@ -11,6 +11,7 @@ import ssl
 import yaml
 import configparser
 import api_mission_upload
+import api_message
 import adat_json
 from datetime import datetime
 import fcntl
@@ -26,7 +27,7 @@ def on_subscribe_mq_avilon(client, userdata, mid, granted_qos):
     # os.system('sudo systemctl start webrtc_streaming.service')    
 def on_message_mq_avilon(client1, userdata, message):
 	
-	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/":
+	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/mission":
 		print(  message.topic, message.payload)
 		task = api_mission_upload.decode_api_json(message.payload)
 		if task == "Auto_Start":
@@ -61,9 +62,9 @@ def on_subscribe_mq_orin(client, userdata, mid, granted_qos):
     print("🍓 mq_orin subcribe : ", client,userdata,mid,granted_qos)
     # os.system('sudo systemctl start webrtc_streaming.service')    
 def on_message_mq_orin(client1, userdata, message):
+	print(  message.topic, message.payload)
 	
 	if message.topic == "ai/target":
-		print(  message.topic, message.payload)
 		task = api_mission_upload.decode_api_json(message.payload)
 		if task == "Auto_Start":
 			print('Auto_Start')
@@ -83,6 +84,12 @@ def on_message_mq_orin(client1, userdata, message):
 			uav_info["status"] = "OnGoing"
 		else :
 			print('Wrong Task')
+
+	elif message.topic == "ai/message":
+		msg = api_message.decode_api_json(message.payload)
+		# publish customer message to avilon MQTT broker
+		ret = client_mq_avilon.publish(topic="Security/"+device_name+"/mqtt_server/avilink/data/telemetry/api/message", payload=json.dumps(uav_info), qos=0, retain=False)
+
 
 
 	
