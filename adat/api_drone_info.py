@@ -32,19 +32,19 @@ def on_message_mq_avilon(client1, userdata, message):
 		task = api_mission_upload.decode_api_json(message.payload)
 		if task == "Auto_Start":
 			print('Auto_Start')
-			uav_info["flight_mode"] = "Auto_Start"
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
 			uav_info["status"] = "OnGoing"
 		elif task == "process_stop":
 			print('process_stop')
-			uav_info["flight_mode"] = "process_stop"
+			uav_info["navigation"]["flight_mode"] = "process_stop"
 			uav_info["status"] = "OnGoing"
 		elif task == "process":
 			print('process')
-			uav_info["flight_mode"] = "process"
+			uav_info["navigation"]["flight_mode"] = "process"
 			uav_info["status"] = "OnGoing"
 		elif task == "auto_RTL":
 			print('auto_RTL')
-			uav_info["flight_mode"] = "auto_RTL"
+			uav_info["navigation"]["flight_mode"] = "auto_RTL"
 			uav_info["status"] = "OnGoing"
 		else :
 			print('Wrong Task')
@@ -68,19 +68,19 @@ def on_message_mq_orin(client1, userdata, message):
 		task = api_mission_upload.decode_api_json(message.payload)
 		if task == "Auto_Start":
 			print('Auto_Start')
-			uav_info["flight_mode"] = "Auto_Start"
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
 			uav_info["status"] = "OnGoing"
 		elif task == "process_stop":
 			print('process_stop')
-			uav_info["flight_mode"] = "process_stop"
+			uav_info["navigation"]["flight_mode"] = "process_stop"
 			uav_info["status"] = "OnGoing"
 		elif task == "process":
 			print('process')
-			uav_info["flight_mode"] = "process"
+			uav_info["navigation"]["flight_mode"] = "process"
 			uav_info["status"] = "OnGoing"
 		elif task == "auto_RTL":
 			print('auto_RTL')
-			uav_info["flight_mode"] = "auto_RTL"
+			uav_info["navigation"]["flight_mode"] = "auto_RTL"
 			uav_info["status"] = "OnGoing"
 		else :
 			print('Wrong Task')
