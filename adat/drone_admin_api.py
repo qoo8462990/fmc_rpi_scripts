@@ -57,13 +57,9 @@ except:
     time.sleep(10)
     print('connection failed')
 
-client1.subscribe("Security/mqtt_server/avicon3XCJY0WUB2H/avilink/data/telemetry/api/#")
-client1.loop_start()
-
-
-
-
-adat_server_cmd = '''
+# Example API Page9  (From ADAT Server)
+# Example API Page12 (From Orin)
+server_mission_json_str = '''
 {
   "timestamp": 1715749001.500,
   "task": "Auto_Start",
@@ -74,9 +70,33 @@ adat_server_cmd = '''
   ]
 }
 '''
+# Example API Page13 (From Orin)
+server_taptogo_json_str = '''
+{
+  "timestamp": 1715749001.500,
+  "task": "process",
+  "mission": [
+    { "waypoint": 1, "lat": 23.123456, "lon": 120.987654, "alt": 25.2, "ang": 10, "flight_speed": 4, "loiter_time": 3 }
+  ]
+}
+'''
 
-ret = client1.publish(topic="Security/mqtt_server/avicon3XCJY0WUB2H/avilink/data/telemetry/api/mission", payload=adat_server_cmd, qos=0, retain=False)
-print('publish:', adat_server_cmd)
+# Example API Page14
+server_mission_stop = '''
+{  "timestamp": 1715749001.500, 
+   "task": "process_stop"
+}
+'''
+
+# Example API Page16
+server_return_home = '''
+{  "timestamp": 1715749001.500, 
+   "task": "auto_RTL"
+}
+'''
+
+ret = client1.publish(topic="Security/mqtt_server/avicon3XCJY0WUB2H/avilink/data/telemetry/api/mission", payload=server_taptogo_json_str, qos=0, retain=False)
+print('publish:', server_taptogo_json_str)
 
 client1.loop_stop()
 

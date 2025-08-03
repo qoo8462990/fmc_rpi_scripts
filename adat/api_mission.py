@@ -29,10 +29,11 @@ orin_mission_json_str = '''
 '''
 
 orin_taptogo_json_str = '''
-{  "timestamp": 1715749001.500, 
-   "task": "process",  
-   “mission": [
-    {      "waypoint": 1, "lat":23.123456, "lon":120.987654, "alt":103.2 , "ang":10,  "flight_speed":4, , "loiter_time":3},
+{
+  "timestamp": 1715749001.500,
+  "task": "process",
+  "mission": [
+    { "waypoint": 1, "lat": 23.123456, "lon": 120.987654, "alt": 25.2, "ang": 10, "flight_speed": 4, "loiter_time": 3 }
   ]
 }
 '''
@@ -52,7 +53,7 @@ orin_return_home = '''
 '''
 
 def decode_api_json(json_str):
-	print('YES')
+	print('Start Decode API Json')
 
 	# simlulate data
 	data = json.loads(json_str)
@@ -73,7 +74,18 @@ def decode_api_json(json_str):
 		# MISSION_CANCEL = 3;
 		# MISSION_GOTO_POINT = 4
 		# MISSION_RESUME = 5;
-		send_buff,length = avi.pack_mission_control(0, 0)
+		
+		# stop tap to go
+		send_buff1,length = avi.pack_tap_to_go_set_point(0, 0, 0, 0, 0, 0, 0, 0)
+		# stop wp
+		send_buff2,length = avi.pack_mission_control(0, 0)
+
+		send_buff = send_buff1 + send_buff2
+
+		# Convert to hex string
+		hex_str = bytes(send_buff).hex().upper()
+		print("process_stop: ", hex_str)
+		
 		with serial.Serial(port_value, 460800) as ser:
 			ser.write(send_buff)
 
@@ -112,12 +124,13 @@ def decode_api_json(json_str):
 		mission = data["mission"][0]
 
 		# Extract values
-		lat = mission["lat"]
-		lon = mission["lon"]
+		lat = int(mission["lat"] * 10000000)
+		lon = int(mission["lon"] * 10000000)
 		alt = mission["alt"]
 		ang = mission["ang"]
 		flight_speed = mission["flight_speed"]
 		loiter_time = mission["loiter_time"]
+		# print(lat,lon,alt,ang,flight_speed)
 
 		# 	TAP_TO_GO_STATUS_STOP = 0,
 		# 	TAP_TO_GO_STATUS_TRACKING,
@@ -127,6 +140,11 @@ def decode_api_json(json_str):
 		# 	TAP_TO_GO_STATUS_CHANGE_SPEED,
 		# 	TAP_TO_GO_STATUS_ARRIVED,
 		send_buff,length = avi.pack_tap_to_go_set_point(lat, lon, ang, alt, flight_speed, 1, 0, 0)
+
+		# Convert to hex string
+		hex_str = bytes(send_buff).hex().upper()
+		print("Process: ", hex_str)
+
 		with serial.Serial(port_value, 460800) as ser:
 			ser.write(send_buff)
 
@@ -174,4 +192,4 @@ def decode_api_json(json_str):
 	
 	return task
 
-decode_api_json(orin_taptogo_json_str)
+# decode_api_json(orin_taptogo_json_str)
