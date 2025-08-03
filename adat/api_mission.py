@@ -28,6 +28,15 @@ orin_mission_json_str = '''
 }
 '''
 
+orin_taptogo_json_str = '''
+{  "timestamp": 1715749001.500, 
+   "task": "process",  
+   “mission": [
+    {      "waypoint": 1, "lat":23.123456, "lon":120.987654, "alt":103.2 , "ang":10,  "flight_speed":4, , "loiter_time":3},
+  ]
+}
+'''
+
 # Example API Page14
 orin_mission_stop = '''
 {  "timestamp": 1715749001.500, 
@@ -98,8 +107,31 @@ def decode_api_json(json_str):
 		send_buff,length = avi.pack_set_flight_mode(14, 0)
 		with serial.Serial(port_value, 460800) as ser:
 			ser.write(send_buff)
+	elif task == "process":
+		# Get the first mission
+		mission = data["mission"][0]
 
-	elif task == "Auto_Start" or task == "process":
+		# Extract values
+		lat = mission["lat"]
+		lon = mission["lon"]
+		alt = mission["alt"]
+		ang = mission["ang"]
+		flight_speed = mission["flight_speed"]
+		loiter_time = mission["loiter_time"]
+
+		# 	TAP_TO_GO_STATUS_STOP = 0,
+		# 	TAP_TO_GO_STATUS_TRACKING,
+		# 	TAP_TO_GO_STATUS_CHANGE_POS,
+		# 	TAP_TO_GO_STATUS_CHANGE_HEADING,
+		# 	TAP_TO_GO_STATUS_CHANGE_HEIGHT,
+		# 	TAP_TO_GO_STATUS_CHANGE_SPEED,
+		# 	TAP_TO_GO_STATUS_ARRIVED,
+		send_buff,length = avi.pack_tap_to_go_set_point(lat, lon, ang, alt, flight_speed, 1, 0, 0)
+		with serial.Serial(port_value, 460800) as ser:
+			ser.write(send_buff)
+
+
+	elif task == "Auto_Start":
 		print("mission start with list")
 		
 		# Process mission
@@ -142,4 +174,4 @@ def decode_api_json(json_str):
 	
 	return task
 
-# decode_api_json(orin_mission_json_str)
+decode_api_json(orin_taptogo_json_str)

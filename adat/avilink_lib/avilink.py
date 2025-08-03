@@ -78,6 +78,7 @@ AVILINK_WAYPOINT_RESET_ID  = 245
 AVILINK_DRONE_STATUS_API_ID = 80
 AVILINK_MISSION_CONTROL_ID = 14
 AVILINK_SET_FLIGHT_MODE_ID =22
+AVILINK_TAP_TO_GO_SET_POINT_ID = 12
 
 class VariableType(Enum):
     UINT8 = 0
@@ -851,6 +852,33 @@ class Monitor:
 							AVILINK_COMPONENT_ID_AVICON, 
 							AVILINK_MISSION_CONTROL_ID,
 							self.pack_mission_control_cnt, 
+							payload)
+		return final_packet, length
+	
+
+# typedef enum {
+# 	TAP_TO_GO_STATUS_STOP = 0,
+# 	TAP_TO_GO_STATUS_TRACKING,
+# 	TAP_TO_GO_STATUS_CHANGE_POS,
+# 	TAP_TO_GO_STATUS_CHANGE_HEADING,
+# 	TAP_TO_GO_STATUS_CHANGE_HEIGHT,
+# 	TAP_TO_GO_STATUS_CHANGE_SPEED,
+# 	TAP_TO_GO_STATUS_ARRIVED,
+# } TAP_TO_GO_STATE;
+	pack_tap_to_go_set_point_cnt = 0
+	def pack_tap_to_go_set_point(self, lat, lon, heading, height, speed, state, reserved1, reserved2):
+		self.pack_tap_to_go_set_point_cnt+=1
+		if self.pack_tap_to_go_set_point_cnt >255:
+			self.pack_tap_to_go_set_point_cnt = 0
+	
+		payload = pack("<iifffBII", lat, lon, heading, height, speed, state, reserved1, reserved2)
+		
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_COMMAND,
+							len(payload), 
+							AVILINK_COMPONENT_ID_APP, 
+							AVILINK_COMPONENT_ID_AVICON, 
+							AVILINK_TAP_TO_GO_SET_POINT_ID,
+							self.pack_tap_to_go_set_point_cnt, 
 							payload)
 		return final_packet, length
 

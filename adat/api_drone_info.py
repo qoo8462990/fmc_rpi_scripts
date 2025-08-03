@@ -10,7 +10,7 @@ import serial
 import ssl
 import yaml
 import configparser
-import api_mission_upload
+import adat.api_mission as api_mission
 import api_message
 import adat_json
 from datetime import datetime
@@ -29,7 +29,7 @@ def on_message_mq_avilon(client1, userdata, message):
 	
 	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/mission":
 		print(  message.topic, message.payload)
-		task = api_mission_upload.decode_api_json(message.payload)
+		task = api_mission.decode_api_json(message.payload)
 		if task == "Auto_Start":
 			print('Auto_Start')
 			uav_info["navigation"]["flight_mode"] = "Auto_Start"
@@ -65,7 +65,7 @@ def on_message_mq_orin(client1, userdata, message):
 	print(  message.topic, message.payload)
 	
 	if message.topic == "ai/target":
-		task = api_mission_upload.decode_api_json(message.payload)
+		task = api_mission.decode_api_json(message.payload)
 		if task == "Auto_Start":
 			print('Auto_Start')
 			uav_info["navigation"]["flight_mode"] = "Auto_Start"
