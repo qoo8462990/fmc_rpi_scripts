@@ -98,7 +98,7 @@ def on_connect_mq_orin(client, userdata, flags, rc):
 	# print(rc)
 	if rc == 0:
 		print("🍓 connected mq_orin ok")
-		client.subscribe("#")
+		# client.subscribe("#")
 	else:
 		print("🍓 connected mq_orin fail")
 
@@ -178,7 +178,7 @@ print('Start Decode avilink')
 avi = avilink_lib.avilink.Monitor() 
 packet = avilink_lib.avilink.AviLinkPacket()
 idx = 0
-ser_port = "/dev/FT_PORTD"
+ser_port = "/dev/FT_PORTA"
 with serial.Serial(ser_port, 921600) as ser:
 
     if ser_port == "/dev/ttyHS1":
