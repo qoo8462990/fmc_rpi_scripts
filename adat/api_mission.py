@@ -15,7 +15,6 @@ import serial
 
 # Example API Page9  (From ADAT Server)
 # Example API Page12 (From Orin)
-# Example API Page13 (From Orin)
 orin_mission_json_str = '''
 {
   "timestamp": 1715749001.500,
@@ -28,6 +27,7 @@ orin_mission_json_str = '''
 }
 '''
 
+# Example API Page13 (From Orin)
 orin_taptogo_json_str = '''
 {
   "timestamp": 1715749001.500,

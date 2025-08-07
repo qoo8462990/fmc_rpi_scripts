@@ -312,8 +312,20 @@ with serial.Serial(ser_port, 921600) as ser:
                         # 	WP_V2_STATUS_ERROR,
                         # 	WP_V2_STATUS_OBSTACLE_DETECTED
                         # } WP_V2_RUN_STATUS;
+
+                        # typedef enum {
+                        # 	TAP_TO_GO_STATUS_STOP = 0,
+                        # 	TAP_TO_GO_STATUS_TRACKING,
+                        # 	TAP_TO_GO_STATUS_CHANGE_POS,
+                        # 	TAP_TO_GO_STATUS_CHANGE_HEADING,
+                        # 	TAP_TO_GO_STATUS_CHANGE_HEIGHT,
+                        # 	TAP_TO_GO_STATUS_CHANGE_SPEED,
+                        # 	TAP_TO_GO_STATUS_ARRIVED,
+                        # } TAP_TO_GO_STATE;
                         uav_info["mission_status"] = wp_run_state
-                        if wp_run_state == 7:
+                        if fc_mode == 5 and wp_run_state == 7:
+                            uav_info["status"] = "Complete"
+                        if fc_mode == 15 and wp_run_state == 6:
                             uav_info["status"] = "Complete"
 
 
