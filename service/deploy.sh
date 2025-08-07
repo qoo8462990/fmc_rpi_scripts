@@ -134,3 +134,11 @@ sudo systemctl enable ntrip_client.service
 # sudo systemctl stop deploy.service
 # sudo systemctl enable deploy.service
 
+
+echo "depply ppk_recorder.service..."
+sudo systemctl stop ppk_recorder.service
+sudo cp ./ppk_recorder.service /lib/systemd/system/ppk_recorder.service
+sudo chmod 644 /lib/systemd/system/ppk_recorder.service
+sudo systemctl daemon-reload
+sudo systemctl start ppk_recorder.service
+sudo systemctl enable ppk_recorder.service
