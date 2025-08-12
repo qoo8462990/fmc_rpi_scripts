@@ -18,7 +18,7 @@ import fcntl
 import array
 import os
 import sys
-
+# export PYTHONIOENCODING=utf-8
 uav_info = json.loads(adat_json.adat_uav_info)
 
 # avilon borker MQTT interupt
@@ -62,7 +62,7 @@ def on_subscribe_mq_orin(client, userdata, mid, granted_qos):
     print("🍓 mq_orin subcribe : ", client,userdata,mid,granted_qos)
     # os.system('sudo systemctl start webrtc_streaming.service')    
 def on_message_mq_orin(client1, userdata, message):
-	print(  message.topic, message.payload)
+	# print(  message.topic, message.payload)
 	
 	if message.topic == "ai/target":
 		task = api_mission.decode_api_json(message.payload)
@@ -98,7 +98,7 @@ def on_connect_mq_orin(client, userdata, flags, rc):
 	# print(rc)
 	if rc == 0:
 		print("🍓 connected mq_orin ok")
-		# client.subscribe("#")
+		client.subscribe("ai/#")
 	else:
 		print("🍓 connected mq_orin fail")
 
