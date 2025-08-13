@@ -45,7 +45,21 @@ orin_mission_stop = '''
 }
 '''
 
-# Example API Page16
+# Example API Page15
+orin_arming = '''
+{  "timestamp": 1715749001.500, 
+   "task": "arming"
+}
+'''
+
+# Example API Page15
+orin_takeoff = '''
+{  "timestamp": 1715749001.500, 
+   "task": "takeoff"
+}
+'''
+
+# Example API Page18
 orin_return_home = '''
 {  "timestamp": 1715749001.500, 
    "task": "auto_RTL"
@@ -86,6 +100,32 @@ def decode_api_json(json_str):
 		hex_str = bytes(send_buff).hex().upper()
 		print("process_stop: ", hex_str)
 		
+		with serial.Serial(port_value, 460800) as ser:
+			ser.write(send_buff)
+
+	elif task == "arming":
+		print("arming")
+		# TAKEOFF_LANDING_CTRL_DISARM = 0,
+		# TAKEOFF_LANDING_CTRL_ARMING,
+		# TAKEOFF_LANDING_CTRL_TAKEOFF,
+		# TAKEOFF_LANDING_CTRL_GOHOME, // tirgger SMART GOHOME
+		# TAKEOFF_LANDING_CTRL_GATE_OPEN_TAKE_OFF, 
+		# TAKEOFF_LANDING_CTRL_GATE_OPEN_LANDING, 
+		# TAKEOFF_LANDING_CTRL_GATE_CLOSE_AFTER_TAKE_OFF, 
+		# TAKEOFF_LANDING_CTRL_GATE_CLOSE_AFTER_LANDING, 
+		# TAKEOFF_LANDING_CTRL_GATE_EMERGENCY_STOP, 
+		# TAKEOFF_LANDING_CTRL_LANDING_STOP,  
+		# TAKEOFF_LANDING_CTRL_LANDING_START, 
+		# TAKEOFF_LANDING_CTRL_LANDING_DECENDING, 
+		# TAKEOFF_LANDING_CTRL_FORCE_DISARM,
+		# TAKEOFF_LANDING_CTRL_FORCE_ARM,
+		send_buff,length = avi.pack_takeoff_landing_control(0, 1, 0, 0)
+		with serial.Serial(port_value, 460800) as ser:
+			ser.write(send_buff)
+
+	elif task == "takeoff":
+		print("auto takeoff")
+		send_buff,length = avi.pack_set_flight_mode(13, 0)
 		with serial.Serial(port_value, 460800) as ser:
 			ser.write(send_buff)
 

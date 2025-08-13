@@ -46,6 +46,14 @@ def on_message_mq_avilon(client1, userdata, message):
 			print('auto_RTL')
 			uav_info["navigation"]["flight_mode"] = "auto_RTL"
 			uav_info["status"] = "OnGoing"
+		elif task == "arming":
+			print('arming')
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
+		elif task == "takeoff":
+			print('takeoff')
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
 		else :
 			print('Wrong Task')
 
@@ -81,6 +89,14 @@ def on_message_mq_orin(client1, userdata, message):
 		elif task == "auto_RTL":
 			print('auto_RTL')
 			uav_info["navigation"]["flight_mode"] = "auto_RTL"
+			uav_info["status"] = "OnGoing"
+		elif task == "arming":
+			print('arming')
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
+		elif task == "takeoff":
+			print('takeoff')
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
 			uav_info["status"] = "OnGoing"
 		else :
 			print('Wrong Task')

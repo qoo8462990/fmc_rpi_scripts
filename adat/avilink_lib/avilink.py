@@ -79,6 +79,7 @@ AVILINK_DRONE_STATUS_API_ID = 80
 AVILINK_MISSION_CONTROL_ID = 14
 AVILINK_SET_FLIGHT_MODE_ID =22
 AVILINK_TAP_TO_GO_SET_POINT_ID = 12
+AVILINK_TAKEOFF_LANDING_ID = 13
 
 class VariableType(Enum):
     UINT8 = 0
@@ -896,6 +897,23 @@ class Monitor:
 							AVILINK_COMPONENT_ID_AVICON, 
 							AVILINK_SET_FLIGHT_MODE_ID,
 							self.pack_set_flight_mode_cnt, 
+							payload)
+		return final_packet, length
+
+	pack_takeoff_landing_control_cnt = 0
+	def pack_takeoff_landing_control(self,takeoffHeight, triggerType,reserved1,reserve2):
+		self.pack_takeoff_landing_control_cnt+=1
+		if self.pack_takeoff_landing_control_cnt >255:
+			self.pack_takeoff_landing_control_cnt = 0
+	
+		payload = pack("<fBBB",takeoffHeight,triggerType,reserved1,reserve2)
+		
+		final_packet, length = self.finalize_packet(AVILINK_OPERATION_COMMAND,
+							len(payload), 
+							AVILINK_COMPONENT_ID_APP, 
+							AVILINK_COMPONENT_ID_AVICON, 
+							AVILINK_TAKEOFF_LANDING_CONTROL_ID,
+							self.pack_takeoff_landing_control_cnt, 
 							payload)
 		return final_packet, length
 
