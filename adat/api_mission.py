@@ -104,7 +104,7 @@ def decode_api_json(json_str):
 			ser.write(send_buff)
 
 	elif task == "arming":
-		print("arming")
+		print("api task arming")
 		# TAKEOFF_LANDING_CTRL_DISARM = 0,
 		# TAKEOFF_LANDING_CTRL_ARMING,
 		# TAKEOFF_LANDING_CTRL_TAKEOFF,
@@ -120,17 +120,19 @@ def decode_api_json(json_str):
 		# TAKEOFF_LANDING_CTRL_FORCE_DISARM,
 		# TAKEOFF_LANDING_CTRL_FORCE_ARM,
 		send_buff,length = avi.pack_takeoff_landing_control(0, 1, 0, 0)
+		hex_str = bytes(send_buff).hex().upper()
+		print("Arming: ", hex_str)
 		with serial.Serial(port_value, 460800) as ser:
 			ser.write(send_buff)
 
 	elif task == "takeoff":
-		print("auto takeoff")
+		print("api task auto takeoff")
 		send_buff,length = avi.pack_set_flight_mode(13, 0)
 		with serial.Serial(port_value, 460800) as ser:
 			ser.write(send_buff)
 
 	elif task == "auto_RTL":
-		print("auto return")
+		print("api task auto return")
 		# typedef enum {
 		# 		FC_RateMode = 0,
 		# 		FC_RateSafeMode,
@@ -160,6 +162,7 @@ def decode_api_json(json_str):
 		with serial.Serial(port_value, 460800) as ser:
 			ser.write(send_buff)
 	elif task == "process":
+		print("api task tap to go")
 		# Get the first mission
 		mission = data["mission"][0]
 

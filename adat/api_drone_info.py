@@ -10,7 +10,7 @@ import serial
 import ssl
 import yaml
 import configparser
-import adat.api_mission as api_mission
+import api_mission as api_mission
 import api_message
 import adat_json
 from datetime import datetime

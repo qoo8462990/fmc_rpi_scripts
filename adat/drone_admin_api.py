@@ -7,6 +7,8 @@ import random
 import ssl
 import yaml
 from datetime import datetime
+import avilink_lib.avilink
+import avilink_lib.waypoint
 
 
 # avilon server MQTT declaration
@@ -173,6 +175,13 @@ server_return_home = '''
 
 ret = client1.publish(topic="Security/mqtt_server/"+uav_serial+"/avilink/data/telemetry/api/mission", payload=server_taptogo_json_str, qos=0, retain=False)
 print('publish:', server_taptogo_json_str)
+
+# avi = avilink_lib.avilink.Monitor()
+# packet = avilink_lib.avilink.AviLinkPacket()
+
+# send_buff,length = avi.pack_takeoff_landing_control(0, 1, 0, 0)
+# hex_str = bytes(send_buff).hex().upper()
+# print("Arming: ", hex_str)
 
 client1.loop_stop()
 
