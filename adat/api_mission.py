@@ -127,9 +127,16 @@ def decode_api_json(json_str):
 
 	elif task == "takeoff":
 		print("api task auto takeoff")
-		send_buff,length = avi.pack_set_flight_mode(13, 0)
+		# set avicon to takeoff mode
+		send_buff1,length = avi.pack_set_flight_mode(13, 0)
+		# takeoff landing controller TAKEOFF
+		send_buff2,length = avi.pack_takeoff_landing_control(0, 2, 0, 0)
+
+		send_buff = send_buff1 + send_buff2
+		
 		with serial.Serial(port_value, 460800) as ser:
 			ser.write(send_buff)
+
 
 	elif task == "auto_RTL":
 		print("api task auto return")

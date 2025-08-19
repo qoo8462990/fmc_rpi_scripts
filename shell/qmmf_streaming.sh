@@ -1,8 +1,8 @@
 #!/bin/bash
 
-if [ -f "/home/avilon/multi_vio_v2_ws/run_camera_app.sh" ]; then
+if [ -f "/home/avilon/avoidance_ws/run_camera_app.sh" ]; then
     echo "Use camera app ros node."
-    source /home/avilon/multi_vio_v2_ws/run_camera_app.sh
+    source /home/avilon/avoidance_ws/run_camera_app.sh
 else
     # if ping -q -c 1 -W 1 www.google.com >/dev/null; then
         # echo "IPv4 is up"

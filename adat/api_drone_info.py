@@ -86,6 +86,12 @@ def on_message_mq_orin(client1, userdata, message):
 			print('process')
 			uav_info["navigation"]["flight_mode"] = "process"
 			uav_info["status"] = "OnGoing"
+
+			data = json.loads(message.payload)
+			step = data.get("step", "")
+			uav_info["step"] = step
+			print(step)
+
 		elif task == "auto_RTL":
 			print('auto_RTL')
 			uav_info["navigation"]["flight_mode"] = "auto_RTL"
@@ -343,6 +349,9 @@ with serial.Serial(ser_port, 921600) as ser:
                             uav_info["status"] = "Complete"
                         if fc_mode == 15 and wp_run_state == 6:
                             uav_info["status"] = "Complete"
+                        if api_mission_status == 16:
+                            uav_info["status"] = "Complete"
+                            uav_info["step"] = "000"
 
 
                         # print(json.dumps(uav_info))

@@ -99,6 +99,7 @@ adat_uav_info = '''
     }
   ],
   "status": "Idel",
-  "mission_status": 0
+  "mission_status": 0,
+  "step": "000"
 }
 '''
