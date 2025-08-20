@@ -349,7 +349,7 @@ with serial.Serial(ser_port, 921600) as ser:
                             uav_info["status"] = "Complete"
                         if fc_mode == 15 and wp_run_state == 6:
                             uav_info["status"] = "Complete"
-                        if api_mission_status == 16:
+                        if api_mission_status == 1:
                             uav_info["status"] = "Complete"
                             uav_info["step"] = "000"
 
