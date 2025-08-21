@@ -1,3 +1,4 @@
+exit
 #!/bin/bash
 
 if [ -f "/home/avilon/multi_vio_v2_ws/run_camera_app.sh" ]; then

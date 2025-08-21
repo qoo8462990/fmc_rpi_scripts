@@ -57,8 +57,10 @@ adat_uav_info = '''
     "unit": "meters"
   },
   "communication": {
-    "rssi": -51,
-    "rsrp": -80,
+    "rssi": 0,
+    "rsrp": 0,
+    "rsrq": 0,
+    "sinr": 0,
     "downlink": {
       "latency": 28,
       "quality": 97,

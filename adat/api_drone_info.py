@@ -26,7 +26,7 @@ def on_subscribe_mq_avilon(client, userdata, mid, granted_qos):
     print("🍏 mq_avilon subcribe : ", client,userdata,mid,granted_qos)
     # os.system('sudo systemctl start webrtc_streaming.service')    
 def on_message_mq_avilon(client1, userdata, message):
-	
+
 	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/mission":
 		print(  message.topic, message.payload)
 		task = api_mission.decode_api_json(message.payload)
@@ -56,8 +56,31 @@ def on_message_mq_avilon(client1, userdata, message):
 			uav_info["status"] = "OnGoing"
 		else :
 			print('Wrong Task')
+	elif message.topic == "Security/"+device_name+"/mqtt_server/avilink/fmu_resp/internet_status":
+		# print( 'internet_status: ', message.topic, message.payload)
 
-	
+		at_command = str(message.payload, encoding = "utf-8")
+		at_command_info = at_command.split(":")
+		if at_command_info[0] == '+QENG':
+			# +QENG: "servingcell",
+			# <state>,<sysmode>,<submode>,
+			# <MCC>,<MNC>,<cellid>,<pcid>,<earfcn>,
+			# <freq_band_ind>,<ul_bandwidth>,<dl_bandwidth>,<tac>,
+			# <RSRP>,<RSRQ>,<RSSI>,<SINR>,<CQI>
+			parser = at_command_info[1].split(",")
+			TAC = parser[12] 
+			RSRP = parser[13]
+			RSRQ = parser[14]
+			RSSI = parser[15]
+			SINR = parser[16] 
+			CQI = parser[17] 
+
+			uav_info["communication"]["rsrp"] = RSRP
+			uav_info["communication"]["rsrq"] = RSRQ
+			uav_info["communication"]["rssi"] = RSSI
+			uav_info["communication"]["sinr"] = SINR
+			print(uav_info["communication"])
+			
 def on_connect_mq_avilon(client, userdata, flags, rc):
 	# print(rc)
 	if rc == 0:
@@ -157,6 +180,7 @@ except:
 
 
 client_mq_avilon.subscribe("Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/#")
+client_mq_avilon.subscribe("Security/"+device_name+"/mqtt_server/avilink/fmu_resp/internet_status/#")
 # client_mq_avilon.subscribe("Security/landing_platform")
 # client_mq_avilon.subscribe("Security/system_info/time/#")
 # client_mq_avilon.subscribe("rtk/#")
@@ -305,8 +329,8 @@ with serial.Serial(ser_port, 921600) as ser:
                         uav_info["mission"]["total_waypoints"] =  total_wp
                         uav_info["mission"]["remaining_distance"] =  wp_h_dist
 
-                        uav_info["communication"]["rssi"] = rssi
-                        uav_info["communication"]["rsrp"] = -1
+                        # uav_info["communication"]["rssi"] = rssi
+                        # uav_info["communication"]["rsrp"] = -1
 
                         uav_info["other"]["pacc"] = pacc
                         uav_info["other"]["numsv"] = numsv
