@@ -18,8 +18,158 @@ import fcntl
 import array
 import os
 import sys
+
+import tempfile
+from collections import deque
+import subprocess
+
+#sdcard protection buffer
+_sd_buffer = deque(maxlen=1000)  # tune size for your RAM
+
 # export PYTHONIOENCODING=utf-8
 uav_info = json.loads(adat_json.adat_uav_info)
+
+#save drone_api to sdcard
+def mount_sdcard(device="/dev/mmcblk0p1", mount_point="/sdcard", fs_type="exfat"):
+
+    # Ensure the mount point exists (but don’t recreate if the card is removed mid-run)
+    if not os.path.isdir(mount_point):
+        os.makedirs(mount_point, exist_ok=True)
+
+    try:
+        subprocess.check_call([
+            "mount", device, mount_point
+        ])
+        print(f"✅ Mounted {device} at {mount_point}")
+        return True
+    except subprocess.CalledProcessError as e:
+        print(f"❌ Mount failed: {e}")
+        return False
+
+def is_sdcard_mounted(path="/sdcard"):
+    """Check if the SD card path is mounted"""
+    return os.path.ismount(path)
+
+
+def safe_write_to_file(data, filepath):
+    try:
+        # Check if SD card is mounted
+        sdcard_root = os.path.dirname(filepath).split('/')[1]
+        mount_point = "/" + sdcard_root
+        if not is_sdcard_mounted(mount_point):
+            print(f"Error: {mount_point} is not mounted")
+            return False
+
+        # Ensure directory exists
+        os.makedirs(os.path.dirname(filepath), exist_ok=True)
+
+        # Write directly to file (append JSON line)
+        with open(filepath, 'a+') as f:
+            json.dump(data, f)
+            f.write('\n')
+            f.flush()
+            os.fsync(f.fileno())
+        return True
+    except OSError as e:
+        print(f"Error writing to file: {str(e)}")
+        return False
+    except Exception as e:
+        print(f"Unexpected error while writing: {str(e)}")
+        return False
+
+def _is_path_on_a_mounted_fs(path="/sdcard"):
+    """Check /proc/self/mounts to confirm path is an active mount."""
+    try:
+        path = os.path.abspath(path)
+        # Find the deepest existing dir (in case /sdcard is gone)
+        probe = path
+        while not os.path.isdir(probe) and probe != "/":
+            probe = os.path.dirname(probe)
+
+        with open("/proc/self/mounts", "r") as f:
+            mounts = [line.split()[1] for line in f]
+        # Match by prefix on mountpoints, choose the longest match
+        best = ""
+        for m in mounts:
+            try:
+                if path.startswith(m.rstrip("/")) and len(m) > len(best):
+                    best = m
+            except Exception:
+                pass
+        return os.path.abspath(best) == os.path.abspath(path)
+    except Exception:
+        return False
+
+def _write_json_atomic(data, dest_path):
+    """
+    Atomic write: write to <dest>.tmp on the same filesystem, fsync, then replace.
+    Assumes dest_path's parent directory exists and is on the mounted sdcard.
+    """
+    d = os.path.dirname(dest_path)
+    base = os.path.basename(dest_path)
+    tmp_path = os.path.join(d, "." + base + ".tmp")
+
+    # Open with O_DSYNC-like behavior via flush+fsync
+    with open(tmp_path, "w") as f:
+        json.dump(data, f)
+        f.write("\n")
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp_path, dest_path)  # atomic on same filesystem
+
+def safe_write_to_sdcard_line_json(data, filepath="/sdcard/drone_api.json"):
+    """
+    If /sdcard is mounted, ensure subdir exists and append atomically.
+    If not mounted, buffer to RAM; caller can call flush_sd_buffer() later.
+    Returns True if written or buffered successfully, False on hard error.
+    """
+    sd_root = "/sdcard"
+    if _is_path_on_a_mounted_fs(sd_root):
+        try:
+            # make subdirs only (NOT the mount point)
+            parent = os.path.dirname(filepath)
+            if os.path.abspath(parent) != os.path.abspath(sd_root):
+                os.makedirs(parent, exist_ok=True)
+
+            # Use append-by-rename: read old (optional), or just append via atomic append file
+            # Here we just append a line atomically by creating a new line file and concatenating logically:
+            # simpler: maintain a rolling log file by atomic append (safe enough if replace entire file)
+            _write_json_atomic(data, filepath)  # one JSON per line (we add newline)
+            return True
+        except OSError as e:
+            # If I/O error (card yanked mid-write), fall back to buffer
+            print(f"SD write error, buffering: {e}")
+            _sd_buffer.append((time.time(), filepath, data))
+            return True
+    else:
+        # Not mounted—buffer to RAM to avoid touching /sdcard
+        _sd_buffer.append((time.time(), filepath, data))
+        return True
+
+def flush_sd_buffer():
+    """Try to flush any buffered lines to /sdcard when it's mounted."""
+    sd_root = "/sdcard"
+    if not _is_path_on_a_mounted_fs(sd_root):
+        return 0
+
+    flushed = 0
+    remaining = deque()
+    while _sd_buffer:
+        ts, fp, data = _sd_buffer.popleft()
+        try:
+            parent = os.path.dirname(fp)
+            if os.path.abspath(parent) != os.path.abspath(sd_root):
+                os.makedirs(parent, exist_ok=True)
+            _write_json_atomic(data, fp)
+            flushed += 1
+        except Exception as e:
+            # Keep it for next time
+            print(f"Flush failed, will retry later: {e}")
+            remaining.append((ts, fp, data))
+            # brief backoff: avoid tight loops if card flips state
+            break
+    _sd_buffer.extendleft(reversed(remaining))
+    return flushed
 
 # avilon borker MQTT interupt
 def on_subscribe_mq_avilon(client, userdata, mid, granted_qos):
@@ -215,10 +365,6 @@ except:
 client_mq_orin.loop_start()
 
 
-
-
-
-
 # enable avilink
 print('Start Decode avilink')
 avi = avilink_lib.avilink.Monitor() 
@@ -381,8 +527,22 @@ with serial.Serial(ser_port, 921600) as ser:
                         # print(json.dumps(uav_info))
                         # print(sys_time,lat,lon,alt)
                         # print(uav_info["navigation"]["global_position"]["lat"],uav_info["navigation"]["global_position"]["lon"])
-                        # enable this when ready
-                        ret = client_mq_orin.publish(topic="uav/info", payload=json.dumps(uav_info), qos=0, retain=False)
-
+                        _payload_send = json.dumps(uav_info)
+                        # Publish to MQTT
+                        ret = client_mq_orin.publish(topic="uav/info", payload=_payload_send, qos=0, retain=False)
+                        
+                        # Save to file with error handling
+                        filepath = "/sdcard/drone_api.json"
+                        if not os.path.ismount("/sdcard"):
+                            mounted = mount_sdcard("/dev/mmcblk0p1", "/sdcard", "exfat")  # adjust fs_type if needed
+                            if not mounted:
+                                print("⚠️ SD card not available, skipping write")
+                            # else:
+                                # safe_write_to_file(uav_info, filepath)
+                        else:
+                            _chk = safe_write_to_file(uav_info, filepath)
+                            if not _chk:
+                                print("Try to mount sdcard")
+                                mount_sdcard("/dev/mmcblk0p1", "/sdcard", "exfat")
 
 
