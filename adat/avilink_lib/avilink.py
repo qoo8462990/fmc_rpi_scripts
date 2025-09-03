@@ -1059,7 +1059,7 @@ class Monitor:
 	def decode_external_module_control(self, packet):
 		if isinstance(packet,AviLinkPacket) is not True:
 			print("wrong type!")
-		return unpack('<BIIIhhhBBB',packet.payload)
+		return unpack('<BIIIHHHBBB',packet.payload)
 
 
 class WaypointContent:

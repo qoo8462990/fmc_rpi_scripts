@@ -22,35 +22,27 @@ import threading
 import tempfile
 from collections import deque
 import subprocess
-
 #sdcard protection buffer
 _sd_buffer = deque(maxlen=1000)  # tune size for your RAM
-
 # export PYTHONIOENCODING=utf-8
 uav_info = json.loads(adat_json.adat_uav_info)
-
 #save drone_api to sdcard
 def mount_sdcard(device="/dev/mmcblk0p1", mount_point="/sdcard", fs_type="exfat"):
-
     # Ensure the mount point exists (but don’t recreate if the card is removed mid-run)
     if not os.path.isdir(mount_point):
         os.makedirs(mount_point, exist_ok=True)
-
     try:
         subprocess.check_call([
             "mount", device, mount_point
         ])
-        print(f"✅ Mounted {device} at {mount_point}")
+        print(f":white_check_mark: Mounted {device} at {mount_point}")
         return True
     except subprocess.CalledProcessError as e:
-        print(f"❌ Mount failed: {e}")
+        print(f":x: Mount failed: {e}")
         return False
-
 def is_sdcard_mounted(path="/sdcard"):
     """Check if the SD card path is mounted"""
     return os.path.ismount(path)
-
-
 def safe_write_to_file(data, filepath):
     try:
         # Check if SD card is mounted
@@ -59,10 +51,8 @@ def safe_write_to_file(data, filepath):
         if not is_sdcard_mounted(mount_point):
             print(f"Error: {mount_point} is not mounted")
             return False
-
         # Ensure directory exists
         os.makedirs(os.path.dirname(filepath), exist_ok=True)
-
         # Write directly to file (append JSON line)
         with open(filepath, 'a+') as f:
             json.dump(data, f)
@@ -76,7 +66,6 @@ def safe_write_to_file(data, filepath):
     except Exception as e:
         print(f"Unexpected error while writing: {str(e)}")
         return False
-
 def _is_path_on_a_mounted_fs(path="/sdcard"):
     """Check /proc/self/mounts to confirm path is an active mount."""
     try:
@@ -85,7 +74,6 @@ def _is_path_on_a_mounted_fs(path="/sdcard"):
         probe = path
         while not os.path.isdir(probe) and probe != "/":
             probe = os.path.dirname(probe)
-
         with open("/proc/self/mounts", "r") as f:
             mounts = [line.split()[1] for line in f]
         # Match by prefix on mountpoints, choose the longest match
@@ -99,7 +87,6 @@ def _is_path_on_a_mounted_fs(path="/sdcard"):
         return os.path.abspath(best) == os.path.abspath(path)
     except Exception:
         return False
-
 def _write_json_atomic(data, dest_path):
     """
     Atomic write: write to <dest>.tmp on the same filesystem, fsync, then replace.
@@ -108,7 +95,6 @@ def _write_json_atomic(data, dest_path):
     d = os.path.dirname(dest_path)
     base = os.path.basename(dest_path)
     tmp_path = os.path.join(d, "." + base + ".tmp")
-
     # Open with O_DSYNC-like behavior via flush+fsync
     with open(tmp_path, "w") as f:
         json.dump(data, f)
@@ -116,7 +102,6 @@ def _write_json_atomic(data, dest_path):
         f.flush()
         os.fsync(f.fileno())
     os.replace(tmp_path, dest_path)  # atomic on same filesystem
-
 def safe_write_to_sdcard_line_json(data, filepath="/sdcard/drone_api.json"):
     """
     If /sdcard is mounted, ensure subdir exists and append atomically.
@@ -130,7 +115,6 @@ def safe_write_to_sdcard_line_json(data, filepath="/sdcard/drone_api.json"):
             parent = os.path.dirname(filepath)
             if os.path.abspath(parent) != os.path.abspath(sd_root):
                 os.makedirs(parent, exist_ok=True)
-
             # Use append-by-rename: read old (optional), or just append via atomic append file
             # Here we just append a line atomically by creating a new line file and concatenating logically:
             # simpler: maintain a rolling log file by atomic append (safe enough if replace entire file)
@@ -145,13 +129,11 @@ def safe_write_to_sdcard_line_json(data, filepath="/sdcard/drone_api.json"):
         # Not mounted—buffer to RAM to avoid touching /sdcard
         _sd_buffer.append((time.time(), filepath, data))
         return True
-
 def flush_sd_buffer():
     """Try to flush any buffered lines to /sdcard when it's mounted."""
     sd_root = "/sdcard"
     if not _is_path_on_a_mounted_fs(sd_root):
         return 0
-
     flushed = 0
     remaining = deque()
     while _sd_buffer:
@@ -170,45 +152,51 @@ def flush_sd_buffer():
             break
     _sd_buffer.extendleft(reversed(remaining))
     return flushed
-
+def api_mission_decoder(payload):
+    task = api_mission.decode_api_json(payload)
+    if task == "Auto_Start":
+        print('Auto_Start')
+        uav_info["navigation"]["flight_mode"] = "Auto_Start"
+        uav_info["status"] = "OnGoing"
+    elif task == "process_stop":
+        print('process_stop')
+        uav_info["navigation"]["flight_mode"] = "process_stop"
+        uav_info["status"] = "OnGoing"
+    elif task == "process":
+        print('process')
+        uav_info["navigation"]["flight_mode"] = "process"
+        uav_info["status"] = "OnGoing"
+        data = json.loads(payload)
+        step = data.get("step", "")
+        uav_info["step"] = step
+        print(step)
+    elif task == "auto_RTL":
+        print('auto_RTL')
+        uav_info["navigation"]["flight_mode"] = "auto_RTL"
+        uav_info["status"] = "OnGoing"
+    elif task == "arming":
+        print('arming')
+        uav_info["navigation"]["flight_mode"] = "Auto_Start"
+        uav_info["status"] = "OnGoing"
+    elif task == "takeoff":
+        print('takeoff')
+        uav_info["navigation"]["flight_mode"] = "Auto_Start"
+        uav_info["status"] = "OnGoing"
+    else :
+        print('Wrong Task')
 # avilon borker MQTT interupt
 def on_subscribe_mq_avilon(client, userdata, mid, granted_qos):
-    print("🍏 mq_avilon subcribe : ", client,userdata,mid,granted_qos)
-    # os.system('sudo systemctl start webrtc_streaming.service')    
+    print(":green_apple: mq_avilon subcribe : ", client,userdata,mid,granted_qos)
+    # os.system('sudo systemctl start webrtc_streaming.service')
 def on_message_mq_avilon(client1, userdata, message):
-
+	# print( 'internet_status: ', message.topic, device_name)
 	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/mission":
 		print(  message.topic, message.payload)
-		task = api_mission.decode_api_json(message.payload)
-		if task == "Auto_Start":
-			print('Auto_Start')
-			uav_info["navigation"]["flight_mode"] = "Auto_Start"
-			uav_info["status"] = "OnGoing"
-		elif task == "process_stop":
-			print('process_stop')
-			uav_info["navigation"]["flight_mode"] = "process_stop"
-			uav_info["status"] = "OnGoing"
-		elif task == "process":
-			print('process')
-			uav_info["navigation"]["flight_mode"] = "process"
-			uav_info["status"] = "OnGoing"
-		elif task == "auto_RTL":
-			print('auto_RTL')
-			uav_info["navigation"]["flight_mode"] = "auto_RTL"
-			uav_info["status"] = "OnGoing"
-		elif task == "arming":
-			print('arming')
-			uav_info["navigation"]["flight_mode"] = "Auto_Start"
-			uav_info["status"] = "OnGoing"
-		elif task == "takeoff":
-			print('takeoff')
-			uav_info["navigation"]["flight_mode"] = "Auto_Start"
-			uav_info["status"] = "OnGoing"
-		else :
-			print('Wrong Task')
+		t = threading.Thread(target=api_mission_decoder, args=(message.payload,))
+		t.daemon = True
+		t.start()
 	elif message.topic == "Security/"+device_name+"/mqtt_server/avilink/fmu_resp/internet_status":
 		# print( 'internet_status: ', message.topic, message.payload)
-
 		at_command = str(message.payload, encoding = "utf-8")
 		at_command_info = at_command.split(":")
 		if at_command_info[0] == '+QENG':
@@ -218,13 +206,12 @@ def on_message_mq_avilon(client1, userdata, message):
 			# <freq_band_ind>,<ul_bandwidth>,<dl_bandwidth>,<tac>,
 			# <RSRP>,<RSRQ>,<RSSI>,<SINR>,<CQI>
 			parser = at_command_info[1].split(",")
-			TAC = parser[12] 
+			TAC = parser[12]
 			RSRP = parser[13]
 			RSRQ = parser[14]
 			RSSI = parser[15]
-			SINR = parser[16] 
-			CQI = parser[17] 
-
+			SINR = parser[16]
+			CQI = parser[17]
 			uav_info["communication"]["rsrp"] = RSRP
 			uav_info["communication"]["rsrq"] = RSRQ
 			uav_info["communication"]["rssi"] = RSSI
@@ -234,59 +221,25 @@ def on_message_mq_avilon(client1, userdata, message):
 def on_connect_mq_avilon(client, userdata, flags, rc):
 	# print(rc)
 	if rc == 0:
-		print("🍏 connected mq_avilon ok")
+		print(":green_apple: connected mq_avilon ok")
 	else:
-		print("🍏 connected mq_avilon fail")
-
+		print(":green_apple: connected mq_avilon fail")
 # Orin borker MQTT interupt
 def on_subscribe_mq_orin(client, userdata, mid, granted_qos):
-    print("🍓 mq_orin subcribe : ", client,userdata,mid,granted_qos)
-    # os.system('sudo systemctl start webrtc_streaming.service')    
+    print(":strawberry: mq_orin subcribe : ", client,userdata,mid,granted_qos)
+    # os.system('sudo systemctl start webrtc_streaming.service')
 def on_message_mq_orin(client1, userdata, message):
 	# print(  message.topic, message.payload)
 	
 	if message.topic == "ai/target":
-		task = api_mission.decode_api_json(message.payload)
-		if task == "Auto_Start":
-			print('Auto_Start')
-			uav_info["navigation"]["flight_mode"] = "Auto_Start"
-			uav_info["status"] = "OnGoing"
-		elif task == "process_stop":
-			print('process_stop')
-			uav_info["navigation"]["flight_mode"] = "process_stop"
-			uav_info["status"] = "OnGoing"
-		elif task == "process":
-			print('process')
-			uav_info["navigation"]["flight_mode"] = "process"
-			uav_info["status"] = "OnGoing"
-
-			data = json.loads(message.payload)
-			step = data.get("step", "")
-			uav_info["step"] = step
-			print(step)
-
-		elif task == "auto_RTL":
-			print('auto_RTL')
-			uav_info["navigation"]["flight_mode"] = "auto_RTL"
-			uav_info["status"] = "OnGoing"
-		elif task == "arming":
-			print('arming')
-			uav_info["navigation"]["flight_mode"] = "Auto_Start"
-			uav_info["status"] = "OnGoing"
-		elif task == "takeoff":
-			print('takeoff')
-			uav_info["navigation"]["flight_mode"] = "Auto_Start"
-			uav_info["status"] = "OnGoing"
-		else :
-			print('Wrong Task')
-
+		print(  message.topic, message.payload)
+		t = threading.Thread(target=api_mission_decoder, args=(message.payload,))
+		t.daemon = True
+		t.start()
 	elif message.topic == "ai/message":
 		msg = api_message.decode_api_json(message.payload)
 		# publish customer message to avilon MQTT broker
 		ret = client_mq_avilon.publish(topic="Security/"+device_name+"/mqtt_server/avilink/data/telemetry/api/message", payload=json.dumps(uav_info), qos=0, retain=False)
-
-
-
 	
 	
 def on_connect_mq_orin(client, userdata, flags, rc):
@@ -403,7 +356,7 @@ with serial.Serial(ser_port, 921600) as ser:
 
                 if packet.op ==  avilink_lib.avilink.AVILINK_OPERATION_COMMAND:
                     if packet.id ==  avilink_lib.avilink.AVILINK_EXTERNAL_MODULE_CONTROL_ID:
-                        device_name, param1, param2, param3, param4, param5, param6, param7, param8, param9 = avi.decode_external_module_control(packet)
+                        module_name, param1, param2, param3, param4, param5, param6, param7, param8, param9 = avi.decode_external_module_control(packet)
                         # adat orin gimbal control
                         # param1 Reserved
                         # param2 Reserved
@@ -414,7 +367,7 @@ with serial.Serial(ser_port, 921600) as ser:
                         # param7 kim status none = 0, ready = 1, spray = 2, stop = 3
                         # param8 Reserved
                         # param9 Reserved
-                        print(device_name, param1, param2, param3, param4, param5, param6, param7, param8, param9)
+                        print(module_name, param1, param2, param3, param4, param5, param6, param7, param8, param9)
                         if param7 == 3:
                             print("gimbal reset")
                             cmd = json.loads(adat_json.adat_gimbal_reset)
@@ -429,10 +382,10 @@ with serial.Serial(ser_port, 921600) as ser:
                             ret = client_mq_orin.publish(topic="uav/control", payload=_payload_send, qos=0, retain=False)
                         elif param7 == 1:
                             print("kim manual mode")
-                            cmd = json.loads(adat_json.adat_kim_manual_mode)
-                            cmd["timestamp"] = param3
-                            _payload_send = json.dumps(cmd)
-                            ret = client_mq_orin.publish(topic="uav/control", payload=_payload_send, qos=0, retain=False)
+                            # cmd = json.loads(adat_json.adat_kim_manual_mode)
+                            # cmd["timestamp"] = param3
+                            # _payload_send = json.dumps(cmd)
+                            # ret = client_mq_orin.publish(topic="uav/control", payload=_payload_send, qos=0, retain=False)
                         elif param7 == 2:
                             print("kim spray mode")
                             cmd = json.loads(adat_json.adat_kim_spray)
@@ -440,7 +393,7 @@ with serial.Serial(ser_port, 921600) as ser:
                             _payload_send = json.dumps(cmd)
                             ret = client_mq_orin.publish(topic="uav/control", payload=_payload_send, qos=0, retain=False)
 
-                elif packet.op ==  avilink_lib.avilink.AVILINK_OPERATION_BROADCAST:
+                if packet.op ==  avilink_lib.avilink.AVILINK_OPERATION_BROADCAST:
                     if packet.id ==  avilink_lib.avilink.AVILINK_DRONE_STATUS_API_ID:
                         sys_time, flight_time, unix_time, fc_mode, api_mode, error_state, lat, lon, alt, x, y, z, hs, vs, vvel, roll, pitch, yaw, numsv, pacc, fix_type, hmsl, battery_percentage, vbatt, ibatt, wp_tracking_index, total_wp, wp_h_dist, wp_v_dist, wp_run_state, api_mission_status, rssi, rsrp, m1, m2, m3, m4, m5, m6, m7, m8, temp_fc, temp_telem,reserve1, reserve2,reserve3,reserved4,reserved5 = avi.decode_drone_status_api(packet)
                         

@@ -173,8 +173,8 @@ server_return_home = '''
 }
 '''
 
-ret = client1.publish(topic="Security/mqtt_server/"+uav_serial+"/avilink/data/telemetry/api/mission", payload=server_taptogo_json_str, qos=0, retain=False)
-print('publish:', server_taptogo_json_str)
+ret = client1.publish(topic="Security/mqtt_server/"+uav_serial+"/avilink/data/telemetry/api/mission", payload=server_mission_json_str, qos=0, retain=False)
+print('publish:',uav_serial, server_mission_json_str)
 
 # avi = avilink_lib.avilink.Monitor()
 # packet = avilink_lib.avilink.AviLinkPacket()

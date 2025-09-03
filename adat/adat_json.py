@@ -105,32 +105,30 @@ adat_uav_info = '''
   "step": "000"
 }
 '''
-
-
 adat_gimbal_reset = '''
 {
-    "timestamp": 1715749001.500, 
-    "task": “EO_Center"
+    "timestamp": 1715749001.500,
+    "task": "EO_Center"
 }
 '''
 
 adat_gimbal_mapping = '''
 {
-    "timestamp": 1715749001.500, 
-    "task": Vertical_View"
+    "timestamp": 1715749001.500,
+    "task": "Vertical_View"
 }
 '''
 
-adat_kim_manual_mode= '''
+adat_kim_manual_mode = '''
 {
-    "timestamp": 1715749001.500, 
-    "task": manual_mode"
+    "timestamp": 1715749001.500,
+    "task": "manual_mode"
 }
 '''
 
-adat_kim_spray= '''
+adat_kim_spray = '''
 {
-    "timestamp": 1715749001.500, 
-    "task": spray"
+    "timestamp": 1715749001.500,
+    "task": "spray"
 }
 '''
