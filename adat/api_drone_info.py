@@ -18,7 +18,7 @@ import fcntl
 import array
 import os
 import sys
-
+import threading
 import tempfile
 from collections import deque
 import subprocess
@@ -400,7 +400,38 @@ with serial.Serial(ser_port, 921600) as ser:
         # rx_buffer.append(rx_byte);
         for b in bs:
             if avi.decode(packet, b) == True:
-                if packet.op ==  avilink_lib.avilink.AVILINK_OPERATION_BROADCAST:
+
+                if packet.op ==  avilink_lib.avilink.AVILINK_OPERATION_COMMAND:
+                    if packet.id ==  avilink_lib.avilink.AVILINK_EXTERNAL_MODULE_CONTROL_ID:
+                        device_name, param1, param2, param3, param4, param5, param6, param7, param8, param9 = avi.decode_external_module_control(packet)
+                        # // adat orin gimbal control
+                        # // param1 Reserved
+                        # // param2 Reserved
+                        # // param3 Reserved
+                        # // param4 gimbal yaw angel   none -1000
+                        # // param5 gimbal pitch angel none -1000
+                        # // param6 gimbal roll angel  none -1000
+                        # // param7 kim status none = 0, ready = 1, spray = 2, stop = 3
+                        # // param8 Reserved
+                        # // param9 Reserved
+                        if param4 == 0 and  param5 == 0 and param6 == 0:
+                            cmd = json.loads(adat_json.adat_gimbal_reset)
+                            cmd["timestamp"] = param3
+                            ret = client_mq_orin.publish(topic="uav/control", payload=cmd, qos=0, retain=False)
+                        elif param4 == -1000 and  param5 == -90 and param6 == -1000:
+                            cmd = json.loads(adat_json.adat_gimbal_mapping)
+                            cmd["timestamp"] = param3
+                            ret = client_mq_orin.publish(topic="uav/control", payload=cmd, qos=0, retain=False)
+                        elif param7 == 1:
+                            cmd = json.loads(adat_json.adat_kim_manual_mode)
+                            cmd["timestamp"] = param3
+                            ret = client_mq_orin.publish(topic="uav/control", payload=cmd, qos=0, retain=False)
+                        elif param4 == 2:
+                            cmd = json.loads(adat_json.adat_kim_spray)
+                            cmd["timestamp"] = param3
+                            ret = client_mq_orin.publish(topic="uav/control", payload=cmd, qos=0, retain=False)
+
+                elif packet.op ==  avilink_lib.avilink.AVILINK_OPERATION_BROADCAST:
                     if packet.id ==  avilink_lib.avilink.AVILINK_DRONE_STATUS_API_ID:
                         sys_time, flight_time, unix_time, fc_mode, api_mode, error_state, lat, lon, alt, x, y, z, hs, vs, vvel, roll, pitch, yaw, numsv, pacc, fix_type, hmsl, battery_percentage, vbatt, ibatt, wp_tracking_index, total_wp, wp_h_dist, wp_v_dist, wp_run_state, api_mission_status, rssi, rsrp, m1, m2, m3, m4, m5, m6, m7, m8, temp_fc, temp_telem,reserve1, reserve2,reserve3,reserved4,reserved5 = avi.decode_drone_status_api(packet)
                         

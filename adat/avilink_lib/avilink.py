@@ -76,6 +76,7 @@ AVILINK_WAYPOINT_TRIGGER = 241
 AVILINK_WAYPOINT_UPLOAD = 242
 AVILINK_WAYPOINT_RESET_ID  = 245
 AVILINK_DRONE_STATUS_API_ID = 80
+AVILINK_EXTERNAL_MODULE_CONTROL_ID = 53
 AVILINK_MISSION_CONTROL_ID = 14
 AVILINK_SET_FLIGHT_MODE_ID =22
 AVILINK_TAP_TO_GO_SET_POINT_ID = 12
@@ -1054,6 +1055,11 @@ class Monitor:
 		if isinstance(packet,AviLinkPacket) is not True:
 			print("wrong type!")
 		return unpack('<IIIBBBiiffffffffffBIBffffHHffBBBBHHHHHHHHfhfffff',packet.payload)
+
+	def decode_external_module_control(self, packet):
+		if isinstance(packet,AviLinkPacket) is not True:
+			print("wrong type!")
+		return unpack('<BIIIhhhBBB',packet.payload)
 
 
 class WaypointContent:
