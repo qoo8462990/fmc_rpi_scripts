@@ -186,17 +186,42 @@ def api_mission_decoder(payload):
         print('Wrong Task')
 # avilon borker MQTT interupt
 def on_subscribe_mq_avilon(client, userdata, mid, granted_qos):
-    print(":green_apple: mq_avilon subcribe : ", client,userdata,mid,granted_qos)
-    # os.system('sudo systemctl start webrtc_streaming.service')
+    print("🍏 mq_avilon subcribe : ", client,userdata,mid,granted_qos)
+    # os.system('sudo systemctl start webrtc_streaming.service')    
 def on_message_mq_avilon(client1, userdata, message):
-	# print( 'internet_status: ', message.topic, device_name)
+
 	if message.topic == "Security/mqtt_server/"+device_name+"/avilink/data/telemetry/api/mission":
 		print(  message.topic, message.payload)
-		t = threading.Thread(target=api_mission_decoder, args=(message.payload,))
-		t.daemon = True
-		t.start()
+		task = api_mission.decode_api_json(message.payload)
+		if task == "Auto_Start":
+			print('Auto_Start')
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
+		elif task == "process_stop":
+			print('process_stop')
+			uav_info["navigation"]["flight_mode"] = "process_stop"
+			uav_info["status"] = "OnGoing"
+		elif task == "process":
+			print('process')
+			uav_info["navigation"]["flight_mode"] = "process"
+			uav_info["status"] = "OnGoing"
+		elif task == "auto_RTL":
+			print('auto_RTL')
+			uav_info["navigation"]["flight_mode"] = "auto_RTL"
+			uav_info["status"] = "OnGoing"
+		elif task == "arming":
+			print('arming')
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
+		elif task == "takeoff":
+			print('takeoff')
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
+		else :
+			print('Wrong Task')
 	elif message.topic == "Security/"+device_name+"/mqtt_server/avilink/fmu_resp/internet_status":
 		# print( 'internet_status: ', message.topic, message.payload)
+
 		at_command = str(message.payload, encoding = "utf-8")
 		at_command_info = at_command.split(":")
 		if at_command_info[0] == '+QENG':
@@ -221,25 +246,59 @@ def on_message_mq_avilon(client1, userdata, message):
 def on_connect_mq_avilon(client, userdata, flags, rc):
 	# print(rc)
 	if rc == 0:
-		print(":green_apple: connected mq_avilon ok")
+		print("🍏 connected mq_avilon ok")
 	else:
-		print(":green_apple: connected mq_avilon fail")
+		print("🍏 connected mq_avilon fail")
+
 # Orin borker MQTT interupt
 def on_subscribe_mq_orin(client, userdata, mid, granted_qos):
-    print(":strawberry: mq_orin subcribe : ", client,userdata,mid,granted_qos)
-    # os.system('sudo systemctl start webrtc_streaming.service')
+    print("🍓 mq_orin subcribe : ", client,userdata,mid,granted_qos)
+    # os.system('sudo systemctl start webrtc_streaming.service')    
 def on_message_mq_orin(client1, userdata, message):
 	# print(  message.topic, message.payload)
 	
 	if message.topic == "ai/target":
-		print(  message.topic, message.payload)
-		t = threading.Thread(target=api_mission_decoder, args=(message.payload,))
-		t.daemon = True
-		t.start()
+		task = api_mission.decode_api_json(message.payload)
+		if task == "Auto_Start":
+			print('Auto_Start')
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
+		elif task == "process_stop":
+			print('process_stop')
+			uav_info["navigation"]["flight_mode"] = "process_stop"
+			uav_info["status"] = "OnGoing"
+		elif task == "process":
+			print('process')
+			uav_info["navigation"]["flight_mode"] = "process"
+			uav_info["status"] = "OnGoing"
+
+			data = json.loads(message.payload)
+			step = data.get("step", "")
+			uav_info["step"] = step
+			print(step)
+
+		elif task == "auto_RTL":
+			print('auto_RTL')
+			uav_info["navigation"]["flight_mode"] = "auto_RTL"
+			uav_info["status"] = "OnGoing"
+		elif task == "arming":
+			print('arming')
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
+		elif task == "takeoff":
+			print('takeoff')
+			uav_info["navigation"]["flight_mode"] = "Auto_Start"
+			uav_info["status"] = "OnGoing"
+		else :
+			print('Wrong Task')
+
 	elif message.topic == "ai/message":
 		msg = api_message.decode_api_json(message.payload)
 		# publish customer message to avilon MQTT broker
 		ret = client_mq_avilon.publish(topic="Security/"+device_name+"/mqtt_server/avilink/data/telemetry/api/message", payload=json.dumps(uav_info), qos=0, retain=False)
+
+
+
 	
 	
 def on_connect_mq_orin(client, userdata, flags, rc):
@@ -382,10 +441,10 @@ with serial.Serial(ser_port, 921600) as ser:
                             ret = client_mq_orin.publish(topic="uav/control", payload=_payload_send, qos=0, retain=False)
                         elif param7 == 1:
                             print("kim manual mode")
-                            # cmd = json.loads(adat_json.adat_kim_manual_mode)
-                            # cmd["timestamp"] = param3
-                            # _payload_send = json.dumps(cmd)
-                            # ret = client_mq_orin.publish(topic="uav/control", payload=_payload_send, qos=0, retain=False)
+                            cmd = json.loads(adat_json.adat_kim_manual_mode)
+                            cmd["timestamp"] = param3
+                            _payload_send = json.dumps(cmd)
+                            ret = client_mq_orin.publish(topic="uav/control", payload=_payload_send, qos=0, retain=False)
                         elif param7 == 2:
                             print("kim spray mode")
                             cmd = json.loads(adat_json.adat_kim_spray)
@@ -393,7 +452,7 @@ with serial.Serial(ser_port, 921600) as ser:
                             _payload_send = json.dumps(cmd)
                             ret = client_mq_orin.publish(topic="uav/control", payload=_payload_send, qos=0, retain=False)
 
-                if packet.op ==  avilink_lib.avilink.AVILINK_OPERATION_BROADCAST:
+                elif packet.op ==  avilink_lib.avilink.AVILINK_OPERATION_BROADCAST:
                     if packet.id ==  avilink_lib.avilink.AVILINK_DRONE_STATUS_API_ID:
                         sys_time, flight_time, unix_time, fc_mode, api_mode, error_state, lat, lon, alt, x, y, z, hs, vs, vvel, roll, pitch, yaw, numsv, pacc, fix_type, hmsl, battery_percentage, vbatt, ibatt, wp_tracking_index, total_wp, wp_h_dist, wp_v_dist, wp_run_state, api_mission_status, rssi, rsrp, m1, m2, m3, m4, m5, m6, m7, m8, temp_fc, temp_telem,reserve1, reserve2,reserve3,reserved4,reserved5 = avi.decode_drone_status_api(packet)
                         

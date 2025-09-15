@@ -176,6 +176,7 @@ with serial.Serial(port_value, 460800) as ser:
                 if packet.op == avilink.AVILINK_OPERATION_RESPONSE:
                     
                     if packet.id == avilink.AVILINK_CMD_REQUEST_FC_VER_AND_ID:
+                        print(binascii.hexlify(packet.payload))
                         print("got fc version")
                         firmware_ver = []
                         core_id = []
