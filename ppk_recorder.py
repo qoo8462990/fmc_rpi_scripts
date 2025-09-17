@@ -11,8 +11,8 @@ SAVE_FOLDER = '/sdcard/PPK/'
 MIN_FREE_MB = 100   # minimum free space required (in MB)
 CHECK_INTERVAL = 10 # seconds
 
-running = True       # global flag to stop threads
-last_used = 0        # last used free space snapshot
+running = True       # global flag for threads
+last_used = 0        # last free space snapshot
 
 
 def is_sdcard_mounted(path="/sdcard"):
@@ -29,31 +29,39 @@ def is_sdcard_mounted(path="/sdcard"):
 
 def get_free_mb(path):
     """Return available free space in MB for given path."""
-    total, used, free = shutil.disk_usage(path)
-    return free / (1024 * 1024)
+    try:
+        total, used, free = shutil.disk_usage(path)
+        return free / (1024 * 1024)
+    except FileNotFoundError:
+        return 0
 
 
 def check_disk_space(path, interval, min_free_mb):
-    """Background thread to monitor free space."""
+    """Background thread to monitor free space and mount status."""
     global running, last_used
     while running:
         try:
+            if not is_sdcard_mounted("/sdcard"):
+                print(f"[WARNING] {time.strftime('%Y%m%d-%H%M%S')} SDcard not mounted.")
+                time.sleep(interval)
+                continue
+
             free_mb = get_free_mb(path)
 
             if last_used != 0:
                 try:
                     # Estimate hours until full (rough)
-                    full_used_remind_time = free_mb / ((last_used - free_mb) / (1024 * 1024)) * (interval / 3600)
-                    print(f"[INFO] {time.strftime('%Y%m%d-%H%M%S')} "
-                          f"Estimated time until full disk: {full_used_remind_time:.2f} hours")
+                    delta = (last_used - free_mb * 1024 * 1024) / (1024 * 1024)
+                    if delta > 0:
+                        full_used_remind_time = free_mb / delta * (interval / 3600)
+                        print(f"[INFO] {time.strftime('%Y%m%d-%H%M%S')} "
+                              f"Estimated time until full disk: {full_used_remind_time:.2f} hours")
                 except ZeroDivisionError:
                     pass
 
             if free_mb < min_free_mb:
                 print(f"[WARNING] {time.strftime('%Y%m%d-%H%M%S')} "
                       f"Low disk space: {free_mb:.2f} MB left.")
-                running = False
-                break
             else:
                 print(f"[INFO] {time.strftime('%Y%m%d-%H%M%S')} "
                       f"Disk space is sufficient: {free_mb:.2f} MB left.")
@@ -63,25 +71,14 @@ def check_disk_space(path, interval, min_free_mb):
 
         except Exception as e:
             print(f"[ERROR] {time.strftime('%Y%m%d-%H%M%S')} Disk monitor error: {e}")
-            break
+            time.sleep(interval)
 
 
 if __name__ == "__main__":
 
-    # --- Check SD card mount before doing anything ---
-    if not is_sdcard_mounted("/sdcard"):
-        print(f"[INFO] {time.strftime('%Y%m%d-%H%M%S')} No SDcard mounted.")
-        sys.exit(1)
-
-    # --- Ensure save folder exists ---
-    if not os.path.exists(SAVE_FOLDER):
-        os.makedirs(SAVE_FOLDER)
-
-    # --- Check free space before writing ---
-    free_mb = get_free_mb(SAVE_FOLDER)
-    if free_mb < MIN_FREE_MB:
-        print(f"[WARNING] {time.strftime('%Y%m%d-%H%M%S')} Not enough free space: {free_mb:.2f} MB left.")
-        sys.exit(1)
+    # --- Ensure save folder exists if mounted ---
+    if is_sdcard_mounted("/sdcard") and not os.path.exists(SAVE_FOLDER):
+        os.makedirs(SAVE_FOLDER, exist_ok=True)
 
     # --- Generate unique filename ---
     index = 0
@@ -105,17 +102,32 @@ if __name__ == "__main__":
     monitor_thread.start()
 
     try:
-        with serial.Serial(PORT, BAUDRATE, timeout=1) as ser, open(filename, 'ab') as f:
+        with serial.Serial(PORT, BAUDRATE, timeout=1) as ser:
+            f = None
             while running:
                 try:
+                    if not is_sdcard_mounted("/sdcard"):
+                        if f:
+                            f.close()
+                            f = None
+                        time.sleep(1)
+                        continue
+
+                    if f is None:
+                        os.makedirs(SAVE_FOLDER, exist_ok=True)
+                        f = open(filename, 'ab')
+
                     data = ser.read(ser.in_waiting or 1)
-                    if data:
+                    if data and f:
                         f.write(data)
                         f.flush()
+
                 except (OSError, IOError, ValueError) as e:
                     print(f"[ERROR] {time.strftime('%Y%m%d-%H%M%S')} Write error: {e}")
-                    running = False
-                    break
+                    if f:
+                        f.close()
+                        f = None
+                    time.sleep(1)
 
     except serial.SerialException as e:
         print(f"[WARNING] {time.strftime('%Y%m%d-%H%M%S')} Serial error: {e}")
@@ -126,4 +138,4 @@ if __name__ == "__main__":
         monitor_thread.join(timeout=2)
         print(f"[INFO] {time.strftime('%Y%m%d-%H%M%S')} Shutdown complete.")
 
-    sys.exit(1)
+    sys.exit(0)
