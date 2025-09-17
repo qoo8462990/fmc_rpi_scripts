@@ -1,0 +1,15 @@
+[Unit]
+Description=PPK recorder service
+After=multi-user.target
+
+[Service]
+User=root
+Type=idle
+Environment=PYTHONIOENCODING=utf-8
+ExecStart=/home/avilon/fmc_rpi_scripts/.pyenv/bin/python /home/avilon/fmc_rpi_scripts/ppk_recorder.py
+Restart=always
+RestartForceExitStatus=0
+SuccessExitStatus=0 15
+
+[Install]
+WantedBy=multi-user.target
