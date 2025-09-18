@@ -176,6 +176,7 @@ with serial.Serial(port_value, 460800) as ser:
                 if packet.op == avilink.AVILINK_OPERATION_RESPONSE:
                     
                     if packet.id == avilink.AVILINK_CMD_REQUEST_FC_VER_AND_ID:
+                        print(binascii.hexlify(packet.payload))
                         print("got fc version")
                         firmware_ver = []
                         core_id = []
@@ -259,9 +260,9 @@ if os.path.exists(qmmf_streaming_path):
     base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_thermal.yaml'
 if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
-    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
     base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
     base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
@@ -275,25 +276,25 @@ if os.path.exists(qmmf_streaming_path):
     base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_cam2.yaml'
 if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
-    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
     base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
     base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
 if os.path.exists(v4l2_streaming_path):
-    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(v4l2_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
-    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
     base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
     base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 v4l2_streaming_path = '/home/avilon/camera-app-itl612/cmd/rb5/config.yaml'
 if os.path.exists(v4l2_streaming_path):
-    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(v4l2_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
-    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
     base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
     base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")

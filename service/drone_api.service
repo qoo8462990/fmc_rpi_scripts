@@ -1,0 +1,15 @@
+[Unit]
+Description=drone api service
+After=4g_online.service
+[Service]
+User=root
+Type=idle
+ExecStart=/bin/bash -c "PYTHONIOENCODING=utf-8 /home/avilon/fmc_rpi_scripts/.pyenv/bin/python /home/avilon/fmc_rpi_scripts/adat/api_drone_info.py"
+Restart=always
+RestartSec=3s
+[Install]
+WantedBy=multi-user.target
+
+
+
+

@@ -13,6 +13,7 @@ sudo systemctl stop qmmf_streaming_camera_2.service
 sudo systemctl stop v4l2_streaming.service
 sudo systemctl stop upgrade.service
 sudo systemctl stop vio_mission.service
+sudo systemctl stop dronen_api.service
 sudo systemctl stop wifi_ap.service
 sudo systemctl stop ppk_recorder.service
 
@@ -32,4 +33,5 @@ sudo systemctl disable v4l2_streaming.service
 sudo systemctl disable upgrade.service
 sudo systemctl disable vio_mission.service
 sudo systemctl disable wifi_ap.service
+sudo systemctl disable dronen_api.service
 sudo systemctl disable ppk_recorder.service

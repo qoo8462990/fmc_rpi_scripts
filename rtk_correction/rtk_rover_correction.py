@@ -22,6 +22,9 @@ import configparser
 import io
 import shutil
 from serial import SerialException
+import threading
+
+running = True
 
 def get_utc_time():
     return int(datetime.datetime.now(tz=pytz.utc).timestamp() * 10000)
@@ -42,7 +45,7 @@ port = config['server'].getint('dronenet-port')
 mqtt_username = 'avicon'+config['fc_info']['displaySerial36']
 pw = config['fc_info']['coreSerial36']
 
-rtk_station = "rtk_base58GQOM1W13B"
+rtk_station = "rtk_base3DY66LIL4GA"
 
 print(server, port, mqtt_username, rtk_station)
 ###################################### mqtt service init #########################################################
@@ -65,6 +68,19 @@ def on_message(client, userdata, message):
         print("message topic: ", message.topic,len(message.payload))
 
     
+def ping_check_thread():
+    global running
+    while running:
+        response = os.system("ping -c 1 -W 2 dronenet-tw-2.avilon.io > /dev/null 2>&1")
+        if response != 0:
+            print("Ping failed. Exiting...")
+            running = False
+            break
+        time.sleep(5)  # ping every 5 seconds
+
+# Start ping monitoring thread
+ping_thread = threading.Thread(target=ping_check_thread)
+ping_thread.start()
 
 mqtt_client1 = mqtt.Client(mqtt_username+'_rtk_correction')
 mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
@@ -89,28 +105,42 @@ print('Starting receiving rtk correction -> FMU')
 
 mqtt_client1.rx_buffer = bytearray()
 num_of_bytes = 0
-ser = serial.Serial(port = '/dev/ttyUSB0', baudrate = 38400,  bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+ser = serial.Serial(port = '/dev/FT_PORTB', baudrate = 460800,  bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
 
-while True:
+while 1:
+    try:
+        mqtt_client1.toc = get_utc_time()
+        if (mqtt_client1.toc - mqtt_client1.tic) > 500:
 
-    # internet_lost_handle
-    mqtt_client1.toc = get_utc_time()
-    if (mqtt_client1.toc - mqtt_client1.tic) > 500:
-
-        # if len(mqtt_client1.rx_buffer) > 0:
-        #     try:
-        #         # ser.write("sadnlsas;ajs;dajsdsa;j;ldajdslajd;ljds;ljda;lja;ldsjdodjwas;ojdopjwqpodjojwqpodjwqojwqodjdwqpojwqjdwqodjwqpjdwqpoj")
-        #         s = "23123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u90000000000000000000000000000000000000000000000000000000000000000000023212"
-        #         ser.write(mqtt_client1.rx_buffer)
-        #         print(len(mqtt_client1.rx_buffer)) 
-        #         mqtt_client1.rx_buffer = bytearray()
-        #     except serial.SerialException as ex:
-        #         print(ex) 
-        # print('mqtt service checking')
-        # check internet or server every 20s
-        # because ffmpeg reconnect time = 4s
-        mqtt_client1.tic = get_utc_time()
-        # if not mqtt_client1.server_alive:
-        #     print('server_timout or dead or internet lost')
-            # os.system('sudo systemctl restart rtk_rover_correction.service')
-        mqtt_client1.server_alive = False
+            # if len(mqtt_client1.rx_buffer) > 0:
+            #     try:
+            #         # ser.write("sadnlsas;ajs;dajsdsa;j;ldajdslajd;ljds;ljda;lja;ldsjdodjwas;ojdopjwqpodjojwqpodjwqojwqodjdwqpojwqjdwqodjwqpjdwqpoj")
+            #         s = "23123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u9000000000000000000000000000000000000000000000000000000000000000000002321223123131313213213213213123u90000000000000000000000000000000000000000000000000000000000000000000023212"
+            #         ser.write(mqtt_client1.rx_buffer)
+            #         print(len(mqtt_client1.rx_buffer)) 
+            #         mqtt_client1.rx_buffer = bytearray()
+            #     except serial.SerialException as ex:
+            #         print(ex) 
+            # print('mqtt service checking')
+            # check internet or server every 20s
+            # because ffmpeg reconnect time = 4s
+            mqtt_client1.tic = get_utc_time()
+            # if not mqtt_client1.server_alive:
+            #     print('server_timout or dead or internet lost')
+                # os.system('sudo systemctl restart rtk_rover_correction.service')
+            mqtt_client1.server_alive = False
+            time.sleep(1)
+        
+        if not running:
+            print("Exiting main loop...")
+            mqtt_client1.loop_stop()
+            mqtt_client1.disconnect()
+            ser.close()
+            break
+    except KeyboardInterrupt:
+        print("KeyboardInterrupt detected. Exiting...")
+        mqtt_client1.loop_stop()
+        mqtt_client1.disconnect()
+        ser.close()
+        running = False
+        break

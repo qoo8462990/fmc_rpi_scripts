@@ -1,3 +1,4 @@
+exit
 #!/bin/bash
 
 exit

@@ -36,7 +36,8 @@ if [ -n "$type_value" ]; then
     if [ "$type_value" = "wwan" ]; then
         if ip link show usb0 > /dev/null 2>&1; then
             echo "usb0 exists. Bringing it down..."
-            ifconfig usb0 down
+	    # donot disable usb0 now!
+            # ifconfig usb0 down
             echo "usb0 is now down."
         else
             echo "usb0 does not exist. Nothing to do."
@@ -56,7 +57,7 @@ if [ -n "$type_value" ]; then
                 echo Y > /sys/class/net/wwan0/qmi/raw_ip
             fi
             systemctl restart mqtt_avicon.service
-            /home/avilon/quectel-CM/quectel-CM -s internet
+            /home/avilon/quectel-CM/quectel-CM -s internet.iot
         fi
 
         echo 1bc7 1060 > /sys/bus/usb-serial/drivers/option1/new_id
@@ -64,7 +65,7 @@ if [ -n "$type_value" ]; then
         echo 1bc7 1062 > /sys/bus/usb-serial/drivers/option1/new_id
         echo 1bc7 1063 > /sys/bus/usb-serial/drivers/option1/new_id
 
-        module2=/dev/TELIT_DIAG2
+        module2=/dev/TELIT_MBIM
         if [ -c "$module2" ]; then
             echo "TELIT Device detected"
             echo -e "\nnameserver 8.8.8.8" >> /etc/resolv.conf
@@ -75,7 +76,7 @@ if [ -n "$type_value" ]; then
                 echo Y > /sys/class/net/wwan0/qmi/raw_ip
             fi
             systemctl restart mqtt_avicon.service
-            /home/avilon/quectel-CM/quectel-CM -s internet
+            /home/avilon/quectel-CM/quectel-CM -s internet.iot
         fi
 
     else
@@ -88,5 +89,4 @@ if [ -n "$type_value" ]; then
 else
     echo "Type not found in config.yaml or internet section does not exist."
 fi
-
 
