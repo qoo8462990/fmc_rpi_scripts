@@ -241,7 +241,7 @@ if args.interface == 'p2p':
     data['media']['host'] = '192.168.225.55'
     data['media']['host'] = '192.168.225.55'
     data['mqtt']['self_sign_certificate'] = True
-    config['server']['certificates'] = "/home/avilon/rb5_server/dronenet-repo/tls/server.crt"
+    config['server']['certificates'] = "/home/avilon/rb5_server/dronenet-repo/tls_ca_cert/server.crt"
 else:
     data['mqtt']['self_sign_certificate'] = False
     config['server']['certificates'] = "/usr/lib/ssl/certs/ca-certificates.crt"
