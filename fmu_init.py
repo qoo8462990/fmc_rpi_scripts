@@ -241,8 +241,10 @@ if args.interface == 'p2p':
     data['media']['host'] = '192.168.225.55'
     data['media']['host'] = '192.168.225.55'
     data['mqtt']['self_sign_certificate'] = True
+    config['server']['certificates'] = "/home/avilon/rb5_server/dronenet-repo/tls/server.crt"
 else:
     data['mqtt']['self_sign_certificate'] = False
+    config['server']['certificates'] = "/usr/lib/ssl/certs/ca-certificates.crt"
 data['fc_info']['port'] = config['fmu_info']['avicon_port']
 print("RB5 internet configuration is set to:",args.interface )
 
