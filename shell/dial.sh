@@ -81,7 +81,7 @@ if [ -n "$type_value" ]; then
 
     else
         echo "This is not a wifi or wwan connection."
-        # ifconfig wwan0 down
+        ifconfig wwan0 down # prevent 4g block the usb for axonv2
         # ifconfig usb0 down
         # Add your commands here for other types of connections
     fi
