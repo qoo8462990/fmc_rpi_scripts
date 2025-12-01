@@ -33,7 +33,7 @@ if [ -n "$type_value" ]; then
     echo "The type is: $type_value"
 
         # Check if type_value is "wifi" or "wwan"
-    if [ "$type_value" = "wwan" ]; then
+    if [[ "$type_value" == "wwan" || "$type_value" == "p2p" ]]; then
         if ip link show usb0 > /dev/null 2>&1; then
             echo "usb0 exists. Bringing it down..."
 	    # donot disable usb0 now!

@@ -236,7 +236,7 @@ data['mqtt']['host'] = config['server']['dronenet']
 data['media']['host'] = config['server']['media-dronenet']
 data['internet']['type'] = args.interface
 if args.interface == 'p2p':
-    data['internet']['type'] = 'wifi'
+    data['internet']['type'] = 'p2p'
     data['mqtt']['host'] = '192.168.225.55'
     data['media']['host'] = '192.168.225.55'
     data['media']['host'] = '192.168.225.55'
