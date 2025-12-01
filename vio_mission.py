@@ -501,9 +501,16 @@ def on_message(client, userdata, message):
 								with open('/home/avilon/fmc_rpi_scripts/rtk_correction/rtk_config', 'w') as file:
 									lines = [payload_info["lat"],"\n",payload_info["lon"],"\n",payload_info["user_name"],"\n",payload_info["pwd"],"\n",payload_info["caster"],"\n",payload_info["port"],"\n",payload_info["mount_point"],"\n"]
 									file.writelines(lines)
-								cmd = ['systemctl', "restart","ntrip_client.service"]
+								cmd = ["bash", "-c","systemctl restart ntrip_client.service && systemctl stop rtk_rover_correction.service"]
 							elif action == "RTK_STOP":	
-								cmd = ['systemctl', "stop","ntrip_client.service"]
+								cmd = ["bash", "-c","systemctl stop ntrip_client.service && systemctl stop rtk_rover_correction.service"]
+							elif action == "RTK_BASE_START":
+								with open('/home/avilon/fmc_rpi_scripts/rtk_correction/rtk_config', 'w') as file:
+									lines = [payload_info["lat"],"\n",payload_info["lon"],"\n",payload_info["user_name"],"\n",payload_info["pwd"],"\n",payload_info["caster"],"\n",payload_info["port"],"\n",payload_info["mount_point"],"\n",payload_info["server"],"\n",payload_info["rtkSerial"],"\n"]
+									file.writelines(lines)
+								cmd = ["bash", "-c","systemctl stop ntrip_client.service && systemctl restart rtk_rover_correction.service"]
+							elif action == "RTK_BASE_STOP":
+								cmd = ["bash", "-c","systemctl stop ntrip_client.service && systemctl stop rtk_rover_correction.service"]
 						print("FMC CMD:",cmd)
 						code, out, err = run_command(cmd)
 						respJson = {"pkg_type":"res","pkg_id":pkg_id,"action":action,"timestamp":get_utc_time(),"ack":1}

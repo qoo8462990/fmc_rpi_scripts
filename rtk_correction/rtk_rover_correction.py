@@ -24,6 +24,16 @@ import shutil
 from serial import SerialException
 import threading
 
+# read rtk configuration
+rtk_config = []
+with open("/home/avilon/fmc_rpi_scripts/rtk_correction/rtk_config") as f:
+    for line in f:
+        line = line.rstrip("\n")   # remove only newline
+        rtk_config.append(line)        # empty lines become ""
+        
+print(rtk_config)
+
+
 running = True
 
 def get_utc_time():
@@ -40,12 +50,12 @@ config = configparser.ConfigParser()
 config.read('/home/avilon/fmc_rpi_scripts/config.ini')
 config['server']['dronenet']
 
-server = config['server']['dronenet']
+server = rtk_config[7]
 port = config['server'].getint('dronenet-port')
 mqtt_username = 'avicon'+config['fc_info']['displaySerial36']
 pw = config['fc_info']['coreSerial36']
 
-rtk_station = "rtk_base3DY66LIL4GA"
+rtk_station = rtk_config[8]
 
 print(server, port, mqtt_username, rtk_station)
 ###################################### mqtt service init #########################################################
