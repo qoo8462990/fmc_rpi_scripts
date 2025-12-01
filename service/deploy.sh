@@ -121,14 +121,14 @@ sudo systemctl daemon-reload
 sudo systemctl start wifi_ap.service
 sudo systemctl enable wifi_ap.service
 
-# echo "depply rtk_rover_correction..."
-# sudo systemctl stop rtk_rover_correction.service
-# sudo cp ./rtk_rover_correction.service /lib/systemd/system/rtk_rover_correction.service
-# sudo chmod 644 /lib/systemd/system/rtk_rover_correction.service
-# sudo systemctl daemon-reload
-# # start for test
-# sudo systemctl start rtk_rover_correction.service
-# sudo systemctl enable rtk_rover_correction.service
+echo "depply rtk_rover_correction..."
+sudo systemctl stop rtk_rover_correction.service
+sudo cp ./rtk_rover_correction.service /lib/systemd/system/rtk_rover_correction.service
+sudo chmod 644 /lib/systemd/system/rtk_rover_correction.service
+sudo systemctl daemon-reload
+# start for test
+sudo systemctl enable rtk_rover_correction.service
+sudo systemctl stop rtk_rover_correction.service
 
 echo "depply ntrip_client..."
 sudo systemctl stop ntrip_client.service
