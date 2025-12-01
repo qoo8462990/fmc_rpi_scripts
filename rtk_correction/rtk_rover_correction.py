@@ -77,20 +77,6 @@ def on_message(client, userdata, message):
         # print(binascii.hexlify(message.payload))
         print("message topic: ", message.topic,len(message.payload))
 
-    
-def ping_check_thread():
-    global running
-    while running:
-        response = os.system("ping -c 1 -W 2 dronenet-tw-2.avilon.io > /dev/null 2>&1")
-        if response != 0:
-            print("Ping failed. Exiting...")
-            running = False
-            break
-        time.sleep(5)  # ping every 5 seconds
-
-# Start ping monitoring thread
-ping_thread = threading.Thread(target=ping_check_thread)
-ping_thread.start()
 
 mqtt_client1 = mqtt.Client(mqtt_username+'_rtk_correction')
 mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
