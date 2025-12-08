@@ -141,7 +141,7 @@ data['mqtt']['host'] = config['server']['dronenet']
 data['media']['host'] = config['server']['media-dronenet']
 data['internet']['type'] = args.interface
 if args.interface == 'p2p':
-    data['internet']['type'] = 'wifi'
+    data['internet']['type'] = 'p2p'
     data['mqtt']['host'] = '192.168.225.55'
     data['media']['host'] = '192.168.225.55'
     data['media']['host'] = '192.168.225.55'
@@ -165,7 +165,7 @@ if os.path.exists(qmmf_streaming_path):
     base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_thermal.yaml'
 if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
     base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
     base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
@@ -181,7 +181,7 @@ if os.path.exists(qmmf_streaming_path):
     base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_cam2.yaml'
 if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
     base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
     base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
@@ -189,7 +189,7 @@ if os.path.exists(qmmf_streaming_path):
     base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
 if os.path.exists(v4l2_streaming_path):
-    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(v4l2_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
     base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
     base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
@@ -197,7 +197,7 @@ if os.path.exists(v4l2_streaming_path):
     base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
 v4l2_streaming_path = '/home/avilon/camera-app-itl612/cmd/rb5/config.yaml'
 if os.path.exists(v4l2_streaming_path):
-    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"-2\n")
+    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
     base.replace_line(v4l2_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
     base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
     base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
