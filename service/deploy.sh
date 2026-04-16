@@ -154,3 +154,5 @@ sudo chmod 644 /lib/systemd/system/ppk_recorder.service
 sudo systemctl daemon-reload
 sudo systemctl start ppk_recorder.service
 sudo systemctl enable ppk_recorder.service
+echo "deploy lr405 logger"
+sudo sh /home/avilon/fmc_rpi_scripts/lr_wifi_logger/deploy.sh
