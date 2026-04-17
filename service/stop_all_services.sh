@@ -35,3 +35,5 @@ sudo systemctl disable vio_mission.service
 sudo systemctl disable wifi_ap.service
 sudo systemctl disable dronen_api.service
 sudo systemctl disable ppk_recorder.service
+
+sudo sh /home/avilon/fmc_rpi_scripts/lr_wifi_logger/stop.sh
