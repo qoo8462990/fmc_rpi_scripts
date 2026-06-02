@@ -252,38 +252,45 @@ print("RB5 internet configuration is set to:",args.interface )
 with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
     config.write(configfile)
 
-qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config.yaml'
-if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
-    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
-qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_thermal.yaml'
-if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
-    base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
-    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
-qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_cam1.yaml'
-if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
-    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
-qmmf_streaming_path = '/home/avilon/camera-app/cmd/rb5/config_cam2.yaml'
-if os.path.exists(qmmf_streaming_path):
-    base.replace_line(qmmf_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
-    base.replace_line(qmmf_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
-    base.replace_line(qmmf_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(qmmf_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(qmmf_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+# Write the janus section of a camera-app QMMF config.yaml.
+# replace_line() is 0-indexed, so line_num N rewrites file line N+1.
+# The new config layout has a dual-janus host block:
+#   line 6  userID        line 19 userID2
+#   line 7  host          (line 18 host2 left as committed default)
+#   line 8  displayName   line 20 displayName2
+#   line 9  room          line 21 room2
+#   line 10 secret        line 22 secret2
+#   line 11 pin           line 23 pin2
+def write_janus_config(path, user_id, display_name, common_id, host):
+    if not os.path.exists(path):
+        return
+    # primary janus host
+    base.replace_line(path, 5,  "  userID: "      + user_id      + "\n")
+    base.replace_line(path, 6,  "  host: "        + host         + "\n")
+    base.replace_line(path, 7,  "  displayName: " + display_name + "\n")
+    base.replace_line(path, 8,  "  room: "        + common_id    + "\n")
+    base.replace_line(path, 9,  "  secret: "      + common_id    + "\n")
+    base.replace_line(path, 10, "  pin: "         + common_id    + "\n")
+    # second janus host (host2 on line 18 keeps its committed default)
+    base.replace_line(path, 18, "  userID2: "      + user_id      + "\n")
+    base.replace_line(path, 19, "  displayName2: " + display_name + "\n")
+    base.replace_line(path, 20, "  room2: "        + common_id    + "\n")
+    base.replace_line(path, 21, "  secret2: "      + common_id    + "\n")
+    base.replace_line(path, 22, "  pin2: "         + common_id    + "\n")
+
+serial10 = config['fc_info']['displaySerial10']
+media_host = data['media']['host']
+
+# config.yaml / config_cam1.yaml : primary camera, no id suffix
+write_janus_config('/home/avilon/camera-app/cmd/rb5/config.yaml',
+                   serial10, serial10, serial10, media_host)
+write_janus_config('/home/avilon/camera-app/cmd/rb5/config_cam1.yaml',
+                   serial10, serial10, serial10, media_host)
+# config_cam2.yaml / config_thermal.yaml : second stream, userID +"2", displayName +"-2"
+write_janus_config('/home/avilon/camera-app/cmd/rb5/config_cam2.yaml',
+                   serial10 + "2", serial10 + "-2", serial10, media_host)
+write_janus_config('/home/avilon/camera-app/cmd/rb5/config_thermal.yaml',
+                   serial10 + "2", serial10 + "-2", serial10, media_host)
 v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
 if os.path.exists(v4l2_streaming_path):
     base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
@@ -314,7 +321,8 @@ hash_pw = hp.make_hash(pw)
 print (deviceName, pw, hash_pw, data['mqtt']['host'])
 
 if args.interface != 'p2p':
-    cnx_avilon = mysql.connector.connect(user='root', password='avilon1205mysql',host=config['server']['dronenet'])
+    mysql_password = getpass("Enter MySQL root password: ")
+    cnx_avilon = mysql.connector.connect(user='root', password=mysql_password, host=config['server']['dronenet'])
     cursor_avilon = cnx_avilon.cursor()
 
     sql = "DELETE FROM mqttauth.users WHERE (username = '%s')" % (deviceName)
