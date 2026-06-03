@@ -70,7 +70,16 @@ echo "[3/4] Syncing filesystem on LR405..."
 auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "chmod +x /etc/wlan/start_sap2 && sync"
 
 echo "[4/4] Restarting snr_broadcast.js on SAP..."
-auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "pkill -f snr_broadcast.js 2>/dev/null; sleep 1; ${SAP_NODE_DIR}/node ${SAP_NODE_DIR}/snr_broadcast.js &"
+# Kill the old broadcaster. The "[s]" bracket keeps the pkill pattern from
+# matching this SSH shell's own command line (which contains snr_broadcast.js),
+# which would otherwise make pkill kill itself. Run kill separately from the
+# launch so the launch command's literal path can't be matched either.
+auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "pkill -f '[s]nr_broadcast.js' 2>/dev/null; true"
+sleep 1
+# Detach node fully (new session + redirect + </dev/null) so SSH returns
+# immediately and the broadcaster survives the session closing. Prefer setsid,
+# fall back to nohup if busybox lacks it.
+auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "DETACH=\$(command -v setsid || echo nohup); \$DETACH ${SAP_NODE_DIR}/node ${SAP_NODE_DIR}/snr_broadcast.js >/tmp/snr_broadcast.log 2>&1 </dev/null &"
 
 unset _SAP_PASS
 
