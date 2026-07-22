@@ -578,8 +578,8 @@ def on_subscribe(client, userdata, mid, granted_qos):
 mqtt_username = 'avicon'+data['fc_info']['displayserial36']
 pw = data['fc_info']['coreserial36']
 
-server = data['mqtt']['host']
-port = data['mqtt']['port']
+server = data['mqtt2']['host']
+port = data['mqtt2']['port']
 print(server,port,mqtt_username,pw)
 # start mqtt service
 client = mqtt.Client(mqtt_username+"vio_mission_upload")
