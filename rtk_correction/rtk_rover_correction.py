@@ -106,7 +106,7 @@ print('Starting receiving rtk correction -> FMU')
 
 mqtt_client1.rx_buffer = bytearray()
 num_of_bytes = 0
-ser = serial.Serial(port = '/dev/FT_PORTB', baudrate = 38400,  bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+ser = serial.Serial(port = '/dev/FT_PORTB', baudrate = 460800,  bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
 
 while 1:
     try:
