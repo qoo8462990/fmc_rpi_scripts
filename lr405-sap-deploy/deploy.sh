@@ -60,26 +60,24 @@ PYEOF
 
 export _SAP_PASS="${SAP_PASS}"
 
-echo "[1/4] Copying snr_broadcast.js → ${SAP_NODE_DIR}/"
+echo "[1/6] Copying snr_broadcast.js → ${SAP_NODE_DIR}/"
 auto_ssh scp ${SSH_OPTS} "${SCRIPT_DIR}/snr_broadcast.js" "${SAP_USER}@${SAP_HOST}:${SAP_NODE_DIR}/snr_broadcast.js"
 
-echo "[2/4] Copying start_sap2 → /etc/wlan/"
+echo "[2/6] Copying start_sap2 → /etc/wlan/"
 auto_ssh scp ${SSH_OPTS} "${SCRIPT_DIR}/start_sap2" "${SAP_USER}@${SAP_HOST}:/etc/wlan/start_sap2"
 
-echo "[3/4] Syncing filesystem on LR405..."
-auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "chmod +x /etc/wlan/start_sap2 && sync"
+echo "[3/6] Copying record_dmesg.sh → /data/dmesg_logger/"
+auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "mkdir -p /data/dmesg_logger"
+auto_ssh scp ${SSH_OPTS} "${SCRIPT_DIR}/record_dmesg.sh" "${SAP_USER}@${SAP_HOST}:/data/dmesg_logger/record_dmesg.sh"
 
-echo "[4/4] Restarting snr_broadcast.js on SAP..."
-# Kill the old broadcaster. The "[s]" bracket keeps the pkill pattern from
-# matching this SSH shell's own command line (which contains snr_broadcast.js),
-# which would otherwise make pkill kill itself. Run kill separately from the
-# launch so the launch command's literal path can't be matched either.
-auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "pkill -f '[s]nr_broadcast.js' 2>/dev/null; true"
-sleep 1
-# Detach node fully (new session + redirect + </dev/null) so SSH returns
-# immediately and the broadcaster survives the session closing. Prefer setsid,
-# fall back to nohup if busybox lacks it.
-auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "DETACH=\$(command -v setsid || echo nohup); \$DETACH ${SAP_NODE_DIR}/node ${SAP_NODE_DIR}/snr_broadcast.js >/tmp/snr_broadcast.log 2>&1 </dev/null &"
+echo "[4/6] Syncing filesystem on LR405..."
+auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "chmod +x /etc/wlan/start_sap2 /data/dmesg_logger/record_dmesg.sh && sync"
+
+echo "[5/6] Restarting snr_broadcast.js on SAP..."
+auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "pkill -f snr_broadcast.js 2>/dev/null; sleep 1; ${SAP_NODE_DIR}/node ${SAP_NODE_DIR}/snr_broadcast.js &"
+
+echo "[6/6] Starting dmesg logger if not already running..."
+auto_ssh ssh ${SSH_OPTS} "${SAP_USER}@${SAP_HOST}" "pgrep -f record_dmesg.sh >/dev/null || /data/dmesg_logger/record_dmesg.sh &"
 
 unset _SAP_PASS
 

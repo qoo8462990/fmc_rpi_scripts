@@ -154,3 +154,6 @@ done
 /data/misc/avilon/nodejs_405uart/node /data/misc/avilon/nodejs_405uart/udp_serial_server_dual.js &
 /data/misc/avilon/nodejs_405uart/node /data/misc/avilon/nodejs_405uart/rssi_broadcast.js &
 /data/misc/avilon/nodejs_405uart/node /data/misc/avilon/nodejs_405uart/snr_broadcast.js &
+
+# record kernel log to /data/dmesg_logs with per-boot index (see lr405-sap-deploy)
+/data/dmesg_logger/record_dmesg.sh &
