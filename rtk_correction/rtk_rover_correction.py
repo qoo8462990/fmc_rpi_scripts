@@ -23,6 +23,9 @@ import io
 import shutil
 from serial import SerialException
 import threading
+import ssl
+import ipaddress
+import yaml
 
 # read rtk configuration
 rtk_config = []
@@ -48,16 +51,18 @@ def get_utc_time():
 
 config = configparser.ConfigParser()
 config.read('/home/avilon/fmc_rpi_scripts/config.ini')
-config['server']['dronenet']
 
-server = rtk_config[7]
-port = config['server'].getint('dronenet-port')
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+    data = yaml.safe_load(file)
+
+server1 = data['mqtt']['host']
+port1 = data['mqtt']['port']
 mqtt_username = 'avicon'+config['fc_info']['displaySerial36']
 pw = config['fc_info']['coreSerial36']
 
 rtk_station = rtk_config[8]
 
-print(server, port, mqtt_username, rtk_station)
+print(server1, port1, mqtt_username, rtk_station)
 ###################################### mqtt service init #########################################################
 
 def on_subscribe(client, userdata, mid, granted_qos):
@@ -78,18 +83,26 @@ def on_message(client, userdata, message):
         print("message topic: ", message.topic,len(message.payload))
 
 
+def set_tls(mq_client, host):
+    try:
+        ipaddress.ip_address(host)
+        host_is_ip = True
+    except ValueError:
+        host_is_ip = False
+
+    if host_is_ip:
+        mq_client.tls_set(cert_reqs=ssl.CERT_NONE)
+        mq_client.tls_insecure_set(True)
+    else:
+        mq_client.tls_set('/usr/lib/ssl/certs/ca-certificates.crt')
+
 mqtt_client1 = mqtt.Client(mqtt_username+'_rtk_correction')
 mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
-
-#mqtt_client1.tls_set(config['server']['certificates'])
-#mqtt_client1.tls_insecure_set(True)
-
-mqtt_client1.tls_set('/usr/lib/ssl/certs/ca-certificates.crt')
-#mqtt_client1.tls_insecure_set(True)
+set_tls(mqtt_client1, server1)
 
 mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.on_message = on_message
-mqtt_client1.connect(server, port,keepalive=20)
+mqtt_client1.connect(server1, int(port1),keepalive=20)
 
 
 mqtt_client1.subscribe("Security/system_info/time/#")
@@ -97,14 +110,43 @@ mqtt_client1.subscribe('rtk/'+ rtk_station +'/mqtt_server/correction/#')
 
 mqtt_client1.loop_start()
 mqtt_client1.server_alive = True
-mqtt_client1.server_latency = 0 
+mqtt_client1.server_latency = 0
 mqtt_client1.tic = 0
-mqtt_client1.toc = 0 
+mqtt_client1.toc = 0
 
 mqtt_client1.tic = get_utc_time()
-print('Starting receiving rtk correction -> FMU')
 
 mqtt_client1.rx_buffer = bytearray()
+
+# second mqtt service: broker from config.yaml mqtt2, skipped when absent, disabled or same as server1
+mqtt_client2 = None
+mqtt2_config = data.get('mqtt2') or {}
+server2 = mqtt2_config.get('host')
+port2 = mqtt2_config.get('port', port1)
+if server2 and server2 != server1 and mqtt2_config.get('enable', True):
+    mqtt_client2 = mqtt.Client(mqtt_username+'_rtk_correction_2')
+    mqtt_client2.username_pw_set(username=mqtt_username,password=pw)
+    set_tls(mqtt_client2, server2)
+
+    mqtt_client2.on_subscribe = on_subscribe
+    mqtt_client2.on_message = on_message
+
+    mqtt_client2.server_alive = True
+    mqtt_client2.server_latency = 0
+    mqtt_client2.tic = get_utc_time()
+    mqtt_client2.toc = 0
+    mqtt_client2.rx_buffer = bytearray()
+    try:
+        print(server2, port2, mqtt_username, rtk_station)
+        mqtt_client2.connect(server2, int(port2),keepalive=20)
+        mqtt_client2.subscribe("Security/system_info/time/#")
+        mqtt_client2.subscribe('rtk/'+ rtk_station +'/mqtt_server/correction/#')
+        mqtt_client2.loop_start()
+    except Exception as e:
+        print('mqtt2 broker connection failed: ', e)
+        mqtt_client2 = None
+
+print('Starting receiving rtk correction -> FMU')
 num_of_bytes = 0
 ser = serial.Serial(port = '/dev/FT_PORTB', baudrate = 460800,  bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
 
@@ -136,12 +178,18 @@ while 1:
             print("Exiting main loop...")
             mqtt_client1.loop_stop()
             mqtt_client1.disconnect()
+            if mqtt_client2 is not None:
+                mqtt_client2.loop_stop()
+                mqtt_client2.disconnect()
             ser.close()
             break
     except KeyboardInterrupt:
         print("KeyboardInterrupt detected. Exiting...")
         mqtt_client1.loop_stop()
         mqtt_client1.disconnect()
+        if mqtt_client2 is not None:
+            mqtt_client2.loop_stop()
+            mqtt_client2.disconnect()
         ser.close()
         running = False
         break
