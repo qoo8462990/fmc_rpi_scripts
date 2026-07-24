@@ -24,6 +24,8 @@ import shutil
 from pathlib import Path
 import yaml
 import pyrebase
+import ssl
+import ipaddress
 from avilink_lib import avilink
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.backends import default_backend
@@ -274,22 +276,35 @@ def on_connect(client, userdata, flags, rc):
 mqtt_username = 'avicon'+data['fc_info']['displayserial36']
 pw = data['fc_info']['coreserial36']
 
+def set_tls(client, host):
+    try:
+        ipaddress.ip_address(host)
+        host_is_ip = True
+    except ValueError:
+        host_is_ip = False
+
+    if host_is_ip:
+        client.tls_set(cert_reqs=ssl.CERT_NONE)
+        client.tls_insecure_set(True)
+    else:
+        client.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+
+server1 = data['mqtt']['host']
+port1 = data['mqtt']['port']
+
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username+"_avicon_upgrade")
 mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
-# mqtt_client1.tls_set(config['server']['certificates'])
-mqtt_client1.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
-# mqtt_client1.tls_insecure_set(True)
+set_tls(mqtt_client1, server1)
+
 mqtt_client1.on_message = on_message
 mqtt_client1.on_connect = on_connect
 mqtt_client1.on_disconnect = on_disconnect
 mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.on_unsubscribe = on_unsubscribe
 try:
-    server = data['mqtt']['host']
-    port = data['mqtt']['port']
-    print(server,port,mqtt_username,pw)
-    mqtt_client1.connect(server, int(port)) #connect to broker
+    print(server1,port1,mqtt_username,pw)
+    mqtt_client1.connect(server1, int(port1)) #connect to broker
 except:
     time.sleep(10)
     exit()
@@ -306,6 +321,36 @@ mqtt_client1.rx_buffer = bytearray()
 mqtt_client1.tic = base.get_utc_time()
 print('Starting rounting fcu -> server')
 mqtt_client1.loop_start()
+
+# second mqtt service: broker from config.yaml mqtt2, skipped when absent or same as server1
+mqtt_client2 = None
+mqtt2_config = data.get('mqtt2') or {}
+server2 = mqtt2_config.get('host')
+port2 = mqtt2_config.get('port', port1)
+if server2 and server2 != server1 and mqtt2_config.get('enable', True):
+    mqtt_client2 = mqtt.Client(mqtt_username+"_avicon_upgrade_2")
+    mqtt_client2.username_pw_set(username=mqtt_username,password=pw)
+    set_tls(mqtt_client2, server2)
+    mqtt_client2.on_message = on_message
+    mqtt_client2.on_connect = on_connect
+    mqtt_client2.on_disconnect = on_disconnect
+    mqtt_client2.on_subscribe = on_subscribe
+    mqtt_client2.on_unsubscribe = on_unsubscribe
+
+    mqtt_client2.server_alive = True
+    mqtt_client2.server_latency = 0
+    mqtt_client2.tic = base.get_utc_time()
+    mqtt_client2.toc = 0
+
+    mqtt_client2.num_of_bytes = 0
+    mqtt_client2.rx_buffer = bytearray()
+    try:
+        print(server2,port2,mqtt_username,pw)
+        mqtt_client2.connect(server2, int(port2)) #connect to second broker
+        mqtt_client2.loop_start()
+    except Exception as e:
+        print('mqtt2 broker connection failed: ', e)
+        mqtt_client2 = None
 def runtime(client):
 
     while True:
