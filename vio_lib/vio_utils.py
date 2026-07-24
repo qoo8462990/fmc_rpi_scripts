@@ -6,24 +6,27 @@ from vio_lib.TagStorage import TagStorage,TagData
 from vio_lib.system_info import CheckServiceStatus
 import time
 
-def BackEndCsv2MissionCsv(vsv_str):
-    pose_str_list = vsv_str.split("\n")
-    mission_csv_str = ""
-    for pose_str in pose_str_list:
-        if len(pose_str)>0:
-            # print("pose_str:",pose_str)
-            pt = pose_str.split(",")
-            pt_len = len(pt)
-            new_pt = [0,0,0,0,2.0,0," "]
-            new_pt_len=len(new_pt)
-            new_pt[:pt_len] =pt
-            for i,index_data in enumerate(new_pt):
-                mission_csv_str+=str(index_data)
-                if i <new_pt_len-1:
-                    mission_csv_str+=","
-                else:
-                    mission_csv_str+="\n"
-    return mission_csv_str
+def BackEndCsv2MissionCsv(csv_str):
+    output_lines = []
+    defaults = ["0", "0", "0", "0", "2.0", "0", " "]
+
+    for line in csv_str.splitlines():
+        line = line.strip()
+
+        if not line:
+            continue
+
+        # Split into at most 7 fields.
+        # Commas inside the JSON remain untouched.
+        row = line.split(",", 6)
+
+        new_row = defaults.copy()
+        new_row[:min(len(row), 7)] = row[:7]
+
+        # Preserve the JSON exactly without CSV quote escaping.
+        output_lines.append(",".join(new_row))
+
+    return "\n".join(output_lines) + ("\n" if output_lines else "")
 
 def GetTagMissionLoaderStatus(status_file):
     # srv_status = CheckServiceStatus(service_name="mission_from_tag.service")//cause high cpu loading
