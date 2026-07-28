@@ -48,12 +48,16 @@ def padding_2048(data):
     remaining_bytes = 2048 - len(data)%2048
     return data + bytearray(remaining_bytes)
 
+mqtt_clients = []
+
 def sendResponse(client,action):
     try:
         print(client)
         respJson = {"pkg_type":"res","pkg_id":'aviconUpgrade',"timestamp":base.get_utc_time(),"action":action}
         respPayload = json.dumps(respJson)
-        client.publish(topic = 'Security/'+mqtt_username+'/mqtt_server/avilink/fmu_resp/upgrade', payload = respPayload , qos = 0, retain = False)
+        # publish response to every connected broker (mqtt + mqtt2)
+        for mq_client in (mqtt_clients or [client]):
+            mq_client.publish(topic = 'Security/'+mqtt_username+'/mqtt_server/avilink/fmu_resp/upgrade', payload = respPayload , qos = 0, retain = False)
     except Exception as e:
         print(e)
 
@@ -320,6 +324,7 @@ mqtt_client1.rx_buffer = bytearray()
 
 mqtt_client1.tic = base.get_utc_time()
 print('Starting rounting fcu -> server')
+mqtt_clients.append(mqtt_client1)
 mqtt_client1.loop_start()
 
 # second mqtt service: broker from config.yaml mqtt2, skipped when absent or same as server1
@@ -347,6 +352,7 @@ if server2 and server2 != server1 and mqtt2_config.get('enable', True):
     try:
         print(server2,port2,mqtt_username,pw)
         mqtt_client2.connect(server2, int(port2)) #connect to second broker
+        mqtt_clients.append(mqtt_client2)
         mqtt_client2.loop_start()
     except Exception as e:
         print('mqtt2 broker connection failed: ', e)
