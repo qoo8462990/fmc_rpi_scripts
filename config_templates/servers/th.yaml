@@ -1,0 +1,6 @@
+# Global TH server. Public certificate, system trust store.
+host: dronenet-th.avilon.io
+port: "8883"
+self_sign_certificate: false
+media_host: media.dronenet-th.avilon.io
+self_sign_certificate_path: /usr/lib/ssl/certs/ca-certificates.crt

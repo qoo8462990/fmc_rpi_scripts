@@ -1,0 +1,8 @@
+# Remote local server on the site LAN. Reachable by IP or mDNS name -- either
+# way it presents its own CA, so trust must be declared here rather than
+# inferred from the host format.
+host: 192.168.50.238
+port: "8883"
+self_sign_certificate: true
+self_sign_certificate_path: /home/avilon/local-server.crt
+media_host: 192.168.50.238

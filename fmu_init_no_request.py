@@ -51,17 +51,19 @@ import yaml
 # Init configure lines start
 import shutil
 import glob
-# os.system('sudo systemctl stop mqtt_avicon.service')	
+import config_profile
+# os.system('sudo systemctl stop mqtt_avicon.service')
 
 parser = argparse.ArgumentParser(description="Your script description here")
 parser.add_argument("-i", "--interface", choices=["wwan", "wifi", "p2p"], default="wifi", help="Specify the interface (wwan or wifi)")
+parser.add_argument("-s", "--server", help="server profile for the primary broker (mqtt); see config_templates/servers/. Defaults to 'p2p' -- the primary broker is the p2p local server on every interface. mqtt2 is always the unit's global server; retarget it by editing config.yaml on the device")
 
 args = parser.parse_args()
 try:
     args = parser.parse_args()
 except argparse.ArgumentError:
     # If an invalid argument is provided, set the default interface to wifi
-    args = argparse.Namespace(interface="wifi")
+    args = argparse.Namespace(interface="wifi", server=None)
 
 config_file='/home/avilon/fmc_rpi_scripts/config.ini'
 if not os.path.exists(config_file):
@@ -137,17 +139,36 @@ port_value = config['fmu_info']['avicon_port']
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
     data = yaml.safe_load(file)
 # Access the value on line 11 (/dev/ttyUSB1)
-data['mqtt']['host'] = config['server']['dronenet']
-data['media']['host'] = config['server']['media-dronenet']
 data['internet']['type'] = args.interface
-if args.interface == 'p2p':
-    data['internet']['type'] = 'p2p'
-    data['mqtt']['host'] = '192.168.225.55'
-    data['media']['host'] = '192.168.225.55'
-    data['media']['host'] = '192.168.225.55'
-    data['mqtt']['self_sign_certificate'] = True
+
+# The primary broker is the p2p local server, on every interface -- the link is
+# always there and telemetry stays on-aircraft. mqtt2 is the unit's global
+# server, so it reports out regardless. Retargeting mqtt2 at a site-local server
+# is a hand edit of config.yaml on the device.
+primary_name = args.server or 'p2p'
+default_secondary = (config_profile.global_profile_from_ini(config['server'])
+                     if config.has_section('server') else None)
+primary, secondary = config_profile.resolve(primary_name, default_secondary)
+# An mqtt2 already in config.yaml is the operator's: retargeting it at a
+# site-local server is a hand edit, so re-provisioning must not revert it.
+keep_secondary = config_profile.has_secondary(data)
+config_profile.apply_profiles(data, primary, secondary, keep_secondary=keep_secondary)
+
+# Media follows -i, not the broker: a p2p unit streams to the local server,
+# wwan/wifi units to the global media host. This value also lands in the
+# camera-app configs below.
+media_profile = primary if args.interface == 'p2p' else (secondary or primary)
+config_profile.apply_media(data, media_profile)
+
+print("mqtt  <- server profile %s (%s)" % (primary_name, primary['host']))
+if keep_secondary:
+    print("mqtt2 kept as already configured (%s)" % data['mqtt2']['host'])
+elif secondary:
+    print("mqtt2 <- global server (%s)" % secondary['host'])
 else:
-    data['mqtt']['self_sign_certificate'] = False
+    print("mqtt2 disabled (mqtt already is the global server)")
+print("media <- %s (interface %s)" % (data['media']['host'], args.interface))
+
 data['fc_info']['port'] = config['fmu_info']['avicon_port']
 print("RB5 internet configuration is set to:",args.interface )
 

@@ -24,7 +24,6 @@ import shutil
 from serial import SerialException
 import threading
 import ssl
-import ipaddress
 import yaml
 
 # read rtk configuration
@@ -83,22 +82,31 @@ def on_message(client, userdata, message):
         print("message topic: ", message.topic,len(message.payload))
 
 
-def set_tls(mq_client, host):
-    try:
-        ipaddress.ip_address(host)
-        host_is_ip = True
-    except ValueError:
-        host_is_ip = False
+SYSTEM_CA = '/usr/lib/ssl/certs/ca-certificates.crt'
 
-    if host_is_ip:
-        mq_client.tls_set(cert_reqs=ssl.CERT_NONE)
+def set_tls(mq_client, broker_cfg):
+    # Trust is declared per broker in config.yaml, never inferred from the host
+    # being an IP or a name: a local server may be reached by IP or mDNS and
+    # still ship its own CA. Mirrors fmu-core/cmd/rb5/tls.go NewTLSConfig().
+    host = broker_cfg.get('host')
+    if broker_cfg.get('self_sign_certificate'):
+        ca_path = broker_cfg.get('self_sign_certificate_path')
+        if ca_path and os.path.isfile(ca_path):
+            mq_client.tls_set(ca_path)
+            print('[tls %s] self-signed cert loaded from %s' % (host, ca_path))
+        else:
+            # fmu-core falls back to an empty CA pool here and connects anyway
+            # because it sets InsecureSkipVerify; CERT_NONE is the paho equivalent.
+            mq_client.tls_set(cert_reqs=ssl.CERT_NONE)
+            print('[tls %s] no usable CA at %r, verification disabled' % (host, ca_path))
         mq_client.tls_insecure_set(True)
     else:
-        mq_client.tls_set('/usr/lib/ssl/certs/ca-certificates.crt')
+        mq_client.tls_set(SYSTEM_CA)
+        print('[tls %s] public CAs (system trust store)' % host)
 
 mqtt_client1 = mqtt.Client(mqtt_username+'_rtk_correction')
 mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
-set_tls(mqtt_client1, server1)
+set_tls(mqtt_client1, data['mqtt'])
 
 mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.on_message = on_message
@@ -126,7 +134,7 @@ port2 = mqtt2_config.get('port', port1)
 if server2 and server2 != server1 and mqtt2_config.get('enable', True):
     mqtt_client2 = mqtt.Client(mqtt_username+'_rtk_correction_2')
     mqtt_client2.username_pw_set(username=mqtt_username,password=pw)
-    set_tls(mqtt_client2, server2)
+    set_tls(mqtt_client2, mqtt2_config)
 
     mqtt_client2.on_subscribe = on_subscribe
     mqtt_client2.on_message = on_message

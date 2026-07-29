@@ -18,14 +18,12 @@ from numpy import base_repr
 import subprocess
 import ast
 import json
-import configparser
 import io
 import shutil
 from pathlib import Path
 import yaml
 import pyrebase
 import ssl
-import ipaddress
 from avilink_lib import avilink
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.backends import default_backend
@@ -216,13 +214,6 @@ with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
 # Access the value on line 11 (/dev/ttyUSB1)
 port_value = data['fc_info']['port']
 
-config = configparser.ConfigParser()
-config.read('/home/avilon/fmc_rpi_scripts/config.ini')
-
-certificates_path =  config['server']['certificates']
-
-# config['server']['dronenet']
-
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
 
@@ -280,18 +271,27 @@ def on_connect(client, userdata, flags, rc):
 mqtt_username = 'avicon'+data['fc_info']['displayserial36']
 pw = data['fc_info']['coreserial36']
 
-def set_tls(client, host):
-    try:
-        ipaddress.ip_address(host)
-        host_is_ip = True
-    except ValueError:
-        host_is_ip = False
+SYSTEM_CA = "/usr/lib/ssl/certs/ca-certificates.crt"
 
-    if host_is_ip:
-        client.tls_set(cert_reqs=ssl.CERT_NONE)
+def set_tls(client, broker_cfg):
+    # Trust is declared per broker in config.yaml, never inferred from the host
+    # being an IP or a name: a local server may be reached by IP or mDNS and
+    # still ship its own CA. Mirrors fmu-core/cmd/rb5/tls.go NewTLSConfig().
+    host = broker_cfg.get('host')
+    if broker_cfg.get('self_sign_certificate'):
+        ca_path = broker_cfg.get('self_sign_certificate_path')
+        if ca_path and os.path.isfile(ca_path):
+            client.tls_set(ca_path)
+            print('[tls %s] self-signed cert loaded from %s' % (host, ca_path))
+        else:
+            # fmu-core falls back to an empty CA pool here and connects anyway
+            # because it sets InsecureSkipVerify; CERT_NONE is the paho equivalent.
+            client.tls_set(cert_reqs=ssl.CERT_NONE)
+            print('[tls %s] no usable CA at %r, verification disabled' % (host, ca_path))
         client.tls_insecure_set(True)
     else:
-        client.tls_set("/usr/lib/ssl/certs/ca-certificates.crt")
+        client.tls_set(SYSTEM_CA)
+        print('[tls %s] public CAs (system trust store)' % host)
 
 server1 = data['mqtt']['host']
 port1 = data['mqtt']['port']
@@ -299,7 +299,7 @@ port1 = data['mqtt']['port']
 # start mqtt service
 mqtt_client1 = mqtt.Client(mqtt_username+"_avicon_upgrade")
 mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
-set_tls(mqtt_client1, server1)
+set_tls(mqtt_client1, data['mqtt'])
 
 mqtt_client1.on_message = on_message
 mqtt_client1.on_connect = on_connect
@@ -335,7 +335,7 @@ port2 = mqtt2_config.get('port', port1)
 if server2 and server2 != server1 and mqtt2_config.get('enable', True):
     mqtt_client2 = mqtt.Client(mqtt_username+"_avicon_upgrade_2")
     mqtt_client2.username_pw_set(username=mqtt_username,password=pw)
-    set_tls(mqtt_client2, server2)
+    set_tls(mqtt_client2, mqtt2_config)
     mqtt_client2.on_message = on_message
     mqtt_client2.on_connect = on_connect
     mqtt_client2.on_disconnect = on_disconnect

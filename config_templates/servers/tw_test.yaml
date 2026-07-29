@@ -1,0 +1,7 @@
+# TW test server. Public certificate, system trust store.
+# Media intentionally points at the tw-2 media host, matching conf_template_tw_test.ini.
+host: dronenet-tw-test.avilon.io
+port: "8883"
+self_sign_certificate: false
+media_host: media.dronenet-tw-2.avilon.io
+self_sign_certificate_path: /usr/lib/ssl/certs/ca-certificates.crt

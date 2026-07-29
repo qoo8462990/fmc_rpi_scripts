@@ -1,0 +1,8 @@
+# p2p local server, reached over the direct USB/RNDIS link.
+# No CA: the link is point-to-point, so the connection is encrypted but the
+# server is not verified. Declaring no self_sign_certificate_path is what
+# selects that -- see config_profile.apply_profiles.
+host: 192.168.225.55
+port: "8883"
+self_sign_certificate: true
+media_host: 192.168.225.55
