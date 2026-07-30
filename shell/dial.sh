@@ -29,6 +29,14 @@ extract_value() {
 # Try one APN, check internet through wwan0, switch to the other APN if it fails.
 last_apn_file=/var/tmp/4g_last_good_apn
 
+# NOTE: the ping on the device does not support -I (bind interface),
+# so use curl bound to wwan0. https to 8.8.8.8 avoids depending on DNS
+# (8.8.8.8 does not answer plain http on port 80).
+check_online() {
+    curl --interface wwan0 -m 5 -s -o /dev/null https://8.8.8.8 \
+    || curl --interface wwan0 -m 5 -s -o /dev/null http://www.gstatic.com/generate_204
+}
+
 dial_auto_apn() {
     local apns=("internet.iot" "internet")
 
@@ -44,15 +52,15 @@ dial_auto_apn() {
         /home/avilon/quectel-CM/quectel-CM -s "$apn" &
         local cm_pid=$!
 
-        # wait up to ~60s for the connection to come up
+        # wait up to ~30s for the connection to come up, then switch APN
         local online=0
-        for i in $(seq 1 12); do
-            sleep 5
+        for i in $(seq 1 10); do
+            sleep 3
             if ! kill -0 "$cm_pid" 2>/dev/null; then
                 echo "quectel-CM exited unexpectedly"
                 break
             fi
-            if ping -q -c 1 -W 3 -I wwan0 8.8.8.8 >/dev/null 2>&1; then
+            if check_online; then
                 online=1
                 break
             fi
