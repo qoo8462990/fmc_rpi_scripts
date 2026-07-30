@@ -1,3 +1,22 @@
+"""DEPRECATED (2026-07-30) -- superseded by the fmu-core rb5 binary. Not deployed.
+
+`mqtt_avicon.service` runs `shell/run_concurrent.sh`, which launches
+`/home/avilon/fmu-core/cmd/rb5/rb5`; this script's invocation is commented out at
+`run_concurrent.sh:11`.
+
+It also wrote the FCU serials to config.ini (:311-323). fmu-core owns identity now:
+it reads the serials from FCU packet-28 and persists them with `SaveOptions`
+(`avicon_cmd_request_fc_ver_and_id.go:85-96`). Note the two disagree on
+`displayserial10` scaling when `telemetry_code > 3` -- fmu-core writes it unscaled.
+
+Reads `[server]` from config.ini, which config_templates/conf_template.ini no
+longer ships -- brokers, TLS trust and the media host now live in fmu-core's
+config.yaml. On a freshly provisioned unit those reads raise KeyError; a device
+provisioned before that change keeps its [server] section, so it still runs
+there. Do not revive this without porting it to config.yaml first. See
+doc/decisions/20260729-rb5-config-single-source-of-truth.md.
+"""
+
 import paho.mqtt.client as mqtt
 import time
 import binascii

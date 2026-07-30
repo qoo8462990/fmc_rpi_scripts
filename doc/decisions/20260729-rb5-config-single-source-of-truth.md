@@ -186,8 +186,10 @@ binary runs in their place under `mqtt_avicon.service`; `serial_port.service` an
 `fmu_control.service` are commented out of `deploy.sh` (`:18-23`, `:47-52`) and `run_concurrent.sh:9`
 stops `fmu_control` explicitly; nothing anywhere invokes `wwan.py`, `ipp3_utm.py` or
 `warehouse_mp_example.py`. They still contain `config['server'][...]` reads and will now raise on a
-freshly provisioned unit — harmless while nothing runs them, but they should be deleted rather than
-left as a trap.
+freshly provisioned unit — harmless while nothing runs them. Rather than delete them they carry a
+`DEPRECATED` module docstring naming what superseded each one and the `[server]` hazard;
+`service/serial_port.service`, `service/fmu_control.service` and `shell/fmu_control.sh` are marked
+too, since those are the live-looking entry points someone would reach for first.
 
 **The earlier write-conflict worry was overstated.** fmu-core already owns every field those scripts
 wrote: it probes the modem for IMEI/CIMI/cellular/phone number at `main.go:517-561`, and because the
