@@ -79,7 +79,9 @@ if not os.path.exists(config_file):
     template = '/home/avilon/fmc_rpi_scripts/config_templates/conf_template.ini'
     shutil.copy(template, config_file)
     print("No config.ini detected; generated from config_templates/conf_template.ini")
-    print("Set [server] to this unit's region and check [fmu_info] avicon_port.")
+    # [server] is long gone from the template -- brokers come from the server
+    # profiles now. avicon_port is the one value here nothing else can guess.
+    print("Check [fmu_info] avicon_port matches this unit's FCU serial port.")
 
 
 # Init indoor START

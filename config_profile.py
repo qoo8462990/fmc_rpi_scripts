@@ -17,6 +17,13 @@ Profiles live in config_templates/servers/*.yaml and carry:
     self_sign_certificate       true when the server presents its own CA
     self_sign_certificate_path  the CA to trust, when self-signed
     media_host                  janus/media host for this deployment
+    site_specific               true when host/CA differ at every install, so
+                                the file holds an example and fmu_init.py must
+                                prompt for the real values
+
+`site_specific` is metadata, not config: it is absent from _BROKER_KEYS and so
+never reaches config.yaml. Set it on any profile whose address is per-install --
+a site local server, not a named global region.
 
 The keys mirror fmu-core's MQTTOptions (cmd/rb5/options.go) because config.yaml
 is rewritten from that struct on any FCU packet-28: a key the struct does not
@@ -81,9 +88,40 @@ def apply_primary(data, profile):
 	Only `mqtt` is touched. `mqtt2` is the operator's, and media tracks the
 	interface rather than the broker -- see apply_media().
 	"""
-	data.setdefault('mqtt', {})
+	# `or {}` rather than setdefault: a bare `mqtt:` line in config.yaml parses
+	# to None, and setdefault would hand that None straight to _apply_broker.
+	# Every runtime reader guards the same way.
+	if not data.get('mqtt'):
+		data['mqtt'] = {}
 	_apply_broker(data['mqtt'], profile)
 	data['mqtt']['enable'] = True
+	return data
+
+
+def apply_secondary(data, profile):
+	"""Project a profile onto `mqtt2`, the second broker.
+
+	Only the interactive deployment menu reaches this. A flag-driven run still
+	never writes `mqtt2` -- the rule was always "no broker the operator did not
+	ask for", and picking "p2p + external" from the menu *is* asking.
+	"""
+	if not data.get('mqtt2'):
+		data['mqtt2'] = {}
+	_apply_broker(data['mqtt2'], profile)
+	data['mqtt2']['enable'] = True
+	return data
+
+
+def disable_secondary(data):
+	"""Turn `mqtt2` off without forgetting where it pointed.
+
+	Chosen over deleting the block because the host in there is a hand edit
+	someone made deliberately: flipping `enable` is reversible with one word,
+	and every runtime reader already honours it. A unit with no `mqtt2` at all
+	is left alone -- there is nothing to disable.
+	"""
+	if data.get('mqtt2'):
+		data['mqtt2']['enable'] = False
 	return data
 
 

@@ -179,6 +179,125 @@ used to be read from INI:
   `[server] dronenet` and silently depended on the broker host and the DB host being the same value.
   It now comes from the same region profile media uses, so the two cannot drift.
 
+## Addendum 2026-07-30: registration covers `mqtt2`
+
+"Provisioning never writes `mqtt2`" is about the *config block*, and still holds. It was being read
+one step too far: the MySQL registration also skipped `mqtt2`, so a unit whose operator hand-added a
+second broker authenticated on the primary's server and was rejected by the second one. Each broker
+authenticates against its own `mqttauth` database, so the same user and ACL rows have to exist on
+both.
+
+`fmu_init.py` now registers on a list of auth-DB hosts rather than one. The rows are identical per
+host (username from the FCU display serial, topics not server-specific), so the SQL moved into
+`register_device(host, password)` unchanged.
+
+- **The primary's auth DB is still the region profile's host**, not the `mqtt` host — `mqtt` is p2p
+  on wwan/wifi and the p2p broker has no `mqttauth` database.
+- **`mqtt2`'s auth DB is the `mqtt2` host itself.** Nothing else in the config names that
+  deployment, and unlike the primary it is never p2p by construction — it is whatever a global
+  broker the operator pointed at.
+- **Skip conditions mirror the runtime readers** (`upgrade.py`, `vio_mission.py`,
+  `rtk_rover_correction.py`): absent, `enable: false`, or a host equal to one already in the list.
+  Each case prints why, so "only one prompt appeared" is never ambiguous.
+- **One root password prompt per host.** The two servers are separate deployments and need not share
+  credentials; assuming they do would silently send the primary's password to the second server.
+- **A failure on one host does not abort the others**, so a typo on the second broker cannot cost a
+  primary registration that already committed. Failed hosts are named and the script exits non-zero.
+- **Still gated on `args.interface != 'p2p'`** — that gate is about the device having a route
+  off-aircraft at all, which `mqtt2` needs just as much.
+
+Unchanged: `fmu_init_no_request.py` does no registration (it imports `mysql.connector` and `getpass`
+without using them), so the unattended path is unaffected.
+
+## Addendum 2026-07-30: deployment menu, and the narrow return of `mqtt2` provisioning
+
+"Provisioning never writes `mqtt2`" is now qualified: **an interactive run may write it, a
+flag-driven run still never does.** This partially reverses the addendum above, and deliberately.
+
+The stated reason for the ban was "no config the operator did not ask for". A menu selection *is*
+the operator asking — the objection was to a silent default, not to provisioning being capable of it
+at all. What forced the issue is that the two flags cannot express the three shapes units are
+actually built in: `-i`/`-s` are orthogonal, but "p2p only" and "p2p + external" differ in `mqtt2`
+and in neither flag. Operators were left hand-editing YAML on the device to reach the shape the
+branch (`sighter_dualTelem_dev`) exists to support.
+
+Run with no flags, `fmu_init.py` now asks for the deployment shape, then the external profile and
+interface:
+
+| mode | `mqtt` | `mqtt2` | media | auth DB |
+|---|---|---|---|---|
+| 1 p2p only | p2p | disabled | p2p | none |
+| 2 external only | NAME | disabled | NAME | NAME |
+| 3 p2p + external | p2p | NAME | NAME | NAME, one prompt |
+
+- **Menu only on no flags.** `-i` lost its `default="wifi"` so that "no flags" is distinguishable
+  from "`-i wifi`". `shell/fmu_internet_setup.sh` and the README always pass `-i`, so the unattended
+  path cannot reach a prompt; `system_init.sh:7` passes nothing and gets the menu, which is right —
+  it is an operator sitting at the unit, and that path already blocks on `getpass`.
+- **Asked before the FCU serial exchange**, so the operator answers up front and walks away instead
+  of being stopped again after the heartbeat wait.
+- **Modes 1 and 2 disable `mqtt2` rather than deleting it** (`config_profile.disable_secondary()`
+  sets `enable: false`, keeping the host). Leaving an enabled `mqtt2` would contradict the
+  single-broker mode just chosen; deleting it would destroy a hand edit. Every runtime reader
+  already honours `enable`, and `enable: true` restores it.
+- **Mode 3 costs one password prompt, not two.** The primary auth DB and the `mqtt2` host resolve to
+  the same server, and the dedup added in the previous addendum collapses them.
+- **Media now follows the second broker when there is one**, rather than falling back to
+  `DEFAULT_REGION`. Mode 3's `mqtt` is p2p, so the old rule would have sent video to `tw2` even when
+  the operator picked `th`.
+- `config_profile` regains `apply_secondary()`; `disable_secondary()` is new. `resolve()` and
+  `global_profile_from_ini()` stay deleted — nothing infers a second broker, it is only ever chosen.
+
+**Also removed:** the dead `try: parse_args() except argparse.ArgumentError` in `fmu_init.py`.
+argparse raises `SystemExit`, never `ArgumentError`, so it could not fire — but it hardcoded
+`interface="wifi"`, which would have silently bypassed the menu if it ever had.
+
+### Site-specific profiles: the example-as-default trap
+
+The menu exposed a latent bug in `local.yaml`. Its `host: 192.168.50.238` and
+`self_sign_certificate_path: /home/avilon/local-server.crt` are **one site's values**, not defaults —
+every install of a site local server is a different box, and its CA is copied onto the unit by hand.
+On a first-time setup the file's address was taken literally, so `config.yaml` got an unreachable
+broker and MySQL registration then failed against that same wrong host, minutes later, after the FCU
+exchange. The template looked authoritative and nothing said otherwise.
+
+`local.yaml` now carries `site_specific: true`, and picking such a profile from the menu prompts for
+the address and CA path, defaulting to the file's example. Consequences:
+
+- **`site_specific` is metadata, not config.** It is absent from `_BROKER_KEYS`, so it never reaches
+  `config.yaml` — verified against the projected `mqtt2` block.
+- **The CA is checked for existence and warned about, not enforced.** The operator may legitimately
+  copy it across after provisioning; a missing CA fails the TLS handshake at runtime with a far less
+  obvious error than a warning here.
+- **The auth DB's MySQL port is probed before the FCU exchange** (3s TCP connect, advisory only).
+  Registration is the last thing the script does, so a server that is down or mistyped used to
+  surface only after the whole run. A firewall dropping 3306 is not proof the server is wrong, hence
+  a warning rather than a stop.
+- **Registration failure now offers a retry on a terminal.** The two likely causes at that point — a
+  mistyped root password, and a server not yet up on a first install — are both fixable on the spot,
+  and everything else is already written; re-running to fix one password would mean sitting through
+  the FCU exchange again. Non-tty behaviour is unchanged. Skipping stays explicit and still exits
+  non-zero.
+- **`-s local` only warns.** The flag path must stay non-interactive for
+  `shell/fmu_internet_setup.sh`, so it prints that the address is an example and points at the menu.
+
+This also retires the **"Unresolved inconsistency"** noted above (`droxo_local.crt` vs
+`local-server.crt`): the path is now typed in per install, so neither literal is authoritative and
+the repo no longer has to be right about it.
+
+**Fixed in passing:** `apply_primary()` used `data.setdefault('mqtt', {})`, which returns `None` when
+config.yaml has a bare `mqtt:` line — PyYAML parses that to `None`, not `{}` — and then fed that
+`None` to `_apply_broker`. `apply_secondary()` inherited the same shape. Both now use an `or {}`
+guard, matching what every runtime reader already does. Found by testing the menu against a
+config.yaml with an empty `mqtt2:`.
+
+**Still open.** `fmu_init_no_request.py` has no menu (correctly — it runs unattended) and never
+writes `mqtt2`, so a mode-3 unit keeps its second broker across interface changes. But it does
+re-project `mqtt` to p2p, so a **mode-2** unit reverts to a p2p primary the first time
+`fmu_internet_setup.sh` fires. That is the pre-existing "re-running init reverts adjustments" hazard
+below, now with a sharper edge: the menu makes mode 2 easy to select and nothing warns that it is
+not durable.
+
 **The six `[server]` readers were already dead**, which is why removing the section costs nothing.
 Verified against `service/deploy.sh` and `shell/run_concurrent.sh`: `mqtt_avicon_server.py` and
 `serial_port_server.py` are commented out of `run_concurrent.sh` (`:11-12`) and the fmu-core `rb5`
