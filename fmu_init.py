@@ -99,7 +99,6 @@ else:
 
 config = configparser.ConfigParser()
 config.read('/home/avilon/fmc_rpi_scripts/config.ini')
-config['server']['dronenet']
 
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
@@ -224,16 +223,16 @@ primary_name = args.server or 'p2p'
 primary = config_profile.load_profile(primary_name)
 config_profile.apply_primary(data, primary)
 
-# Media follows -i, not the broker: a p2p unit streams to the on-aircraft local
-# server, wwan/wifi units to the region's global media host, which is still
-# config.ini's [server] media-dronenet. This value also lands in the camera-app
+# Media follows -i, not the broker. On p2p the stream stays on-aircraft, so it
+# goes to the p2p host; otherwise it goes to a region's media host -- the server
+# -s named, or the hardcoded default region when the primary is p2p and so has no
+# media host reachable off-aircraft. This value also lands in the camera-app
 # configs below, so it decides where video goes.
-if args.interface == 'p2p':
-    media_host = primary.get('media_host')
+if args.interface == 'p2p' or primary_name != 'p2p':
+    media_profile = primary
 else:
-    media_host = (config['server'].get('media-dronenet')
-                  if config.has_section('server') else None) or primary.get('media_host')
-config_profile.apply_media(data, media_host)
+    media_profile = config_profile.load_profile(config_profile.DEFAULT_REGION)
+config_profile.apply_media(data, media_profile.get('media_host'))
 
 print("mqtt  <- server profile %s (%s)" % (primary_name, primary['host']))
 print("mqtt2 untouched (hand-edited in config.yaml; provisioning never writes it)")
@@ -315,8 +314,15 @@ hash_pw = hp.make_hash(pw)
 print (deviceName, pw, hash_pw, data['mqtt']['host'])
 
 if args.interface != 'p2p':
+    # The auth DB lives on the global server, not on whatever mqtt points at --
+    # the p2p broker has no mqttauth database. Previously this reused
+    # config.ini's [server] dronenet, which happened to be the same value; now
+    # that config.ini holds no server settings it comes from the same region
+    # profile media uses, so the two cannot drift apart.
+    auth_db_host = media_profile['host']
+    print("registering %s on auth DB at %s" % (deviceName, auth_db_host))
     mysql_password = getpass("Enter MySQL root password: ")
-    cnx_avilon = mysql.connector.connect(user='root', password=mysql_password, host=config['server']['dronenet'])
+    cnx_avilon = mysql.connector.connect(user='root', password=mysql_password, host=auth_db_host)
     cursor_avilon = cnx_avilon.cursor()
 
     sql = "DELETE FROM mqttauth.users WHERE (username = '%s')" % (deviceName)

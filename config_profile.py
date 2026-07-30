@@ -29,6 +29,13 @@ import yaml
 SERVERS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            'config_templates', 'servers')
 
+# The unit's global server when nothing selects one. Hardcoded on purpose:
+# config.ini holds no server settings, so provisioning has to know a default
+# region rather than read one. It supplies the media host for wwan/wifi units
+# (the p2p primary has no route to a public media server) and the auth-DB host.
+# Change it here, or per-run with fmu_init.py -s.
+DEFAULT_REGION = 'tw2'
+
 # Fields copied straight into the config.yaml broker block.
 _BROKER_KEYS = ('host', 'port', 'self_sign_certificate', 'self_sign_certificate_path')
 

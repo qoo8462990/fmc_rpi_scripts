@@ -168,17 +168,59 @@ retargets, nor disables it. Consequences:
 - `apply_media()` takes a host string rather than a profile, because the media host for wwan/wifi no
   longer comes from a broker profile.
 
-**`[server]` survives anyway**, so `config.ini` is not yet closer to deletion. Two consumers remain:
-`fmu_init.py`'s `media-dronenet` (the media host for non-p2p units — media follows `-i`, and no
-server profile is selected on that path) and six unported scripts reading `certificates` +
-`dronenet` directly, four of which are live systemd units: `mqtt_avicon_server.py`,
-`serial_port_server.py`, `wwan.py`, `fmu_control.py`, plus `ipp3_utm.py` and
-`warehouse_mp_example.py`. The single template therefore still ships a region, defaulting to `tw-2`,
-and the header comments say so — though `configparser` strips those comments the first time
-`fmu_init.py` rewrites the file.
+**`[server]` is gone from `config.ini`.** The default region is hardcoded as
+`config_profile.DEFAULT_REGION` (`tw2`), overridable per run with `-s`. It supplies two things that
+used to be read from INI:
+
+- **media host** for wwan/wifi units. `mqtt` is p2p on those interfaces and `192.168.225.55` is not
+  a reachable media server off-aircraft, so media falls back to the default region. When `-s` names
+  a server explicitly, that server's `media_host` wins.
+- **auth-DB host** (`fmu_init.py`'s MySQL registration, non-p2p only). This previously reused
+  `[server] dronenet` and silently depended on the broker host and the DB host being the same value.
+  It now comes from the same region profile media uses, so the two cannot drift.
+
+**The six `[server]` readers were already dead**, which is why removing the section costs nothing.
+Verified against `service/deploy.sh` and `shell/run_concurrent.sh`: `mqtt_avicon_server.py` and
+`serial_port_server.py` are commented out of `run_concurrent.sh` (`:11-12`) and the fmu-core `rb5`
+binary runs in their place under `mqtt_avicon.service`; `serial_port.service` and
+`fmu_control.service` are commented out of `deploy.sh` (`:18-23`, `:47-52`) and `run_concurrent.sh:9`
+stops `fmu_control` explicitly; nothing anywhere invokes `wwan.py`, `ipp3_utm.py` or
+`warehouse_mp_example.py`. They still contain `config['server'][...]` reads and will now raise on a
+freshly provisioned unit — harmless while nothing runs them, but they should be deleted rather than
+left as a trap.
+
+**The earlier write-conflict worry was overstated.** fmu-core already owns every field those scripts
+wrote: it probes the modem for IMEI/CIMI/cellular/phone number at `main.go:517-561`, and because the
+same `&opt` reaches the packet-28 handler (`:580`), `SaveOptions` persists them. Identity arrives the
+same way. No Python process needs to write those values.
+
+What remains in `config.ini`: `[fc_info] displayserial36` (read by `shell/wifi_ap.sh:11` for the AP
+SSID and by `setup_hostname.sh` via `deploy.sh:148`), and `[fmu_info] avicon_port` +
+`telemetry_code`. Three values, two shell readers.
 
 **Unresolved inconsistency.** The retired `conf_local.ini` named the local server's CA
 `/home/avilon/droxo_local.crt`; `config_templates/servers/local.yaml` names it
 `/home/avilon/local-server.crt`. Only one can be right on a device, and the repo no longer contains
 the contradiction to notice. Confirm against an actual local server before using the `local`
 profile.
+
+### Still open in the flow itself
+
+The intended sequence is `fmu_init.py` writes `config.yaml` → operator adjusts `config.yaml` →
+every service reads `config.yaml`. Two things break step 2 → step 3 regardless of `config.ini`:
+
+- **Re-running init reverts adjustments.** `shell/fmu_internet_setup.sh` invokes
+  `fmu_init_no_request.py -i <iface>` on every interface change, and `apply_primary()` re-projects
+  `mqtt` unconditionally. `mqtt2` is safe (never touched) but a hand edit to `mqtt` is not. Making
+  init seed-only — write a key only when absent, except `internet.type` and `media.host`, which are
+  what `-i` exists to change — would close this. Not done.
+- **`fmu_init.py` and a running fmu-core both rewrite the file wholesale.** fmu-core loads options
+  once (`main.go:432`) and `SaveOptions` marshals that in-memory struct over the file, so any edit
+  made while `rb5` is up is reverted on the next packet-28. The commented-out
+  `# os.system('sudo systemctl stop mqtt_avicon.service')` at the top of both init scripts suggests
+  this has been hit. Either that stop becomes real, or fmu-core re-reads before saving.
+
+Also: `yaml.dump(data, file, default_flow_style=False)` defaults to `sort_keys=True`, so every init
+run alphabetizes `config.yaml` and strips comments — and `SaveOptions` does the same from Go. If
+operators are expected to hand-edit `config.yaml`, it cannot carry comments telling them what to
+edit.
