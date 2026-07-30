@@ -544,16 +544,61 @@ print("RB5 internet configuration is set to:",args.interface )
 with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
     config.write(configfile)
 
-# Write the janus section of a camera-app QMMF config.yaml.
-# replace_line() is 0-indexed, so line_num N rewrites file line N+1.
-# The new config layout has a dual-janus host block:
-#   line 6  userID        line 17 enableHost2
-#   line 7  host          line 18 host2
-#   line 8  displayName   line 19 userID2
-#   line 9  room          line 20 displayName2
-#   line 10 secret        line 21 room2
-#   line 11 pin           line 22 secret2
-#                         line 23 pin2
+def patch_yaml_section(path, section, updates):
+    """Rewrite scalar keys inside one top-level yaml section, matching by key.
+
+    The camera configs are edited in place rather than yaml.dump'd so their
+    comments and unmanaged keys (record, roomSize, the forward* settings)
+    survive. Fixed line numbers used to do this job, but the janus block's
+    layout differs between files -- config_oak_down.yaml keeps the RTP
+    forwarder above the dual-host block, the others below it -- and a line
+    number aimed at one layout writes into the middle of the other. Matching
+    by key inside the section makes the layout irrelevant, which is also why
+    the whole section is not regenerated: it carries per-file values this
+    script does not own.
+
+    Keys found in the section are rewritten in place, every occurrence, so a
+    duplicated key cannot keep a stale value (yaml readers take the last one).
+    Keys not found are appended at the section's end -- a config predating
+    the dual-janus block still comes out valid.
+    """
+    with open(path, 'r') as f:
+        lines = f.readlines()
+
+    start = next((i for i, line in enumerate(lines)
+                  if line.rstrip() == section + ':'), None)
+    if start is None:
+        print("WARNING: no '%s:' section in %s; left untouched" % (section, path))
+        return
+
+    # The section runs until the next top-level key: the first non-blank line
+    # not indented under the header.
+    end = next((i for i in range(start + 1, len(lines))
+                if lines[i].strip() and not lines[i][0] in ' \t'), len(lines))
+
+    written = set()
+    for i in range(start + 1, end):
+        stripped = lines[i].strip()
+        if not stripped or stripped.startswith('#') or ':' not in stripped:
+            continue
+        key = stripped.split(':', 1)[0].strip()
+        if key in updates:
+            lines[i] = "  %s: %s\n" % (key, updates[key])
+            written.add(key)
+
+    missing = [key for key in updates if key not in written]
+    if missing:
+        # Append after the section's last non-blank line, keeping any blank
+        # separator between this section and the next one where it was.
+        insert_at = next(i for i in range(end - 1, start, -1) if lines[i].strip()) + 1
+        lines[insert_at:insert_at] = ["  %s: %s\n" % (key, updates[key])
+                                      for key in missing]
+
+    with open(path, 'w') as f:
+        f.writelines(lines)
+
+
+# Write the janus section of a camera-app config.yaml.
 # host2/enableHost2 mirror mqtt2's rules: menu mode 3 writes both, the
 # single-broker menu modes write only "enableHost2: false" so the host line
 # survives to be switched back on, and a flag-driven run (enable2=None)
@@ -563,22 +608,27 @@ def write_janus_config(path, user_id, display_name, common_id, host,
     if not os.path.exists(path):
         return
     # primary janus host
-    base.replace_line(path, 5,  "  userID: "      + user_id      + "\n")
-    base.replace_line(path, 6,  "  host: "        + host         + "\n")
-    base.replace_line(path, 7,  "  displayName: " + display_name + "\n")
-    base.replace_line(path, 8,  "  room: "        + common_id    + "\n")
-    base.replace_line(path, 9,  "  secret: "      + common_id    + "\n")
-    base.replace_line(path, 10, "  pin: "         + common_id    + "\n")
+    updates = {
+        'userID':      user_id,
+        'host':        host,
+        'displayName': display_name,
+        'room':        common_id,
+        'secret':      common_id,
+        'pin':         common_id,
+    }
     # second janus host
     if enable2 is not None:
-        base.replace_line(path, 16, "  enableHost2: " + ("true" if enable2 else "false") + "\n")
+        updates['enableHost2'] = 'true' if enable2 else 'false'
     if enable2 and host2:
-        base.replace_line(path, 17, "  host2: " + host2 + "\n")
-    base.replace_line(path, 18, "  userID2: "      + user_id      + "\n")
-    base.replace_line(path, 19, "  displayName2: " + display_name + "\n")
-    base.replace_line(path, 20, "  room2: "        + common_id    + "\n")
-    base.replace_line(path, 21, "  secret2: "      + common_id    + "\n")
-    base.replace_line(path, 22, "  pin2: "         + common_id    + "\n")
+        updates['host2'] = host2
+    updates.update({
+        'userID2':      user_id,
+        'displayName2': display_name,
+        'room2':        common_id,
+        'secret2':      common_id,
+        'pin2':         common_id,
+    })
+    patch_yaml_section(path, 'janus', updates)
 
 serial10 = config['fc_info']['displaySerial10']
 
@@ -600,22 +650,19 @@ write_janus_config('/home/avilon/camera-app/cmd/rb5/config_oak_down.yaml',
                    serial10 + "2", serial10 + "-2", serial10, janus_host,
                    janus_host2, janus_enable2)
 
-v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
-if os.path.exists(v4l2_streaming_path):
-    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
-    base.replace_line(v4l2_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
-    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
-v4l2_streaming_path = '/home/avilon/camera-app-itl612/cmd/rb5/config.yaml'
-if os.path.exists(v4l2_streaming_path):
-    base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
-    base.replace_line(v4l2_streaming_path, 6, "  host: "+ data['media']['host']+"\n")
-    base.replace_line(v4l2_streaming_path, 7, "  displayName: "+ config['fc_info']['displaySerial10']+"-2\n")
-    base.replace_line(v4l2_streaming_path, 8, "  room: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(v4l2_streaming_path, 9, "  secret: "+ config['fc_info']['displaySerial10']+"\n")
-    base.replace_line(v4l2_streaming_path, 10, "  pin: "+ config['fc_info']['displaySerial10']+"\n")
+# The v4l2/itl612 apps have a single-host janus block: primary keys only, so
+# nothing here can insert *2 keys their configs never declared.
+for v4l2_streaming_path in ('/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml',
+                            '/home/avilon/camera-app-itl612/cmd/rb5/config.yaml'):
+    if os.path.exists(v4l2_streaming_path):
+        patch_yaml_section(v4l2_streaming_path, 'janus', {
+            'userID':      serial10 + "2",
+            'host':        data['media']['host'],
+            'displayName': serial10 + "-2",
+            'room':        serial10,
+            'secret':      serial10,
+            'pin':         serial10,
+        })
 
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'w') as file:
     yaml.dump(data, file, default_flow_style=False)
