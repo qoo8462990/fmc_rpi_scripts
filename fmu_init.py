@@ -596,6 +596,10 @@ write_janus_config('/home/avilon/camera-app/cmd/rb5/config_cam2.yaml',
 write_janus_config('/home/avilon/camera-app/cmd/rb5/config_thermal.yaml',
                    serial10 + "2", serial10 + "-2", serial10, janus_host,
                    janus_host2, janus_enable2)
+write_janus_config('/home/avilon/camera-app/cmd/rb5/config_oak_down.yaml',
+                   serial10 + "2", serial10 + "-2", serial10, janus_host,
+                   janus_host2, janus_enable2)
+
 v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
 if os.path.exists(v4l2_streaming_path):
     base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
