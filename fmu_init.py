@@ -76,6 +76,13 @@ in config.yaml rather than deleting it, so its host survives and `enable: true`
 brings it back. Mode 3 costs one password prompt, not two: the primary auth DB
 and the mqtt2 host are the same server.
 
+The camera-app janus block follows the same rules. Mode 3 streams video to two
+janus hosts: the primary stays on the p2p local server and host2 gets NAME's
+media host (enableHost2: true). Modes 1 and 2 write `enableHost2: false` and
+keep the host2 line, mirroring how mqtt2 is disabled; the media column above is
+then the only janus host. A flag-driven run never touches host2 or enableHost2,
+just as it never writes mqtt2.
+
 A profile marked `site_specific` (the site local server) sits at a different
 address at every install, so its file holds an example rather than a default.
 Picking one asks for the real address and CA path, warns if the CA is not on the
@@ -489,8 +496,9 @@ else:
 # Media follows the far end of the link, not the primary broker. With a second
 # broker it goes there; otherwise to the -s server, or to the p2p host on -i p2p,
 # or to the hardcoded default region when the primary is p2p and so has no media
-# host reachable off-aircraft. This value also lands in the camera-app configs
-# below, so it decides where video goes.
+# host reachable off-aircraft. In single-broker modes this value is also the
+# camera-app janus host; in dual mode the camera splits instead -- primary
+# janus on the p2p local server, host2 here (see the janus block below).
 if secondary:
     media_profile = secondary
 elif args.interface == 'p2p' or primary_name != 'p2p':
@@ -498,6 +506,21 @@ elif args.interface == 'p2p' or primary_name != 'p2p':
 else:
     media_profile = load_profile(config_profile.DEFAULT_REGION)
 config_profile.apply_media(data, media_profile.get('media_host'))
+
+# The camera's dual-janus block follows the same rules as mqtt2. With a second
+# broker the unit streams to two janus hosts: the primary stream stays on the
+# p2p local server, next to the p2p broker, and host2 carries the external
+# deployment's media host. Single-broker menu modes flip enableHost2 off
+# without forgetting the host -- the disable_secondary() move -- and a
+# flag-driven run touches neither line.
+if secondary:
+    janus_host = primary.get('media_host') or primary['host']
+    janus_host2 = secondary.get('media_host') or secondary['host']
+    janus_enable2 = True
+else:
+    janus_host = data['media']['host']
+    janus_host2 = None
+    janus_enable2 = False if from_menu else None
 
 print("mqtt  <- server profile %s (%s)" % (primary_name, primary['host']))
 if secondary:
@@ -507,6 +530,12 @@ elif from_menu:
 else:
     print("mqtt2 config untouched (hand-edited in config.yaml; a flag-driven run never writes it), but it is registered on the auth DB below if present")
 print("media <- %s (interface %s)" % (data['media']['host'], args.interface))
+if secondary:
+    print("janus <- %s, host2 <- %s (camera streams to both)" % (janus_host, janus_host2))
+elif from_menu:
+    print("janus <- %s; host2 disabled (single-broker mode; its host in the camera configs is kept)" % janus_host)
+else:
+    print("janus <- %s; host2/enableHost2 untouched (a flag-driven run never writes them)" % janus_host)
 
 data['fc_info']['port'] = config['fmu_info']['avicon_port']
 print("RB5 internet configuration is set to:",args.interface )
@@ -518,13 +547,19 @@ with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
 # Write the janus section of a camera-app QMMF config.yaml.
 # replace_line() is 0-indexed, so line_num N rewrites file line N+1.
 # The new config layout has a dual-janus host block:
-#   line 6  userID        line 19 userID2
-#   line 7  host          (line 18 host2 left as committed default)
-#   line 8  displayName   line 20 displayName2
-#   line 9  room          line 21 room2
-#   line 10 secret        line 22 secret2
-#   line 11 pin           line 23 pin2
-def write_janus_config(path, user_id, display_name, common_id, host):
+#   line 6  userID        line 17 enableHost2
+#   line 7  host          line 18 host2
+#   line 8  displayName   line 19 userID2
+#   line 9  room          line 20 displayName2
+#   line 10 secret        line 21 room2
+#   line 11 pin           line 22 secret2
+#                         line 23 pin2
+# host2/enableHost2 mirror mqtt2's rules: menu mode 3 writes both, the
+# single-broker menu modes write only "enableHost2: false" so the host line
+# survives to be switched back on, and a flag-driven run (enable2=None)
+# touches neither.
+def write_janus_config(path, user_id, display_name, common_id, host,
+                       host2=None, enable2=None):
     if not os.path.exists(path):
         return
     # primary janus host
@@ -534,7 +569,11 @@ def write_janus_config(path, user_id, display_name, common_id, host):
     base.replace_line(path, 8,  "  room: "        + common_id    + "\n")
     base.replace_line(path, 9,  "  secret: "      + common_id    + "\n")
     base.replace_line(path, 10, "  pin: "         + common_id    + "\n")
-    # second janus host (host2 on line 18 keeps its committed default)
+    # second janus host
+    if enable2 is not None:
+        base.replace_line(path, 16, "  enableHost2: " + ("true" if enable2 else "false") + "\n")
+    if enable2 and host2:
+        base.replace_line(path, 17, "  host2: " + host2 + "\n")
     base.replace_line(path, 18, "  userID2: "      + user_id      + "\n")
     base.replace_line(path, 19, "  displayName2: " + display_name + "\n")
     base.replace_line(path, 20, "  room2: "        + common_id    + "\n")
@@ -542,18 +581,21 @@ def write_janus_config(path, user_id, display_name, common_id, host):
     base.replace_line(path, 22, "  pin2: "         + common_id    + "\n")
 
 serial10 = config['fc_info']['displaySerial10']
-media_host = data['media']['host']
 
 # config.yaml / config_cam1.yaml : primary camera, no id suffix
 write_janus_config('/home/avilon/camera-app/cmd/rb5/config.yaml',
-                   serial10, serial10, serial10, media_host)
+                   serial10, serial10, serial10, janus_host,
+                   janus_host2, janus_enable2)
 write_janus_config('/home/avilon/camera-app/cmd/rb5/config_cam1.yaml',
-                   serial10, serial10, serial10, media_host)
+                   serial10, serial10, serial10, janus_host,
+                   janus_host2, janus_enable2)
 # config_cam2.yaml / config_thermal.yaml : second stream, userID +"2", displayName +"-2"
 write_janus_config('/home/avilon/camera-app/cmd/rb5/config_cam2.yaml',
-                   serial10 + "2", serial10 + "-2", serial10, media_host)
+                   serial10 + "2", serial10 + "-2", serial10, janus_host,
+                   janus_host2, janus_enable2)
 write_janus_config('/home/avilon/camera-app/cmd/rb5/config_thermal.yaml',
-                   serial10 + "2", serial10 + "-2", serial10, media_host)
+                   serial10 + "2", serial10 + "-2", serial10, janus_host,
+                   janus_host2, janus_enable2)
 v4l2_streaming_path = '/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml'
 if os.path.exists(v4l2_streaming_path):
     base.replace_line(v4l2_streaming_path, 5, "  userID: "+ config['fc_info']['displaySerial10']+"2\n")
