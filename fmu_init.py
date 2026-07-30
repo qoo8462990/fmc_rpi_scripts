@@ -56,7 +56,7 @@ import config_profile
 
 parser = argparse.ArgumentParser(description="Your script description here")
 parser.add_argument("-i", "--interface", choices=["wwan", "wifi", "p2p"], default="wifi", help="Specify the interface (wwan or wifi)")
-parser.add_argument("-s", "--server", help="server profile for the primary broker (mqtt); see config_templates/servers/. Defaults to 'p2p' -- the primary broker is the p2p local server on every interface. mqtt2 is always the unit's global server; retarget it by editing config.yaml on the device")
+parser.add_argument("-s", "--server", help="server profile for the primary broker (mqtt); see config_templates/servers/. Defaults to 'p2p' -- the primary broker is the p2p local server on every interface. mqtt2 is never written by provisioning: add or retarget it by editing config.yaml on the device")
 
 args = parser.parse_args()
 try:
@@ -67,35 +67,15 @@ except argparse.ArgumentError:
 
 config_file='/home/avilon/fmc_rpi_scripts/config.ini'
 if not os.path.exists(config_file):
-    template_folder = '/home/avilon/fmc_rpi_scripts/config_templates'
-    templates  = glob.glob("{}/*.ini".format(template_folder))
-
-    print("No configure file detected.")
-    print("Please select a template to initialize with: ")
-    for i,file_path in enumerate(templates):
-        base_name = os.path.basename(file_path).split(".")[0]
-        print(f"[{i}] {base_name}")
-
-    # Ask the user to select a file by its index
-    user_input = input("Enter the index: ")
-
-    # Ensure the input is an integer and within the range of available files
-    try:
-        file_index = int(user_input)
-        if 0 <= file_index < len(templates):
-            selected_file = templates[file_index]
-            print(f"Selected: {selected_file}")
-        else:
-            print("Error: Index out of range.")
-            exit()
-    except ValueError:
-        print("Error: Please enter a valid integer index.")
-        exit()
-
-    template = selected_file
+    # One template, generated rather than chosen. The four old templates differed
+    # only in [server], and brokers no longer come from here at all -- so there is
+    # nothing left to pick between. Provisioning stays non-interactive, which
+    # matters because shell/fmu_internet_setup.sh runs the no_request variant
+    # unattended; a prompt there would hang the boot.
+    template = '/home/avilon/fmc_rpi_scripts/config_templates/conf_template.ini'
     shutil.copy(template, config_file)
-    print("After modify the config.ini , run this script again...")
-    exit()
+    print("No config.ini detected; generated from config_templates/conf_template.ini")
+    print("Set [server] to this unit's region and check [fmu_info] avicon_port.")
 
 
 # Init indoor START
@@ -237,31 +217,26 @@ with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
 data['internet']['type'] = args.interface
 
 # The primary broker is the p2p local server, on every interface -- the link is
-# always there and telemetry stays on-aircraft. mqtt2 is the unit's global
-# server, so it reports out regardless. Retargeting mqtt2 at a site-local server
-# is a hand edit of config.yaml on the device.
+# always there and telemetry stays on-aircraft. mqtt2 is never written here: the
+# second broker is a hand edit of config.yaml on the device, so re-provisioning
+# leaves whatever is there alone.
 primary_name = args.server or 'p2p'
-default_secondary = (config_profile.global_profile_from_ini(config['server'])
-                     if config.has_section('server') else None)
-primary, secondary = config_profile.resolve(primary_name, default_secondary)
-# An mqtt2 already in config.yaml is the operator's: retargeting it at a
-# site-local server is a hand edit, so re-provisioning must not revert it.
-keep_secondary = config_profile.has_secondary(data)
-config_profile.apply_profiles(data, primary, secondary, keep_secondary=keep_secondary)
+primary = config_profile.load_profile(primary_name)
+config_profile.apply_primary(data, primary)
 
-# Media follows -i, not the broker: a p2p unit streams to the local server,
-# wwan/wifi units to the global media host. This value also lands in the
-# camera-app configs below.
-media_profile = primary if args.interface == 'p2p' else (secondary or primary)
-config_profile.apply_media(data, media_profile)
+# Media follows -i, not the broker: a p2p unit streams to the on-aircraft local
+# server, wwan/wifi units to the region's global media host, which is still
+# config.ini's [server] media-dronenet. This value also lands in the camera-app
+# configs below, so it decides where video goes.
+if args.interface == 'p2p':
+    media_host = primary.get('media_host')
+else:
+    media_host = (config['server'].get('media-dronenet')
+                  if config.has_section('server') else None) or primary.get('media_host')
+config_profile.apply_media(data, media_host)
 
 print("mqtt  <- server profile %s (%s)" % (primary_name, primary['host']))
-if keep_secondary:
-    print("mqtt2 kept as already configured (%s)" % data['mqtt2']['host'])
-elif secondary:
-    print("mqtt2 <- global server (%s)" % secondary['host'])
-else:
-    print("mqtt2 disabled (mqtt already is the global server)")
+print("mqtt2 untouched (hand-edited in config.yaml; provisioning never writes it)")
 print("media <- %s (interface %s)" % (data['media']['host'], args.interface))
 
 data['fc_info']['port'] = config['fmu_info']['avicon_port']

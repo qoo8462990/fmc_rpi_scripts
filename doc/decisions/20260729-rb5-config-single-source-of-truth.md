@@ -141,3 +141,44 @@ coincidence.
 - `fmu_init_no_request.py` is a near-duplicate of `fmu_init.py` and is what
   `shell/fmu_internet_setup.sh:14-23` actually invokes at runtime. Fold it in behind a flag, or
   port separately? Doubling the projector doubles the drift surface.
+
+## Addendum 2026-07-30: one seed template, no `mqtt2` provisioning
+
+Two of the open questions above are now settled by implementation.
+
+**The deployment profile is YAML.** `config_templates/servers/*.yaml` holds it; the INI templates
+collapsed from four to a single `conf_template.ini`. This was possible because the four differed
+*only* in `[server]` (verified by diff — `conf_local.ini` also carried different placeholder serials,
+which `fmu_init.py:200-208` overwrites from the FCU anyway). With brokers no longer sourced from
+INI, there was nothing left to choose between, so the interactive template picker is gone:
+`config.ini` is generated on first run and provisioning continues. That matters beyond tidiness —
+`shell/fmu_internet_setup.sh` invokes `fmu_init_no_request.py` unattended, where an `input()` prompt
+would hang.
+
+**Provisioning never writes `mqtt2`.** The earlier design defaulted `mqtt2` to the unit's global
+server, read from `[server] dronenet`, and kept an existing block if one was present. That is
+dropped: `mqtt2` is now purely a hand edit of `config.yaml`, and `fmu_init.py` neither creates,
+retargets, nor disables it. Consequences:
+
+- A freshly provisioned unit runs **one broker** (p2p) until someone adds `mqtt2`. It does not
+  report to a global server by default. This is the deliberate trade: no config the operator did not
+  ask for, at the cost of no telemetry off-aircraft until they do.
+- `config_profile.global_profile_from_ini()`, `has_secondary()` and `resolve()` are deleted — they
+  existed only to serve `mqtt2`. `apply_profiles()` is now `apply_primary()`.
+- `apply_media()` takes a host string rather than a profile, because the media host for wwan/wifi no
+  longer comes from a broker profile.
+
+**`[server]` survives anyway**, so `config.ini` is not yet closer to deletion. Two consumers remain:
+`fmu_init.py`'s `media-dronenet` (the media host for non-p2p units — media follows `-i`, and no
+server profile is selected on that path) and six unported scripts reading `certificates` +
+`dronenet` directly, four of which are live systemd units: `mqtt_avicon_server.py`,
+`serial_port_server.py`, `wwan.py`, `fmu_control.py`, plus `ipp3_utm.py` and
+`warehouse_mp_example.py`. The single template therefore still ships a region, defaulting to `tw-2`,
+and the header comments say so — though `configparser` strips those comments the first time
+`fmu_init.py` rewrites the file.
+
+**Unresolved inconsistency.** The retired `conf_local.ini` named the local server's CA
+`/home/avilon/droxo_local.crt`; `config_templates/servers/local.yaml` names it
+`/home/avilon/local-server.crt`. Only one can be right on a device, and the repo no longer contains
+the contradiction to notice. Confirm against an actual local server before using the `local`
+profile.
