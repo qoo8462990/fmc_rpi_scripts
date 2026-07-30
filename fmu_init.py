@@ -63,13 +63,18 @@ EPILOG = """\
 no arguments: deployment menu
 -----------------------------
 Run with no flags and it asks for the deployment shape, then the external server
-profile and interface, before touching the FCU:
+profile and the RSSI display source, before touching the FCU:
 
-  mode              mqtt    mqtt2     media     auth DB registered
-  ----------------  ------  --------  --------  ------------------
-  1 p2p only        p2p     disabled  p2p       none
-  2 external only   NAME    disabled  NAME      NAME
-  3 p2p + external  p2p     NAME      NAME      NAME (once)
+  mode              mqtt    mqtt2     media     rssi   auth DB registered
+  ----------------  ------  --------  --------  -----  ------------------
+  1 p2p only        p2p     disabled  p2p       p2p    none
+  2 external only   NAME    disabled  NAME      asked  NAME
+  3 p2p + external  p2p     NAME      NAME      asked  NAME (once)
+
+The rssi column is config.yaml's internet.type -- which link's signal the UI
+displays (p2p, wifi or wwan), not routing. "asked" is a three-way prompt; mode 1
+skips it and writes p2p, the only link there is. In the menu the answer never
+gates registration: that follows the mode, per the last column above.
 
 This is the only path that writes mqtt2. Modes 1 and 2 disable an mqtt2 already
 in config.yaml rather than deleting it, so its host survives and `enable: true`
@@ -96,17 +101,18 @@ what the arguments select
 Passing -i or -s skips the menu and keeps the older flag behaviour, in which
 mqtt2 is never written -- shell/fmu_internet_setup.sh drives this path.
 
--s picks the primary broker (config.yaml `mqtt`). -i decides whether media stays
-on-aircraft, and gates MySQL registration entirely. NAME is any profile in
+-s picks the primary broker (config.yaml `mqtt`). -i sets internet.type (the
+RSSI display source, as above) and on this path also decides whether media stays
+on-aircraft and gates MySQL registration entirely. NAME is any profile in
 config_templates/servers/: {profiles}.
 
-  args                    mqtt    media   auth DB registered
-  ----------------------  ------  ------  ------------------
-  -i wifi|wwan            p2p     {region:<6}  {region}
-  -i wifi|wwan -s p2p     p2p     {region:<6}  {region}
-  -i wifi|wwan -s NAME    NAME    NAME    NAME
-  -i p2p                  p2p     p2p     none -- see below
-  -i p2p -s NAME          NAME    NAME    none -- see below
+  args                    mqtt    media   rssi   auth DB registered
+  ----------------------  ------  ------  -----  ------------------
+  -i wifi|wwan            p2p     {region:<6}  as -i  {region}
+  -i wifi|wwan -s p2p     p2p     {region:<6}  as -i  {region}
+  -i wifi|wwan -s NAME    NAME    NAME    as -i  NAME
+  -i p2p                  p2p     p2p     p2p    none -- see below
+  -i p2p -s NAME          NAME    NAME    p2p    none -- see below
 
 wifi and wwan behave identically; only p2p differs. On wifi/wwan with a p2p
 primary, media and the auth DB fall back to the default region ({region}):
@@ -147,7 +153,7 @@ parser = argparse.ArgumentParser(
 # Both default to None so "no flags at all" is distinguishable from "-i wifi",
 # which is what selects the deployment menu below. The old default of "wifi"
 # made those two cases identical.
-parser.add_argument("-i", "--interface", choices=["wwan", "wifi", "p2p"], default=None, help="interface this unit runs on; also gates auth-DB registration (p2p registers nothing). Default: wifi. Passing this or -s skips the deployment menu")
+parser.add_argument("-i", "--interface", choices=["wwan", "wifi", "p2p"], default=None, help="written to config.yaml as internet.type: the link whose RSSI the UI displays. On this flag path it also gates auth-DB registration (p2p registers nothing). Default: wifi. Passing this or -s skips the deployment menu")
 parser.add_argument("-s", "--server", help="server profile for the primary broker (mqtt); see config_templates/servers/. Defaults to 'p2p' -- the primary broker is the p2p local server on every interface. Passing this or -i skips the deployment menu, and a flag-driven run never writes mqtt2: add or retarget it from the menu, or by editing config.yaml on the device")
 
 # The dead `try: args = parser.parse_args() except argparse.ArgumentError` that
@@ -252,7 +258,10 @@ def check_reachable(host, port, what):
 
 
 def choose_deployment():
-    """Ask for the deployment shape. Returns (interface, primary, secondary).
+    """Ask for the deployment shape. Returns (rssi_source, primary, secondary).
+
+    The first value lands in config.yaml as internet.type: the link whose RSSI
+    the UI displays (p2p, wifi or wwan), not a routing choice.
 
     The three modes are the shapes units are actually built in, which the two
     flags express only indirectly: -i and -s are orthogonal, but "p2p only" and
@@ -270,6 +279,8 @@ def choose_deployment():
         ("p2p + external", "p2p primary plus the external server as mqtt2 (dual telemetry)"),
     ])
     if mode == 0:
+        # No uplink to measure, so the RSSI source is not asked: the p2p radio
+        # is the only link there is.
         return 'p2p', 'p2p', None
 
     labels = []
@@ -287,9 +298,13 @@ def choose_deployment():
     if profile.get('site_specific'):
         profile_overrides[server] = prompt_site_details(server, profile)
 
-    interface = ('wifi', 'wwan')[prompt_choice("Internet interface:", [
-        ("wifi", "wifi uplink"),
-        ("wwan", "cellular uplink"),
+    # internet.type is not routing -- it picks which link's RSSI the UI
+    # displays. All three links can be present on an external-mode unit, so all
+    # three are offered; registration is gated by the mode above, not by this.
+    interface = ('p2p', 'wifi', 'wwan')[prompt_choice("RSSI display source:", [
+        ("p2p",  "signal of the on-aircraft p2p link"),
+        ("wifi", "signal of the wifi uplink"),
+        ("wwan", "signal of the cellular uplink"),
     ])]
 
     # The external server is also the auth DB, so probe it now rather than after
@@ -309,10 +324,18 @@ def choose_deployment():
 from_menu = args.interface is None and args.server is None
 if from_menu:
     args.interface, primary_name, secondary_name = choose_deployment()
+    # The menu's interface answer is only the RSSI display source, so it cannot
+    # gate registration: an external-mode unit displaying the p2p link's RSSI
+    # still needs credentials on its server. The mode decides -- exactly the
+    # "auth DB registered" column of the menu table in --help.
+    registers = primary_name != 'p2p' or secondary_name is not None
 else:
     args.interface = args.interface or 'wifi'
     primary_name = args.server or 'p2p'
     secondary_name = None
+    # Flag path keeps its old contract: -i p2p means no route off-aircraft,
+    # so nothing is registered.
+    registers = args.interface != 'p2p'
     # -s names a site_specific profile: no prompt happens on this path, so
     # config.yaml would get the example address out of the file. Warned rather
     # than prompted for, because the flag path has to stay non-interactive --
@@ -471,7 +494,7 @@ config['fc_info']['bootVer'] = boot_ver_str
 # replace yaml file 
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
     data = yaml.safe_load(file)
-# Access the value on line 11 (/dev/ttyUSB1)
+# internet.type: the link whose RSSI the UI displays (p2p, wifi or wwan).
 data['internet']['type'] = args.interface
 
 # primary_name/secondary_name were settled up front, by flag or by menu. On the
@@ -529,7 +552,7 @@ elif from_menu:
     print("mqtt2 disabled (single-broker mode; any host already in config.yaml is kept)")
 else:
     print("mqtt2 config untouched (hand-edited in config.yaml; a flag-driven run never writes it), but it is registered on the auth DB below if present")
-print("media <- %s (interface %s)" % (data['media']['host'], args.interface))
+print("media <- %s" % data['media']['host'])
 if secondary:
     print("janus <- %s, host2 <- %s (camera streams to both)" % (janus_host, janus_host2))
 elif from_menu:
@@ -538,7 +561,7 @@ else:
     print("janus <- %s; host2/enableHost2 untouched (a flag-driven run never writes them)" % janus_host)
 
 data['fc_info']['port'] = config['fmu_info']['avicon_port']
-print("RB5 internet configuration is set to:",args.interface )
+print("RSSI display source (internet.type) <- %s" % args.interface)
 
 
 with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
@@ -720,7 +743,7 @@ def register_device(auth_db_host, mysql_password):
     cnx_avilon.close()
 
 
-if args.interface != 'p2p':
+if registers:
     # The primary's auth DB lives on the global server, not on whatever mqtt
     # points at -- the p2p broker has no mqttauth database. Previously this
     # reused config.ini's [server] dronenet, which happened to be the same
