@@ -111,7 +111,7 @@ if [ -n "$type_value" ]; then
             if [ -c "$raw_ip" ]; then
                 echo Y > /sys/class/net/wwan0/qmi/raw_ip
             fi
-            systemctl restart mqtt_avicon.service
+            # systemctl restart mqtt_avicon.service
             dial_auto_apn
         fi
 
@@ -130,7 +130,7 @@ if [ -n "$type_value" ]; then
             if [ -c "$raw_ip" ]; then
                 echo Y > /sys/class/net/wwan0/qmi/raw_ip
             fi
-            systemctl restart mqtt_avicon.service
+            # systemctl restart mqtt_avicon.service
             dial_auto_apn
         fi
 
