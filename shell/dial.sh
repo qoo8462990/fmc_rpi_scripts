@@ -37,6 +37,13 @@ check_online() {
     || curl --interface wwan0 -m 5 -s -o /dev/null http://www.gstatic.com/generate_204
 }
 
+# LTE registered: home (x,1) or roaming (x,5). While still searching (x,2)
+# a dial failure is not the APN's fault, so do not switch APN yet.
+module_registered() {
+    timeout 5 bash -c 'exec 3<>/dev/QUECTEL_AT; printf "AT+CEREG?\r" >&3; sleep 1; timeout 2 cat <&3' 2>/dev/null \
+    | grep -qE '\+CEREG: [0-9],[15]'
+}
+
 dial_auto_apn() {
     local apns=("internet.iot" "internet")
 
@@ -52,16 +59,25 @@ dial_auto_apn() {
         /home/avilon/quectel-CM/quectel-CM -s "$apn" &
         local cm_pid=$!
 
-        # wait up to ~30s for the connection to come up, then switch APN
+        # wait for the connection to come up. Switch APN after ~30s, but only
+        # once the network is registered: killing quectel-CM mid-registration
+        # just restarts the attach and never converges, so while the modem is
+        # still searching keep waiting (up to ~150s) instead of switching.
         local online=0
-        for i in $(seq 1 10); do
+        local waited=0
+        while [ "$waited" -lt 150 ]; do
             sleep 3
+            waited=$((waited+3))
             if ! kill -0 "$cm_pid" 2>/dev/null; then
                 echo "quectel-CM exited unexpectedly"
                 break
             fi
             if check_online; then
                 online=1
+                break
+            fi
+            if [ "$waited" -ge 30 ] && module_registered; then
+                echo "registered but no internet after ${waited}s"
                 break
             fi
         done
