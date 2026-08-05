@@ -567,58 +567,60 @@ print("RSSI display source (internet.type) <- %s" % args.interface)
 with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
     config.write(configfile)
 
+def yaml_scalar(value):
+    """The value a yaml reader would have got from `value` written as raw text.
+
+    The camera configs were edited line by line before this, splicing values in
+    unquoted, so `userID: 12345` reached the camera app as an int while
+    `displayName: 12345-2` reached it as a string. Now that the document is
+    parsed and re-dumped, a plain str would come back out quoted and change the
+    type the app unmarshals. Re-reading each string through the yaml parser
+    keeps every one of those types exactly as it has always been on disk.
+    """
+    if not isinstance(value, str):
+        return value
+    try:
+        parsed = yaml.safe_load(value)
+    except yaml.YAMLError:
+        return value
+    # An empty or comment-only string parses to None, which is not what the
+    # caller meant to write.
+    return value if parsed is None else parsed
+
+
 def patch_yaml_section(path, section, updates):
-    """Rewrite scalar keys inside one top-level yaml section, matching by key.
+    """Set scalar keys inside one top-level yaml section, matching by key.
 
-    The camera configs are edited in place rather than yaml.dump'd so their
-    comments and unmanaged keys (record, roomSize, the forward* settings)
-    survive. Fixed line numbers used to do this job, but the janus block's
-    layout differs between files -- config_oak_down.yaml keeps the RTP
-    forwarder above the dual-host block, the others below it -- and a line
-    number aimed at one layout writes into the middle of the other. Matching
-    by key inside the section makes the layout irrelevant, which is also why
-    the whole section is not regenerated: it carries per-file values this
-    script does not own.
+    Load, update, dump -- the document is parsed and re-serialised rather than
+    edited as text. Fixed line numbers used to do this job, then key matching
+    over raw lines; both had to model yaml's structure by hand, and the janus
+    block's layout differs between files (config_oak_down.yaml keeps the RTP
+    forwarder above the dual-host block, the others below it), which is exactly
+    what a text edit gets wrong. Letting the yaml parser find the section makes
+    layout, indentation and duplicated keys the parser's problem instead.
 
-    Keys found in the section are rewritten in place, every occurrence, so a
-    duplicated key cannot keep a stale value (yaml readers take the last one).
-    Keys not found are appended at the section's end -- a config predating
-    the dual-janus block still comes out valid.
+    Only the keys passed in are set, so the per-file values this script does
+    not own (record, roomSize, the forward* settings) are carried through as
+    parsed data, as is every other section. Keys the section does not have yet
+    are added, so a config predating the dual-janus block still comes out
+    valid. What does not survive is comments and the original spacing: dumping
+    rewrites the whole document.
     """
     with open(path, 'r') as f:
-        lines = f.readlines()
+        document = yaml.safe_load(f)
 
-    start = next((i for i, line in enumerate(lines)
-                  if line.rstrip() == section + ':'), None)
-    if start is None:
-        print("WARNING: no '%s:' section in %s; left untouched" % (section, path))
+    body = document.get(section) if isinstance(document, dict) else None
+    if not isinstance(body, dict):
+        print("WARNING: no '%s:' mapping in %s; left untouched" % (section, path))
         return
 
-    # The section runs until the next top-level key: the first non-blank line
-    # not indented under the header.
-    end = next((i for i in range(start + 1, len(lines))
-                if lines[i].strip() and not lines[i][0] in ' \t'), len(lines))
+    for key, value in updates.items():
+        body[key] = yaml_scalar(value)
 
-    written = set()
-    for i in range(start + 1, end):
-        stripped = lines[i].strip()
-        if not stripped or stripped.startswith('#') or ':' not in stripped:
-            continue
-        key = stripped.split(':', 1)[0].strip()
-        if key in updates:
-            lines[i] = "  %s: %s\n" % (key, updates[key])
-            written.add(key)
-
-    missing = [key for key in updates if key not in written]
-    if missing:
-        # Append after the section's last non-blank line, keeping any blank
-        # separator between this section and the next one where it was.
-        insert_at = next(i for i in range(end - 1, start, -1) if lines[i].strip()) + 1
-        lines[insert_at:insert_at] = ["  %s: %s\n" % (key, updates[key])
-                                      for key in missing]
-
+    # sort_keys=False keeps the file in the order it was read, so a device
+    # config stays diffable against the camera-app checkout it came from.
     with open(path, 'w') as f:
-        f.writelines(lines)
+        yaml.dump(document, f, default_flow_style=False, sort_keys=False)
 
 
 # Write the janus section of a camera-app config.yaml.
@@ -641,7 +643,7 @@ def write_janus_config(path, user_id, display_name, common_id, host,
     }
     # second janus host
     if enable2 is not None:
-        updates['enableHost2'] = 'true' if enable2 else 'false'
+        updates['enableHost2'] = bool(enable2)
     if enable2 and host2:
         updates['host2'] = host2
     updates.update({
@@ -688,7 +690,9 @@ for v4l2_streaming_path in ('/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml',
         })
 
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'w') as file:
-    yaml.dump(data, file, default_flow_style=False)
+    # sort_keys=False for the same reason as the camera configs: the file comes
+    # back out in the order it was read, instead of alphabetized on every run.
+    yaml.dump(data, file, default_flow_style=False, sort_keys=False)
 
 
 # os.system('sudo systemctl start mqtt_avicon.service')	
