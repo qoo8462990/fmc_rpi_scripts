@@ -567,60 +567,98 @@ print("RSSI display source (internet.type) <- %s" % args.interface)
 with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
     config.write(configfile)
 
-def yaml_scalar(value):
-    """The value a yaml reader would have got from `value` written as raw text.
+def trailing_comment(value_text):
+    """The `# ...` at the end of a value line, when it really is a comment.
 
-    The camera configs were edited line by line before this, splicing values in
-    unquoted, so `userID: 12345` reached the camera app as an int while
-    `displayName: 12345-2` reached it as a string. Now that the document is
-    parsed and re-dumped, a plain str would come back out quoted and change the
-    type the app unmarshals. Re-reading each string through the yaml parser
-    keeps every one of those types exactly as it has always been on disk.
+    A rewritten line keeps whatever was documented on it. Skipped when the #
+    sits inside a quoted value, which is what the quote parity check is for --
+    crude, but the alternative is a yaml parser, and a parser is what this
+    function exists to avoid.
     """
-    if not isinstance(value, str):
-        return value
-    try:
-        parsed = yaml.safe_load(value)
-    except yaml.YAMLError:
-        return value
-    # An empty or comment-only string parses to None, which is not what the
-    # caller meant to write.
-    return value if parsed is None else parsed
+    marker = value_text.find('#')
+    if marker <= 0 or not value_text[marker - 1].isspace():
+        return ''
+    before = value_text[:marker]
+    if before.count('"') % 2 or before.count("'") % 2:
+        return ''
+    return '  ' + value_text[marker:].strip()
 
 
 def patch_yaml_section(path, section, updates):
-    """Set scalar keys inside one top-level yaml section, matching by key.
+    """Rewrite scalar keys inside one top-level yaml section, matching by key.
 
-    Load, update, dump -- the document is parsed and re-serialised rather than
-    edited as text. Fixed line numbers used to do this job, then key matching
-    over raw lines; both had to model yaml's structure by hand, and the janus
-    block's layout differs between files (config_oak_down.yaml keeps the RTP
-    forwarder above the dual-host block, the others below it), which is exactly
-    what a text edit gets wrong. Letting the yaml parser find the section makes
-    layout, indentation and duplicated keys the parser's problem instead.
+    The camera configs are edited as text rather than loaded and dumped,
+    because their comments are content: the commented-out alternates
+    (# cameraSource: "V4L2", the thermal resolutions, the IMX577 frame sizes)
+    are how the next person switches a unit over. A yaml.dump round trip drops
+    every one of them -- 23 lines in config_oak_down.yaml alone -- along with
+    the quoting and the blank lines, which is what made a freshly provisioned
+    unit's config unrecognisable next to the checkout it came from.
+    ruamel.yaml would round-trip comments and all, but it is not installed on
+    the units.
 
-    Only the keys passed in are set, so the per-file values this script does
-    not own (record, roomSize, the forward* settings) are carried through as
-    parsed data, as is every other section. Keys the section does not have yet
-    are added, so a config predating the dual-janus block still comes out
-    valid. What does not survive is comments and the original spacing: dumping
-    rewrites the whole document.
+    Fixed line numbers used to do this job, and the janus block's layout
+    differs between files -- config_oak_down.yaml keeps the RTP forwarder
+    above the dual-host block, the others below it -- so a line number aimed
+    at one layout writes into the middle of the other. The key is the anchor
+    instead, which makes the layout irrelevant. Nothing this function is not
+    given a key for is touched, byte for byte.
+
+    Keys found in the section are rewritten in place, every occurrence, so a
+    duplicated key cannot keep a stale value (yaml readers take the last one).
+    A rewritten line keeps its own indentation and its trailing comment. Keys
+    not found are appended at the section's end -- a config predating the
+    dual-janus block still comes out valid.
     """
     with open(path, 'r') as f:
-        document = yaml.safe_load(f)
+        lines = f.readlines()
 
-    body = document.get(section) if isinstance(document, dict) else None
-    if not isinstance(body, dict):
-        print("WARNING: no '%s:' mapping in %s; left untouched" % (section, path))
+    start = next((i for i, line in enumerate(lines)
+                  if line.rstrip() == section + ':'), None)
+    if start is None:
+        print("WARNING: no '%s:' section in %s; left untouched" % (section, path))
         return
 
-    for key, value in updates.items():
-        body[key] = yaml_scalar(value)
+    # The section runs until the next top-level key: the first non-blank line
+    # not indented under the header.
+    end = next((i for i in range(start + 1, len(lines))
+                if lines[i].strip() and not lines[i][0] in ' \t'), len(lines))
 
-    # sort_keys=False keeps the file in the order it was read, so a device
-    # config stays diffable against the camera-app checkout it came from.
+    section_indent = None
+    written = set()
+    for i in range(start + 1, end):
+        line = lines[i]
+        stripped = line.strip()
+        if not stripped or stripped.startswith('#') or ':' not in stripped:
+            continue
+        indent = line[:len(line) - len(line.lstrip())]
+        if section_indent is None:
+            section_indent = indent
+        # Only the section's own keys. A nested block -- landing_fsm: in the
+        # fmu-core config, and any the camera app grows -- can carry the same
+        # name one level down, where it means something else.
+        if indent != section_indent:
+            continue
+        key, _, value_text = stripped.partition(':')
+        key = key.strip()
+        if key in updates:
+            lines[i] = "%s%s: %s%s\n" % (indent, key, updates[key],
+                                         trailing_comment(value_text))
+            written.add(key)
+
+    missing = [key for key in updates if key not in written]
+    if missing:
+        # Append after the section's last non-blank line, keeping any blank
+        # separator between this section and the next one where it was. Every
+        # key of a block mapping has to sit at one indentation, so this copies
+        # the section's rather than assuming two spaces.
+        insert_at = next(i for i in range(end - 1, start, -1) if lines[i].strip()) + 1
+        lines[insert_at:insert_at] = ["%s%s: %s\n" % (section_indent or '  ', key,
+                                                     updates[key])
+                                      for key in missing]
+
     with open(path, 'w') as f:
-        yaml.dump(document, f, default_flow_style=False, sort_keys=False)
+        f.writelines(lines)
 
 
 # Write the janus section of a camera-app config.yaml.
@@ -643,7 +681,7 @@ def write_janus_config(path, user_id, display_name, common_id, host,
     }
     # second janus host
     if enable2 is not None:
-        updates['enableHost2'] = bool(enable2)
+        updates['enableHost2'] = 'true' if enable2 else 'false'
     if enable2 and host2:
         updates['host2'] = host2
     updates.update({
