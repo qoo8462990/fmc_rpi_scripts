@@ -35,6 +35,13 @@ sudo chmod 644 /lib/systemd/system/vio_mission.service
 sudo systemctl daemon-reload
 sudo systemctl start vio_mission.service
 sudo systemctl enable vio_mission.service
+echo "depply sw_version..."
+sudo systemctl stop sw_version.service
+sudo cp ./sw_version.service /lib/systemd/system/sw_version.service
+sudo chmod 644 /lib/systemd/system/sw_version.service
+sudo systemctl daemon-reload
+sudo systemctl start sw_version.service
+sudo systemctl enable sw_version.service
 # echo "depply serial_port..."
 # sudo systemctl stop serial_port.service
 # sudo cp ./serial_port.service /lib/systemd/system/serial_port.service
