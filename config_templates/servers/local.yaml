@@ -1,0 +1,16 @@
+# Remote local server on the site LAN. Reachable by IP or mDNS name -- either
+# way it presents its own CA, so trust must be declared here rather than
+# inferred from the host format.
+#
+# site_specific: every install of this profile is a different box at a different
+# address, with a CA copied onto the unit by hand. The values below are an
+# EXAMPLE, not a default to ship: fmu_init.py's menu prompts for the address and
+# CA path and uses whatever is entered. Taking them literally is what wrote an
+# unreachable broker on first-time setup and then failed MySQL registration
+# against it.
+site_specific: true
+host: 192.168.50.238
+port: "8883"
+self_sign_certificate: true
+self_sign_certificate_path: /home/avilon/local-server.crt
+media_host: 192.168.50.238

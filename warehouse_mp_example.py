@@ -1,3 +1,17 @@
+"""DEPRECATED (2026-07-30) -- example code, not deployed.
+
+Nothing invokes this: no systemd unit, no shell script, no importer. Kept as a
+reference for the mission-plan payload shape, not as a working example -- its MQTT
+setup predates the dual-broker split and the config.yaml migration.
+
+Reads `[server]` from config.ini, which config_templates/conf_template.ini no
+longer ships -- brokers, TLS trust and the media host now live in fmu-core's
+config.yaml. On a freshly provisioned unit those reads raise KeyError; a device
+provisioned before that change keeps its [server] section, so it still runs
+there. Do not revive this without porting it to config.yaml first. See
+doc/decisions/20260729-rb5-config-single-source-of-truth.md.
+"""
+
 import paho.mqtt.client as mqtt
 import time
 import binascii

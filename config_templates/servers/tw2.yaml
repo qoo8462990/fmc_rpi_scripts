@@ -1,0 +1,6 @@
+# Global TW2 server. Public certificate, system trust store.
+host: dronenet-tw-2.avilon.io
+port: "8883"
+self_sign_certificate: false
+media_host: media.dronenet-tw-2.avilon.io
+self_sign_certificate_path: /usr/lib/ssl/certs/ca-certificates.crt

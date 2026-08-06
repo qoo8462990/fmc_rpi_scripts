@@ -1,3 +1,21 @@
+"""DEPRECATED (2026-07-30) -- superseded by fmu-core's modem handling. Not deployed.
+
+Nothing invokes this: no systemd unit, no shell script. `4g_online.service` runs
+`shell/dial.sh`, which is pure shell. The only importer is `serial_port_server.py`,
+itself deprecated.
+
+fmu-core probes the modem for IMEI/CIMI/cellular and the phone number at
+`main.go:517-561` and persists them via the packet-28 `SaveOptions` path, so the
+config.ini writes here (:203-209) are redundant as well as unreachable.
+
+Reads `[server]` from config.ini, which config_templates/conf_template.ini no
+longer ships -- brokers, TLS trust and the media host now live in fmu-core's
+config.yaml. On a freshly provisioned unit those reads raise KeyError; a device
+provisioned before that change keeps its [server] section, so it still runs
+there. Do not revive this without porting it to config.yaml first. See
+doc/decisions/20260729-rb5-config-single-source-of-truth.md.
+"""
+
 import os
 import paho.mqtt.client as mqtt
 import socket

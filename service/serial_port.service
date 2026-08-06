@@ -1,3 +1,5 @@
+# DEPRECATED (2026-07-30): not deployed -- deploy.sh:47-52 is commented out and
+# serial_port_server.py is superseded by the fmu-core rb5 binary. Kept for reference.
 [Unit]
 Description=serial port service
 After=4g_online.service

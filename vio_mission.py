@@ -18,13 +18,13 @@ from numpy import base_repr
 import subprocess
 import ast
 import json
-import configparser
 import io
 import shutil
 from pathlib import Path
 from os import walk
 import yaml
 import base64
+import ssl
 
 from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardFileLoader,MapConfigLoader,GetTagMissionLoaderStatus
 from vio_lib.system_info import GetDiskFreeSpaceInfo
@@ -44,11 +44,6 @@ port_value = data['fc_info']['port']
 packet = avilink.AviLinkPacket()
 avi = avilink.Monitor()
 
-
-config = configparser.ConfigParser()
-config.read('/home/avilon/fmc_rpi_scripts/config.ini')
-
-certificates_path =  config['server']['certificates']
 
 def run_command(cmd):
 	proc = subprocess.Popen(cmd,
@@ -578,23 +573,68 @@ def on_subscribe(client, userdata, mid, granted_qos):
 mqtt_username = 'avicon'+data['fc_info']['displayserial36']
 pw = data['fc_info']['coreserial36']
 
-server = data['mqtt']['host']
-port = data['mqtt']['port']
-print(server,port,mqtt_username,pw)
+SYSTEM_CA = "/usr/lib/ssl/certs/ca-certificates.crt"
+
+def set_tls(mq_client, broker_cfg):
+	# Trust is declared per broker in config.yaml, never inferred from the host
+	# being an IP or a name: a local server may be reached by IP or mDNS and
+	# still ship its own CA. Mirrors fmu-core/cmd/rb5/tls.go NewTLSConfig().
+	host = broker_cfg.get('host')
+	if broker_cfg.get('self_sign_certificate'):
+		ca_path = broker_cfg.get('self_sign_certificate_path')
+		if ca_path and os.path.isfile(ca_path):
+			mq_client.tls_set(ca_path)
+			print('[tls %s] self-signed cert loaded from %s' % (host, ca_path))
+		else:
+			# fmu-core falls back to an empty CA pool here and connects anyway
+			# because it sets InsecureSkipVerify; CERT_NONE is the paho equivalent.
+			mq_client.tls_set(cert_reqs=ssl.CERT_NONE)
+			print('[tls %s] no usable CA at %r, verification disabled' % (host, ca_path))
+		mq_client.tls_insecure_set(True)
+	else:
+		mq_client.tls_set(SYSTEM_CA)
+		print('[tls %s] public CAs (system trust store)' % host)
+
+server1 = data['mqtt']['host']
+port1 = data['mqtt']['port']
+print(server1,port1,mqtt_username,pw)
 # start mqtt service
 client = mqtt.Client(mqtt_username+"vio_mission_upload")
 client.username_pw_set(username=mqtt_username,password=pw)
-client.tls_set(config['server']['certificates'])
-client.tls_insecure_set(True)
+set_tls(client, data['mqtt'])
 
 client.on_message = on_message        #attach function to callback
 client.on_connect = on_connect
 client.on_subscribe = on_subscribe
 print("Connecting to avilon_server")
-client.connect(server, int(port), keepalive=10)
+client.connect(server1, int(port1), keepalive=10)
 
 # client.loop_forever()
 client.loop_start()
+
+mqtt_clients = [client]
+
+# second mqtt service: broker from config.yaml mqtt2, skipped when absent, disabled or same as server1
+client2 = None
+mqtt2_config = data.get('mqtt2') or {}
+server2 = mqtt2_config.get('host')
+port2 = mqtt2_config.get('port', port1)
+if server2 and server2 != server1 and mqtt2_config.get('enable', True):
+	client2 = mqtt.Client(mqtt_username+"vio_mission_upload_2")
+	client2.username_pw_set(username=mqtt_username,password=pw)
+	set_tls(client2, mqtt2_config)
+
+	client2.on_message = on_message
+	client2.on_connect = on_connect
+	client2.on_subscribe = on_subscribe
+	try:
+		print(server2,port2,mqtt_username,pw)
+		client2.connect(server2, int(port2), keepalive=10)
+		client2.loop_start()
+		mqtt_clients.append(client2)
+	except Exception as e:
+		print('mqtt2 broker connection failed: ', e)
+		client2 = None
 
 
 system_info_topic = "Security/%s/mqtt_server/avilink/fmu_cmd/system_info" % mqtt_username
@@ -613,7 +653,8 @@ while True:
 		system_info_json_data = GetDiskFreeSpaceInfo("/")
 		print("system_info:",system_info_json_data)
 		system_info_payload = json.dumps(system_info_json_data)
-		client.publish(topic = system_info_topic, payload = system_info_payload , qos = 0, retain = False)	
+		for mq_client in mqtt_clients:
+			mq_client.publish(topic = system_info_topic, payload = system_info_payload , qos = 0, retain = False)
 		timer_1hz = time.time()
   
 		wms_status = GetWmsUploadStatus("/home/avilon/warehouse_management_backend/status.json")
@@ -621,7 +662,8 @@ while True:
 			wms_status_data = {"wms_upload_status": wms_status}
 			print("pub upload status:", wms_status_data)
 			wms_status_payload = json.dumps(wms_status_data)
-			client.publish(topic = wms_status_topic, payload = wms_status_payload , qos = 0, retain = False)
+			for mq_client in mqtt_clients:
+				mq_client.publish(topic = wms_status_topic, payload = wms_status_payload , qos = 0, retain = False)
 	
 	if time_now-timer_5hz > 0.2:
 		mission_loader_status = GetTagMissionLoaderStatus("/tmp/tag_mission_loader_status.json")
@@ -631,7 +673,8 @@ while True:
 				status_data = {"mission_loader_status": mission_loader_status}
 				print("mission_loader_status:", status_data)
 				status_payload = json.dumps(status_data)
-				client.publish(topic = misison_from_tag_status_topic, payload = status_payload , qos = 0, retain = False)
+				for mq_client in mqtt_clients:
+					mq_client.publish(topic = misison_from_tag_status_topic, payload = status_payload , qos = 0, retain = False)
    
 		timer_5hz = time.time()
   

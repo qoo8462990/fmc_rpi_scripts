@@ -1,3 +1,5 @@
+# DEPRECATED (2026-07-30): not deployed -- deploy.sh:18-23 is commented out and
+# shell/run_concurrent.sh:9 stops this unit at boot. Kept for reference.
 [Unit]
 Description=fmu control service
 After=4g_online.service

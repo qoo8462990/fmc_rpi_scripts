@@ -1,3 +1,20 @@
+"""DEPRECATED (2026-07-30) -- superseded by the fmu-core rb5 binary. Not deployed.
+
+`serial_port.service` is commented out of `service/deploy.sh:47-52`, and this
+script's invocation is commented out at `shell/run_concurrent.sh:12`.
+
+It also wrote IMEI/CIMI/cellular to config.ini (:284-293, :598-603). fmu-core owns
+those now: it probes the modem at `main.go:517-561` and persists the values via the
+packet-28 `SaveOptions` path. Imports `wwan`, which is deprecated too.
+
+Reads `[server]` from config.ini, which config_templates/conf_template.ini no
+longer ships -- brokers, TLS trust and the media host now live in fmu-core's
+config.yaml. On a freshly provisioned unit those reads raise KeyError; a device
+provisioned before that change keeps its [server] section, so it still runs
+there. Do not revive this without porting it to config.yaml first. See
+doc/decisions/20260729-rb5-config-single-source-of-truth.md.
+"""
+
 import os
 import paho.mqtt.client as mqtt
 import socket

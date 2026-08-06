@@ -25,6 +25,61 @@ extract_value() {
     echo "$value"
 }
 
+# Dial with APN auto switch: user may have a SIM using "internet" or "internet.iot".
+# Try one APN, check internet through wwan0, switch to the other APN if it fails.
+last_apn_file=/var/tmp/4g_last_good_apn
+
+# NOTE: the ping on the device does not support -I (bind interface),
+# so use curl bound to wwan0. https to 8.8.8.8 avoids depending on DNS
+# (8.8.8.8 does not answer plain http on port 80).
+check_online() {
+    curl --interface wwan0 -m 5 -s -o /dev/null https://8.8.8.8 \
+    || curl --interface wwan0 -m 5 -s -o /dev/null http://www.gstatic.com/generate_204
+}
+
+dial_auto_apn() {
+    local apns=("internet.iot" "internet")
+
+    # try the APN that worked last time first
+    if [ -f "$last_apn_file" ] && [ "$(cat "$last_apn_file")" == "internet" ]; then
+        apns=("internet" "internet.iot")
+    fi
+
+    local idx=0
+    while true; do
+        local apn=${apns[$idx]}
+        echo "Dialing with APN: $apn"
+        /home/avilon/quectel-CM/quectel-CM -s "$apn" &
+        local cm_pid=$!
+
+        # wait up to ~30s for the connection to come up, then switch APN
+        local online=0
+        for i in $(seq 1 10); do
+            sleep 3
+            if ! kill -0 "$cm_pid" 2>/dev/null; then
+                echo "quectel-CM exited unexpectedly"
+                break
+            fi
+            if check_online; then
+                online=1
+                break
+            fi
+        done
+
+        if [ "$online" -eq 1 ]; then
+            echo "Internet is up with APN: $apn"
+            echo "$apn" > "$last_apn_file"
+            wait "$cm_pid"   # keep attached; if quectel-CM dies, redial
+            echo "quectel-CM exited, redialing..."
+        else
+            echo "No internet with APN: $apn, switching APN"
+            kill "$cm_pid" 2>/dev/null
+            wait "$cm_pid" 2>/dev/null
+            idx=$(( (idx + 1) % 2 ))
+        fi
+    done
+}
+
 # Extract the 'type' value from the 'internet' section
 type_value=$(extract_value "type" "$config_file")
 
@@ -57,7 +112,7 @@ if [ -n "$type_value" ]; then
                 echo Y > /sys/class/net/wwan0/qmi/raw_ip
             fi
             systemctl restart mqtt_avicon.service
-            /home/avilon/quectel-CM/quectel-CM -s internet.iot
+            dial_auto_apn
         fi
 
         echo 1bc7 1060 > /sys/bus/usb-serial/drivers/option1/new_id
@@ -76,7 +131,7 @@ if [ -n "$type_value" ]; then
                 echo Y > /sys/class/net/wwan0/qmi/raw_ip
             fi
             systemctl restart mqtt_avicon.service
-            /home/avilon/quectel-CM/quectel-CM -s internet.iot
+            dial_auto_apn
         fi
 
     else

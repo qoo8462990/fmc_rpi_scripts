@@ -1,3 +1,17 @@
+"""DEPRECATED (2026-07-30) -- not deployed.
+
+`fmu_control.service` is commented out of `service/deploy.sh:18-23`, and
+`shell/run_concurrent.sh:9` stops the unit explicitly at boot on any device where
+an older deploy left it enabled.
+
+Reads `[server]` from config.ini, which config_templates/conf_template.ini no
+longer ships -- brokers, TLS trust and the media host now live in fmu-core's
+config.yaml. On a freshly provisioned unit those reads raise KeyError; a device
+provisioned before that change keeps its [server] section, so it still runs
+there. Do not revive this without porting it to config.yaml first. See
+doc/decisions/20260729-rb5-config-single-source-of-truth.md.
+"""
+
 import paho.mqtt.client as mqtt
 import time
 import binascii
