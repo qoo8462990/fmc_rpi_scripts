@@ -12,6 +12,9 @@ avicon_next already decodes, and replies when the app asks.
 Same sub-path both ways, direction told by the segment swap -- the convention
 every vio_mission.py handler already follows (:125, :276, :320, :514).
 
+The client-side contract -- every field, the enumerations, worked examples and
+the three rules a client must follow -- is doc/sw-version-mqtt-spec.md.
+
 Reply on demand, not on a timer. The app asks and gets the reading as it
 stands; nothing is retained, so a powered-off drone cannot leave a stale
 verdict sitting on the broker looking current.
