@@ -7,7 +7,24 @@ const BIND_ADDR = '192.168.225.1';
 const LOG_PATH = '/data/misc/avilon/nodejs_405uart/snr_log.csv';
 
 // CSV header: SAP-side schema. RB5 will prepend host_timestamp and append GPS fields.
-const CSV_HEADER = 'timestamp,conn_type,mac,rssi,snr,txrate,channel';
+const CSV_HEADER = 'timestamp,conn_type,mac,rssi,snr,txrate,channel,chanbw';
+
+// Qualcomm-specific narrow-band mode reported by `cfg80211tool ath0 get_chanbw`.
+// Output line looks like: "ath0    get_chanbw:2"
+//   0 → 20 MHz   1 → 10 MHz   2 → 5 MHz
+const CHANBW_MAP = { '0': '20', '1': '10', '2': '5' };
+let cachedChanbw = '';
+
+function pollChanbw() {
+  const child = spawn('cfg80211tool', ['ath0', 'get_chanbw']);
+  let out = '';
+  child.stdout.on('data', (d) => { out += d.toString(); });
+  child.on('error', () => {});
+  child.on('close', () => {
+    const m = out.match(/get_chanbw\s*[:=]\s*(\d+)/);
+    if (m) cachedChanbw = CHANBW_MAP[m[1]] ?? m[1];
+  });
+}
 
 // conn_type values:
 //   0 = AP not up        (ath0 interface missing)
@@ -68,11 +85,12 @@ function emit(line) {
 
 function collectStats() {
   const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
+  const bw = cachedChanbw;
 
   // AP state = does ath0 exist as a netdev?
   fs.access('/sys/class/net/ath0', (err) => {
     if (err) {
-      emit(`${timestamp},0,,,,,`);
+      emit(`${timestamp},0,,,,,,${bw}`);
       return;
     }
     const child = spawn('sh', ['-c', AWK]);
@@ -83,15 +101,17 @@ function collectStats() {
     child.on('close', () => {
       const payload = out.trim();
       if (!payload) {
-        emit(`${timestamp},1,,,,,`);
+        emit(`${timestamp},1,,,,,,${bw}`);
         return;
       }
-      // One row per associated station. Row = "mac,rssi,snr,txrate"
+      // One row per associated station. Row = "mac,rssi,snr,txrate,channel"
       payload.split('\n').forEach((row) => {
-        emit(`${timestamp},2,${row}`);
+        emit(`${timestamp},2,${row},${bw}`);
       });
     });
   });
 }
 
 setInterval(collectStats, 1000);
+setInterval(pollChanbw, 1000);
+pollChanbw();
