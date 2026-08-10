@@ -11,7 +11,8 @@ PORT = '/dev/FT_PORTD'
 BAUDRATE = 921600
 SDCARD_MOUNT = '/sdcard'
 SDCARD_DEVICE = '/dev/mmcblk0p1'  # fallback only; the live device is read from /proc/self/mounts
-SDCARD_FSTYPE = 'exfat'
+SDCARD_UNIT = 'sdcard.mount'      # the systemd unit that owns /sdcard; see service/sdcard.mount
+                                  # The filesystem type lives in that unit, not here.
 SAVE_FOLDER = os.path.join(SDCARD_MOUNT, 'PPK')
 MIN_FREE_MB = 100        # warn below this, and resume recording above it
 STOP_FREE_MB = 20        # pause recording below this
@@ -91,24 +92,49 @@ def _run(cmd):
 
 
 def try_recover_mount(state):
-    """Best-effort remount after a card removal. Rate limited; returns True if usable after."""
+    """Ask systemd to (re)mount the card. Rate limited; returns True if usable after.
+
+    /sdcard is owned by the sdcard.mount unit (service/sdcard.mount), so recovery
+    is a request to the owner rather than a mount of our own. Mounting directly
+    was wrong in two ways:
+
+      * it hardcoded `-t exfat`, while the fleet card is vfat -- the mount simply
+        failed, and because the umount -l above had already succeeded, /sdcard was
+        left UNMOUNTED with nothing to recover it (systemd does not re-run the
+        unit while the device stays present).
+      * a bare mount(8) is invisible to systemd, so the unit state and the real
+        mount table diverge and the device binding can no longer tear the mount
+        down on removal -- reintroducing the stale mount the unit exists to avoid.
+
+    `systemctl restart` handles the stale case on its own: sdcard.mount carries
+    LazyUnmount=yes, so the detach succeeds even while other processes still hold
+    the dead filesystem open. The filesystem type now lives in one place, the unit.
+
+    --no-block is required, not cosmetic. This service is BindsTo=sdcard.mount, so
+    stopping the mount stops US. Waiting for the job would mean waiting for our own
+    SIGTERM. Queued in PID 1 the job outlives this process: the mount stops, we are
+    stopped with it, the mount starts, and WantedBy=sdcard.mount starts us again on
+    a live card. Being restarted here is the intended outcome.
+
+    Note systemd cannot see a stale mount by itself -- the mount table still lists
+    it, so the unit stays active and nothing else will ever trigger recovery. That
+    is why this path exists at all.
+    """
     global _last_recover
     now = time.monotonic()
     if now - _last_recover < RECOVER_INTERVAL:
         return False
     _last_recover = now
 
+    if state == 'absent' and not os.path.exists(_last_device):
+        return False  # no card in the slot; nothing for systemd to mount
+
+    action = 'restart' if state == 'stale' else 'start'
     if state == 'stale':
-        # the filesystem is already dead, so a lazy detach is safe and does not
-        # block on other processes still holding the old mount open
-        log('WARNING', f"{SDCARD_MOUNT} is a stale mount (card removed), detaching")
-        _run(['umount', '-l', SDCARD_MOUNT])
-
-    if not os.path.exists(_last_device) or not os.path.isdir(SDCARD_MOUNT):
-        return False
-
-    log('INFO', f"Mounting {_last_device} at {SDCARD_MOUNT}")
-    _run(['mount', '-t', SDCARD_FSTYPE, _last_device, SDCARD_MOUNT])
+        log('WARNING', f"{SDCARD_MOUNT} is a stale mount (card removed), asking systemd to reset it")
+    else:
+        log('INFO', f"Asking systemd to start {SDCARD_UNIT}")
+    _run(['systemctl', '--no-block', action, SDCARD_UNIT])
     return sdcard_state() == 'ok'
 
 
