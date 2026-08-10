@@ -26,23 +26,100 @@ import subprocess
 _sd_buffer = deque(maxlen=1000)  # tune size for your RAM
 # export PYTHONIOENCODING=utf-8
 uav_info = json.loads(adat_json.adat_uav_info)
-#save drone_api to sdcard
-def mount_sdcard(device="/dev/mmcblk0p1", mount_point="/sdcard", fs_type="exfat"):
-    # Ensure the mount point exists (but don’t recreate if the card is removed mid-run)
-    if not os.path.isdir(mount_point):
-        os.makedirs(mount_point, exist_ok=True)
+
+# --------------------------------------------------------------------- sdcard
+# /sdcard is owned by the sdcard.mount systemd unit (service/sdcard.mount).
+# This process must never mount it directly: a bare mount(8) creates a mount
+# systemd does not know about, so the unit state and the real mount table
+# diverge and the device-unit binding can no longer tear the mount down on
+# removal -- which is the stale-mount bug sdcard.mount exists to prevent.
+# Recovery is therefore a request to the owner, not a mount of our own.
+SDCARD_MOUNT = "/sdcard"
+SDCARD_DEVICE = "/dev/mmcblk0p1"
+SDCARD_UNIT = "sdcard.mount"
+SD_RECOVER_INTERVAL = 30   # seconds between recovery requests
+
+_sd_last_recover = 0.0
+
+
+def _unescape(field):
+    """Decode the octal escapes the kernel writes into /proc/self/mounts."""
+    for code, char in (('\\040', ' '), ('\\011', '\t'), ('\\012', '\n'), ('\\134', '\\')):
+        field = field.replace(code, char)
+    return field
+
+
+def _mount_entry(path):
+    """Return (device, fstype) for the filesystem mounted exactly at path, or None."""
+    entry = None
     try:
-        subprocess.check_call([
-            "mount", device, mount_point
-        ])
-        print(f":white_check_mark: Mounted {device} at {mount_point}")
+        with open("/proc/self/mounts") as f:
+            for line in f:
+                parts = line.split()
+                # compare the mount point field only; a prefix or substring match
+                # also hits the device column and points such as /sdcard_backup
+                if len(parts) >= 3 and _unescape(parts[1]) == path:
+                    entry = (_unescape(parts[0]), parts[2])  # last match wins if stacked
+    except OSError:
+        return None
+    return entry
+
+
+def sdcard_state(path=SDCARD_MOUNT):
+    """'ok'     - mounted and responding
+    'stale'  - still in the mount table but the card is gone. The kernel does not
+               unmount on a hot removal, so os.path.ismount() keeps returning True
+               while every write fails EIO -- that check cannot be trusted here.
+    'absent' - not mounted
+    """
+    entry = _mount_entry(path)
+    if entry is None:
+        return 'absent'
+    device = entry[0]
+    if device.startswith('/dev/') and not os.path.exists(device):
+        return 'stale'
+    try:
+        os.statvfs(path)
+    except OSError:
+        return 'stale'
+    return 'ok'
+
+
+def request_sdcard_mount(state=None):
+    """Ask systemd to (re)mount the card. Rate limited; returns True if usable after.
+
+    `systemctl restart` on a stale mount is safe because sdcard.mount carries
+    LazyUnmount=yes, so the detach succeeds even while other processes still hold
+    the dead filesystem open.
+    """
+    global _sd_last_recover
+    if state is None:
+        state = sdcard_state()
+    if state == 'ok':
         return True
-    except subprocess.CalledProcessError as e:
-        print(f":x: Mount failed: {e}")
+
+    now = time.time()
+    if now - _sd_last_recover < SD_RECOVER_INTERVAL:
         return False
-def is_sdcard_mounted(path="/sdcard"):
-    """Check if the SD card path is mounted"""
-    return os.path.ismount(path)
+    _sd_last_recover = now
+
+    if state == 'absent' and not os.path.exists(SDCARD_DEVICE):
+        return False  # no card in the slot; nothing for systemd to mount
+
+    action = "restart" if state == 'stale' else "start"
+    try:
+        subprocess.check_call(["systemctl", action, SDCARD_UNIT],
+                              stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
+        print(f"Asked systemd to {action} {SDCARD_UNIT}")
+    except (subprocess.CalledProcessError, OSError) as e:
+        print(f"Could not {action} {SDCARD_UNIT}: {e}")
+        return False
+    return sdcard_state() == 'ok'
+
+
+def is_sdcard_mounted(path=SDCARD_MOUNT):
+    """True only if the card is mounted AND responding (a stale mount is not)."""
+    return sdcard_state(path) == 'ok'
 def safe_write_to_file(data, filepath):
     try:
         # Check if SD card is mounted
@@ -51,8 +128,12 @@ def safe_write_to_file(data, filepath):
         if not is_sdcard_mounted(mount_point):
             print(f"Error: {mount_point} is not mounted")
             return False
-        # Ensure directory exists
-        os.makedirs(os.path.dirname(filepath), exist_ok=True)
+        # Ensure directory exists. Never create the mount point itself: while the
+        # card is absent that writes onto the eMMC underneath it, where the files
+        # are hidden the moment the card arrives and silently consume rootfs.
+        parent = os.path.dirname(filepath)
+        if os.path.abspath(parent) != os.path.abspath(mount_point):
+            os.makedirs(parent, exist_ok=True)
         # Write directly to file (append JSON line)
         with open(filepath, 'a+') as f:
             json.dump(data, f)
@@ -66,42 +147,27 @@ def safe_write_to_file(data, filepath):
     except Exception as e:
         print(f"Unexpected error while writing: {str(e)}")
         return False
-def _is_path_on_a_mounted_fs(path="/sdcard"):
-    """Check /proc/self/mounts to confirm path is an active mount."""
-    try:
-        path = os.path.abspath(path)
-        # Find the deepest existing dir (in case /sdcard is gone)
-        probe = path
-        while not os.path.isdir(probe) and probe != "/":
-            probe = os.path.dirname(probe)
-        with open("/proc/self/mounts", "r") as f:
-            mounts = [line.split()[1] for line in f]
-        # Match by prefix on mountpoints, choose the longest match
-        best = ""
-        for m in mounts:
-            try:
-                if path.startswith(m.rstrip("/")) and len(m) > len(best):
-                    best = m
-            except Exception:
-                pass
-        return os.path.abspath(best) == os.path.abspath(path)
-    except Exception:
-        return False
-def _write_json_atomic(data, dest_path):
+def _is_path_on_a_mounted_fs(path=SDCARD_MOUNT):
+    """True if path is itself an active, responding mount point.
+
+    The old prefix match accepted an unrelated mount whose point was a prefix of
+    path, and accepted a stale mount whose card had already been pulled.
     """
-    Atomic write: write to <dest>.tmp on the same filesystem, fsync, then replace.
-    Assumes dest_path's parent directory exists and is on the mounted sdcard.
+    return sdcard_state(os.path.abspath(path)) == 'ok'
+def _append_json_line(data, dest_path):
     """
-    d = os.path.dirname(dest_path)
-    base = os.path.basename(dest_path)
-    tmp_path = os.path.join(d, "." + base + ".tmp")
-    # Open with O_DSYNC-like behavior via flush+fsync
-    with open(tmp_path, "w") as f:
+    Append one JSON object as a line, then fsync so it survives a card removal.
+
+    This used to write a temp file and os.replace() it over dest_path, which
+    TRUNCATED the log to a single line on every call -- the opposite of the
+    append the callers expect. Line-at-a-time append is the correct primitive
+    for a rolling log; a rename only makes sense for whole-file state.
+    """
+    with open(dest_path, "a") as f:
         json.dump(data, f)
         f.write("\n")
         f.flush()
         os.fsync(f.fileno())
-    os.replace(tmp_path, dest_path)  # atomic on same filesystem
 def safe_write_to_sdcard_line_json(data, filepath="/sdcard/drone_api.json"):
     """
     If /sdcard is mounted, ensure subdir exists and append atomically.
@@ -115,10 +181,7 @@ def safe_write_to_sdcard_line_json(data, filepath="/sdcard/drone_api.json"):
             parent = os.path.dirname(filepath)
             if os.path.abspath(parent) != os.path.abspath(sd_root):
                 os.makedirs(parent, exist_ok=True)
-            # Use append-by-rename: read old (optional), or just append via atomic append file
-            # Here we just append a line atomically by creating a new line file and concatenating logically:
-            # simpler: maintain a rolling log file by atomic append (safe enough if replace entire file)
-            _write_json_atomic(data, filepath)  # one JSON per line (we add newline)
+            _append_json_line(data, filepath)  # one JSON object per line
             return True
         except OSError as e:
             # If I/O error (card yanked mid-write), fall back to buffer
@@ -142,7 +205,7 @@ def flush_sd_buffer():
             parent = os.path.dirname(fp)
             if os.path.abspath(parent) != os.path.abspath(sd_root):
                 os.makedirs(parent, exist_ok=True)
-            _write_json_atomic(data, fp)
+            _append_json_line(data, fp)
             flushed += 1
         except Exception as e:
             # Keep it for next time
@@ -583,18 +646,21 @@ with serial.Serial(ser_port, 921600) as ser:
                         # Publish to MQTT
                         ret = client_mq_orin.publish(topic="uav/info", payload=_payload_send, qos=0, retain=False)
                         
-                        # Save to file with error handling
+                        # Save to file with error handling.
+                        # os.path.ismount() was the check here, and it lies after a
+                        # hot removal -- the kernel leaves the mount in place, so it
+                        # returned True while every write failed EIO. sdcard_state()
+                        # distinguishes a stale mount from a live one.
                         filepath = "/sdcard/drone_api.json"
-                        if not os.path.ismount("/sdcard"):
-                            mounted = mount_sdcard("/dev/mmcblk0p1", "/sdcard", "exfat")  # adjust fs_type if needed
-                            if not mounted:
-                                print("⚠️ SD card not available, skipping write")
-                            # else:
-                                # safe_write_to_file(uav_info, filepath)
+                        _sd_state = sdcard_state()
+                        if _sd_state == 'ok':
+                            if not safe_write_to_file(uav_info, filepath):
+                                # the card can drop between the check and the write
+                                request_sdcard_mount()
                         else:
-                            _chk = safe_write_to_file(uav_info, filepath)
-                            if not _chk:
-                                print("Try to mount sdcard")
-                                mount_sdcard("/dev/mmcblk0p1", "/sdcard", "exfat")
+                            # Rate limited internally, so this is cheap to call from
+                            # the telemetry loop; it no-ops when there is no card.
+                            if not request_sdcard_mount(_sd_state):
+                                print(f"SD card not available ({_sd_state}), skipping write")
 
 
