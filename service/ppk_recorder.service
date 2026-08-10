@@ -1,6 +1,12 @@
 [Unit]
 Description=PPK recorder service
-After=multi-user.target
+After=multi-user.target sdcard.mount
+# BindsTo makes systemd close this process's file descriptors FOR it: when
+# sdcard.mount goes inactive the service is stopped unconditionally, so the card
+# is not held busy by a process that has not noticed it left. WantedBy=sdcard.mount
+# (below) starts it again when the card comes back. This is the system-level
+# answer to "the process does not handle the sdcard event" -- no source change.
+BindsTo=sdcard.mount
 
 [Service]
 User=root
@@ -10,6 +16,14 @@ ExecStart=/home/avilon/fmc_rpi_scripts/.pyenv/bin/python /home/avilon/fmc_rpi_sc
 Restart=always
 RestartForceExitStatus=0
 SuccessExitStatus=0 15
+# Give the recorder a chance to flush and close on stop instead of being killed
+# mid-write. SIGTERM is the default signal; ppk_recorder.py does not install a
+# handler yet, so today this only bounds how long systemd waits.
+KillSignal=SIGTERM
+TimeoutStopSec=5
 
 [Install]
-WantedBy=multi-user.target
+# Was WantedBy=multi-user.target. The recorder writes only to /sdcard/PPK, so
+# there is nothing for it to do without the card -- and running it cardless is
+# what produced the 0-byte files and the Restart=always cycling.
+WantedBy=sdcard.mount

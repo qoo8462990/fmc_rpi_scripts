@@ -1,0 +1,16 @@
+# SD card mounting is owned by sdcard.mount (a STATIC systemd unit), not by a
+# udev RUN+= shell-out. This file is deliberately inert.
+#
+# Why the RUN+= approach was removed:
+#   * systemd-mount creates a TRANSIENT unit by name. After an EBUSY unmount the
+#     unit keeps its name, so the next insert's systemd-mount fails -- and udev
+#     does not route RUN+= stderr to the journal, so it fails SILENTLY. That is
+#     the double toggle.
+#   * A static unit's name is permanently owned by its file, so the collision
+#     cannot occur. Hotplug is handled by BindsTo=/WantedBy=dev-mmcblk0p1.device.
+#   * Failures land in the journal, where they can be seen.
+#
+# Kept as an empty file rather than deleted so that the deploy is idempotent and
+# a stale copy of the old rule cannot come back from an image or a partial sync.
+#
+# See: fmc_rpi_scripts/doc/sdcard-mount.md
