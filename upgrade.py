@@ -306,13 +306,11 @@ mqtt_client1.on_connect = on_connect
 mqtt_client1.on_disconnect = on_disconnect
 mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.on_unsubscribe = on_unsubscribe
-try:
-    print(server1,port1,mqtt_username,pw)
-    mqtt_client1.connect(server1, int(port1)) #connect to broker
-except:
-    time.sleep(10)
-    exit()
-    print('connection failed')
+# connect in background with auto-retry, so an unreachable broker
+# does not block or kill the other one
+print(server1,port1,mqtt_username,pw)
+mqtt_client1.reconnect_delay_set(min_delay=1, max_delay=30)
+mqtt_client1.connect_async(server1, int(port1))
 
 mqtt_client1.server_alive = True
 mqtt_client1.server_latency = 0 
@@ -351,7 +349,8 @@ if server2 and server2 != server1 and mqtt2_config.get('enable', True):
     mqtt_client2.rx_buffer = bytearray()
     try:
         print(server2,port2,mqtt_username,pw)
-        mqtt_client2.connect(server2, int(port2)) #connect to second broker
+        mqtt_client2.reconnect_delay_set(min_delay=1, max_delay=30)
+        mqtt_client2.connect_async(server2, int(port2)) #connect to second broker
         mqtt_clients.append(mqtt_client2)
         mqtt_client2.loop_start()
     except Exception as e:

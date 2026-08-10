@@ -607,7 +607,10 @@ client.on_message = on_message        #attach function to callback
 client.on_connect = on_connect
 client.on_subscribe = on_subscribe
 print("Connecting to avilon_server")
-client.connect(server1, int(port1), keepalive=10)
+# connect in background with auto-retry, so an unreachable broker
+# does not block or kill the other one
+client.reconnect_delay_set(min_delay=1, max_delay=30)
+client.connect_async(server1, int(port1), keepalive=10)
 
 # client.loop_forever()
 client.loop_start()
@@ -629,7 +632,8 @@ if server2 and server2 != server1 and mqtt2_config.get('enable', True):
 	client2.on_subscribe = on_subscribe
 	try:
 		print(server2,port2,mqtt_username,pw)
-		client2.connect(server2, int(port2), keepalive=10)
+		client2.reconnect_delay_set(min_delay=1, max_delay=30)
+		client2.connect_async(server2, int(port2), keepalive=10)
 		client2.loop_start()
 		mqtt_clients.append(client2)
 	except Exception as e:

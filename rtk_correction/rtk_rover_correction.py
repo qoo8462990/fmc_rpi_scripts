@@ -104,17 +104,22 @@ def set_tls(mq_client, broker_cfg):
         mq_client.tls_set(SYSTEM_CA)
         print('[tls %s] public CAs (system trust store)' % host)
 
+def on_connect(client, userdata, flags, rc):
+    # subscribe on every (re)connect, an inline subscribe is lost while offline
+    client.subscribe("Security/system_info/time/#")
+    client.subscribe('rtk/'+ rtk_station +'/mqtt_server/correction/#')
+
 mqtt_client1 = mqtt.Client(mqtt_username+'_rtk_correction')
 mqtt_client1.username_pw_set(username=mqtt_username,password=pw)
 set_tls(mqtt_client1, data['mqtt'])
 
 mqtt_client1.on_subscribe = on_subscribe
 mqtt_client1.on_message = on_message
-mqtt_client1.connect(server1, int(port1),keepalive=20)
-
-
-mqtt_client1.subscribe("Security/system_info/time/#")
-mqtt_client1.subscribe('rtk/'+ rtk_station +'/mqtt_server/correction/#')
+mqtt_client1.on_connect = on_connect
+# connect in background with auto-retry, so an unreachable broker
+# does not block or kill the other one
+mqtt_client1.reconnect_delay_set(min_delay=1, max_delay=30)
+mqtt_client1.connect_async(server1, int(port1),keepalive=20)
 
 mqtt_client1.loop_start()
 mqtt_client1.server_alive = True
@@ -138,21 +143,17 @@ if server2 and server2 != server1 and mqtt2_config.get('enable', True):
 
     mqtt_client2.on_subscribe = on_subscribe
     mqtt_client2.on_message = on_message
+    mqtt_client2.on_connect = on_connect
 
     mqtt_client2.server_alive = True
     mqtt_client2.server_latency = 0
     mqtt_client2.tic = get_utc_time()
     mqtt_client2.toc = 0
     mqtt_client2.rx_buffer = bytearray()
-    try:
-        print(server2, port2, mqtt_username, rtk_station)
-        mqtt_client2.connect(server2, int(port2),keepalive=20)
-        mqtt_client2.subscribe("Security/system_info/time/#")
-        mqtt_client2.subscribe('rtk/'+ rtk_station +'/mqtt_server/correction/#')
-        mqtt_client2.loop_start()
-    except Exception as e:
-        print('mqtt2 broker connection failed: ', e)
-        mqtt_client2 = None
+    print(server2, port2, mqtt_username, rtk_station)
+    mqtt_client2.reconnect_delay_set(min_delay=1, max_delay=30)
+    mqtt_client2.connect_async(server2, int(port2),keepalive=20)
+    mqtt_client2.loop_start()
 
 print('Starting receiving rtk correction -> FMU')
 num_of_bytes = 0
