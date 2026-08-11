@@ -10,8 +10,13 @@ After=dev-mmcblk0p1.device
 [Mount]
 What=/dev/mmcblk0p1
 Where=/sdcard
-Type=vfat
-Options=rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=iso8859-1,shortname=mixed,errors=remount-ro
+# Cards in the field are vfat (as shipped, <=32G) OR exfat (SDXC >32G factory
+# format -- seen on 5JJUXLMWQS6). Type=auto picks from the superblock. The
+# options must be limited to ones both vfat and the exfat fuse helper accept:
+# vfat-specific ones (fmask, codepage, iocharset, errors=) make an exfat card
+# fail to mount.
+Type=auto
+Options=rw,relatime
 
 # THE FIX. On removal the holders (rb5, ppk_recorder.py) still have open fds --
 # they do not learn the card is gone until their next write returns EIO, which is
