@@ -1,0 +1,14 @@
+[Unit]
+Description=LR Wi-Fi link telemetry logger
+After=local-fs.target multi-user.target
+Wants=local-fs.target
+
+[Service]
+User=root
+Type=idle
+ExecStart=/home/avilon/fmc_rpi_scripts/lr_wifi_logger/lr-wifi-logger
+Restart=always
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target

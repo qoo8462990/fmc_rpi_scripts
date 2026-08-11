@@ -1,0 +1,102 @@
+#!/bin/bash
+# Deploy the SD card mount service.
+#
+# Replaces the udev RUN+= / systemd-mount transient-unit scheme with a static
+# sdcard.mount unit, and binds ppk_recorder.service to it so the recorder's file
+# descriptors are closed by systemd when the card leaves.
+#
+# Idempotent. Backs up whatever is currently installed to ~/sdcard-mount-backup/.
+# Run on the board:  sudo bash ./service/deploy_sdcard.sh
+# Roll back with:    sudo bash ./service/deploy_sdcard.sh --rollback
+
+set -u
+
+REPO=/home/avilon/fmc_rpi_scripts
+SRC="$REPO/service"
+UDEV_SRC="$REPO/udev"
+BACKUP=/home/avilon/sdcard-mount-backup
+
+say() { echo "[sdcard] $*"; }
+die() { echo "[sdcard] ERROR: $*" >&2; exit 1; }
+
+[ "$(id -u)" = "0" ] || die "run with sudo"
+
+# ---------------------------------------------------------------- rollback ----
+if [ "${1:-}" = "--rollback" ]; then
+  [ -d "$BACKUP" ] || die "no backup at $BACKUP -- nothing to roll back to"
+  say "rolling back from $BACKUP"
+  systemctl disable --now sdcard.mount 2>/dev/null
+  rm -f /lib/systemd/system/sdcard.mount
+  [ -f "$BACKUP/11-sd-mount.rules" ] \
+    && cp "$BACKUP/11-sd-mount.rules" /etc/udev/rules.d/11-sd-mount.rules \
+    || rm -f /etc/udev/rules.d/11-sd-mount.rules
+  [ -f "$BACKUP/ppk_recorder.service" ] \
+    && cp "$BACKUP/ppk_recorder.service" /lib/systemd/system/ppk_recorder.service
+  rm -f /etc/systemd/system/sdcard.mount.wants/ppk_recorder.service
+  systemctl daemon-reload
+  udevadm control --reload
+  systemctl enable ppk_recorder.service 2>/dev/null
+  say "rolled back. Reboot to return to a clean state."
+  exit 0
+fi
+
+# ------------------------------------------------------------------ checks ----
+[ -f "$SRC/sdcard.mount" ]         || die "missing $SRC/sdcard.mount -- is the repo synced?"
+[ -f "$SRC/ppk_recorder.service" ] || die "missing $SRC/ppk_recorder.service"
+[ -f "$UDEV_SRC/11-sd-mount.rules" ] || die "missing $UDEV_SRC/11-sd-mount.rules"
+
+# ------------------------------------------------------------------ backup ----
+mkdir -p "$BACKUP"
+for f in /etc/udev/rules.d/11-sd-mount.rules \
+         /lib/systemd/system/ppk_recorder.service \
+         /lib/systemd/system/sdcard.mount; do
+  if [ -f "$f" ] && [ ! -f "$BACKUP/$(basename "$f")" ]; then
+    cp -a "$f" "$BACKUP/" && say "backed up $f"
+  fi
+done
+chown -R avilon:avilon "$BACKUP" 2>/dev/null
+
+# ----------------------------------------------- clear any existing transient --
+# A transient sdcard.mount left over from the old scheme owns the name we want.
+if systemctl show sdcard.mount -p Transient 2>/dev/null | grep -q "Transient=yes"; then
+  say "a TRANSIENT sdcard.mount holds the name -- clearing it"
+  systemctl stop ppk_recorder.service 2>/dev/null
+  umount -l /sdcard 2>/dev/null
+  systemctl stop sdcard.mount sdcard.automount 2>/dev/null
+  systemctl reset-failed sdcard.mount sdcard.automount 2>/dev/null
+fi
+
+# ----------------------------------------------------------------- install ----
+say "installing sdcard.mount"
+install -m 644 -o root -g root "$SRC/sdcard.mount" /lib/systemd/system/sdcard.mount
+
+say "installing ppk_recorder.service (bound to sdcard.mount)"
+systemctl stop ppk_recorder.service 2>/dev/null
+systemctl disable ppk_recorder.service 2>/dev/null   # drop the old multi-user.target link
+install -m 644 -o root -g root "$SRC/ppk_recorder.service" /lib/systemd/system/ppk_recorder.service
+
+say "neutralising the udev mount rule"
+install -m 644 -o root -g root "$UDEV_SRC/11-sd-mount.rules" /etc/udev/rules.d/11-sd-mount.rules
+
+systemctl daemon-reload
+udevadm control --reload
+
+systemctl enable sdcard.mount        # -> dev-mmcblk0p1.device.wants/sdcard.mount
+systemctl enable ppk_recorder.service # -> sdcard.mount.wants/ppk_recorder.service
+
+# Start now if the card is already in.
+if [ -b /dev/mmcblk0p1 ]; then
+  say "card present -- starting sdcard.mount"
+  systemctl start sdcard.mount || die "sdcard.mount failed to start: journalctl -u sdcard.mount"
+fi
+
+# ------------------------------------------------------------------ verify ----
+echo
+say "--- verification ---"
+systemctl show sdcard.mount -p Transient -p FragmentPath -p LazyUnmount \
+                            -p ActiveState -p SubState -p Result
+echo "mounted: $(grep ' /sdcard ' /proc/mounts || echo 'NO')"
+echo "ppk:     $(systemctl is-active ppk_recorder.service)"
+echo
+say "EXPECT: Transient=no, FragmentPath=/lib/systemd/system/sdcard.mount, LazyUnmount=yes"
+say "Then test: pull the card, wait 5s, re-insert ONCE. It must mount on the first toggle."

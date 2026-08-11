@@ -1,0 +1,159 @@
+#!/bin/sh
+
+KVER=`uname -r`
+
+if [ -f /lib/modules/${KVER}/extra/qca_cnss2.ko ]; then
+	insmod /lib/modules/${KVER}/extra/qca_cnss2.ko
+	sleep 1
+fi
+
+insmod /lib/modules/${KVER}/extra/mem_manager.ko
+insmod /lib/modules/${KVER}/extra/qdf.ko
+insmod /lib/modules/${KVER}/extra/umac.ko
+insmod /lib/modules/${KVER}/extra/qca_spectral.ko
+
+insmod /lib/modules/${KVER}/extra/qca_ol.ko
+insmod /lib/modules/${KVER}/extra/wifi_3_0.ko
+
+if pgrep "dhcpcd" >/dev/null 2>&1 ; then
+    echo "kill dhcpcd"
+    if [ -f /usr/sbin/service ] ; then
+        service dhcpcd stop
+    fi
+fi
+if pgrep "dnsmasq" >/dev/null 2>&1 ; then
+    echo "kill dnsmasq"
+    if [ -f /usr/sbin/service ] ; then
+        service dnsmasq stop
+    else
+        killall dnsmasq
+    fi
+fi
+
+cfg80211tool wifi0 enable_ol_stats 1
+
+
+iw dev wifi0 interface add ath0 type __ap addr 00:11:22:33:44:55
+ifconfig ath0 192.168.1.1 netmask 255.255.255.0 up
+
+#"11AST" 	   - IEEE80211_MODE_TURBO_STATIC_A
+#"AUTO"  	   - IEEE80211_MODE_AUTO
+#"11A"   	   - IEEE80211_MODE_11A
+#"11B"   	   - IEEE80211_MODE_11B
+#"11G"   	   - IEEE80211_MODE_11G
+#"FH"    	   - IEEE80211_MODE_FH
+#"TA"      	   - IEEE80211_MODE_TURBO_A
+#"TG"      	   - IEEE80211_MODE_TURBO_G
+#"11NAHT20"        - IEEE80211_MODE_11NA_HT20
+#"11NGHT20"        - IEEE80211_MODE_11NG_HT20
+#"11NAHT40PLUS"    - IEEE80211_MODE_11NA_HT40PLUS
+#"11NAHT40MINUS"   - IEEE80211_MODE_11NA_HT40MINUS
+#"11NGHT40PLUS"    - IEEE80211_MODE_11NG_HT40PLUS
+#"11NGHT40MINUS"   - IEEE80211_MODE_11NG_HT40MINUS
+#"11NGHT40"        - IEEE80211_MODE_11NG_HT40
+#"11NAHT40"        - IEEE80211_MODE_11NA_HT40
+#"11ACVHT20"       - IEEE80211_MODE_11AC_VHT20
+#"11ACVHT40PLUS"   - IEEE80211_MODE_11AC_VHT40PLUS
+#"11ACVHT40MINUS"  - IEEE80211_MODE_11AC_VHT40MINUS
+#"11ACVHT40"       - IEEE80211_MODE_11AC_VHT40
+#"11ACVHT80"       - IEEE80211_MODE_11AC_VHT80
+#"11ACVHT160"      - IEEE80211_MODE_11AC_VHT160
+#"11ACVHT80_80"    - IEEE80211_MODE_11AC_VHT80_80
+#"11AHE20"         - IEEE80211_MODE_11AXA_HE20
+#"11GHE20"         - IEEE80211_MODE_11AXG_HE20
+#"11AHE40PLUS"     - IEEE80211_MODE_11AXA_HE40PLUS
+#"11AHE40MINUS"    - IEEE80211_MODE_11AXA_HE40MINUS
+#"11GHE40PLUS"     - IEEE80211_MODE_11AXG_HE40PLUS
+#"11GHE40MINUS"    - IEEE80211_MODE_11AXG_HE40MINUS
+#"11AHE40"         - IEEE80211_MODE_11AXA_HE40
+#"11GHE40"         - IEEE80211_MODE_11AXG_HE40
+#"11AHE80"         - IEEE80211_MODE_11AXA_HE80
+#"11AHE160"        - IEEE80211_MODE_11AXA_HE160
+#"11AHE80_80"      - IEEE80211_MODE_11AXA_HE80_80
+iwpriv ath0 mode 11AHE20
+
+#Enable Half/Quarter rate channel
+#1 - Half rate channel
+#2 - Quarter rate channel
+#cfg80211tool ath0 chanbw 1
+
+hostapd_w -B /etc/wlan/hostapd.conf
+
+# OFDMA ACK delay
+cfg80211tool wifi0 acktimeout 255 255
+
+#dnsmasq -i ath0 --dhcp-range=192.168.1.10,192.168.1.100,12h --dhcp-leasefile=/data/dnsmasq.leases &
+
+#Enable spectral background scan
+#iwpriv wifi0 sbs_bkscanen 1
+
+#Enable DCS to detect interference
+#BIT(0) - DCS_CWIM
+#BIT(1) - DCS_WLANIM
+#BIT(2) - DCS_AWGNIM
+#iwpriv wifi0 dcs_enable 3
+#iwpriv wifi0 set_dcs_debug 2
+
+CE0_INT=`cat /proc/interrupts |grep pci0_wlan_ce_0 |cut -d: -f 1`
+CE1_INT=`cat /proc/interrupts |grep pci0_wlan_ce_1 |cut -d: -f 1`
+CE2_INT=`cat /proc/interrupts |grep pci0_wlan_ce_2 |cut -d: -f 1`
+CE3_INT=`cat /proc/interrupts |grep pci0_wlan_ce_3 |cut -d: -f 1`
+DP0_INT=`cat /proc/interrupts |grep pci0_wlan_grp_dp_0 |cut -d: -f 1`
+DP1_INT=`cat /proc/interrupts |grep pci0_wlan_grp_dp_1 |cut -d: -f 1`
+DP2_INT=`cat /proc/interrupts |grep pci0_wlan_grp_dp_2 |cut -d: -f 1`
+DP3_INT=`cat /proc/interrupts |grep pci0_wlan_grp_dp_3 |cut -d: -f 1`
+DP4_INT=`cat /proc/interrupts |grep pci0_wlan_grp_dp_4 |cut -d: -f 1`
+DP5_INT=`cat /proc/interrupts |grep pci0_wlan_grp_dp_5 |cut -d: -f 1`
+DP6_INT=`cat /proc/interrupts |grep pci0_wlan_grp_dp_6 |cut -d: -f 1`
+DP7_INT=`cat /proc/interrupts |grep pci0_wlan_grp_dp_7 |cut -d: -f 1`
+
+CPU_NUM8=`cat /proc/interrupts |grep CPU7`
+if [ -n "$CPU_NUM8" ]; then
+	echo 2 > /proc/irq/${CE0_INT}/smp_affinity
+	echo 4 > /proc/irq/${CE1_INT}/smp_affinity
+	echo 8 > /proc/irq/${CE2_INT}/smp_affinity
+	echo 10 > /proc/irq/${CE3_INT}/smp_affinity
+	echo 20 > /proc/irq/${DP0_INT}/smp_affinity
+	echo 40 > /proc/irq/${DP1_INT}/smp_affinity
+	echo 80 > /proc/irq/${DP2_INT}/smp_affinity
+	echo 40 > /proc/irq/${DP3_INT}/smp_affinity
+	echo 80 > /proc/irq/${DP4_INT}/smp_affinity
+	echo 2 > /proc/irq/${DP5_INT}/smp_affinity
+	echo 4 > /proc/irq/${DP6_INT}/smp_affinity
+	echo 8 > /proc/irq/${DP7_INT}/smp_affinity
+else
+	echo 2 > /proc/irq/${CE0_INT}/smp_affinity
+	echo 4 > /proc/irq/${CE1_INT}/smp_affinity
+	echo 8 > /proc/irq/${CE2_INT}/smp_affinity
+	echo 1 > /proc/irq/${CE3_INT}/smp_affinity
+	echo 2 > /proc/irq/${DP0_INT}/smp_affinity
+	echo 4 > /proc/irq/${DP1_INT}/smp_affinity
+	echo 8 > /proc/irq/${DP2_INT}/smp_affinity
+	echo 4 > /proc/irq/${DP3_INT}/smp_affinity
+	echo 8 > /proc/irq/${DP4_INT}/smp_affinity
+	echo 2 > /proc/irq/${DP5_INT}/smp_affinity
+	echo 4 > /proc/irq/${DP6_INT}/smp_affinity
+	echo 8 > /proc/irq/${DP7_INT}/smp_affinity
+fi
+
+#Enable WLAN firmware crash collection
+for dir in $(ls /sys/bus/msm_subsys/devices/)
+do
+	name=`cat /sys/bus/msm_subsys/devices/$dir/name`
+	if [ "$name" == "QCN9000_PCI0" ];then
+		echo related > /sys/bus/msm_subsys/devices/$dir/restart_level
+		iwpriv wifi0 set_fw_recovery 2
+	fi
+done
+
+/etc/wlan/parse_config_json.sh sap2
+
+#/vendor/cri/wifi/sh/apply-p2p-rules.sh&
+/data/misc/avilon/avilon-setup-route.sh &
+/data/misc/avilon/SAP/setup_wifi.sh &
+/data/misc/avilon/nodejs_405uart/node /data/misc/avilon/nodejs_405uart/udp_serial_server_dual.js &
+/data/misc/avilon/nodejs_405uart/node /data/misc/avilon/nodejs_405uart/rssi_broadcast.js &
+/data/misc/avilon/nodejs_405uart/node /data/misc/avilon/nodejs_405uart/snr_broadcast.js &
+
+# record kernel log to /data/dmesg_logs with per-boot index (see lr405-sap-deploy)
+/data/dmesg_logger/record_dmesg.sh &

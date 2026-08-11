@@ -567,23 +567,48 @@ print("RSSI display source (internet.type) <- %s" % args.interface)
 with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
     config.write(configfile)
 
+def trailing_comment(value_text):
+    """The `# ...` at the end of a value line, when it really is a comment.
+
+    A rewritten line keeps whatever was documented on it. Skipped when the #
+    sits inside a quoted value, which is what the quote parity check is for --
+    crude, but the alternative is a yaml parser, and a parser is what this
+    function exists to avoid.
+    """
+    marker = value_text.find('#')
+    if marker <= 0 or not value_text[marker - 1].isspace():
+        return ''
+    before = value_text[:marker]
+    if before.count('"') % 2 or before.count("'") % 2:
+        return ''
+    return '  ' + value_text[marker:].strip()
+
+
 def patch_yaml_section(path, section, updates):
     """Rewrite scalar keys inside one top-level yaml section, matching by key.
 
-    The camera configs are edited in place rather than yaml.dump'd so their
-    comments and unmanaged keys (record, roomSize, the forward* settings)
-    survive. Fixed line numbers used to do this job, but the janus block's
-    layout differs between files -- config_oak_down.yaml keeps the RTP
-    forwarder above the dual-host block, the others below it -- and a line
-    number aimed at one layout writes into the middle of the other. Matching
-    by key inside the section makes the layout irrelevant, which is also why
-    the whole section is not regenerated: it carries per-file values this
-    script does not own.
+    The camera configs are edited as text rather than loaded and dumped,
+    because their comments are content: the commented-out alternates
+    (# cameraSource: "V4L2", the thermal resolutions, the IMX577 frame sizes)
+    are how the next person switches a unit over. A yaml.dump round trip drops
+    every one of them -- 23 lines in config_oak_down.yaml alone -- along with
+    the quoting and the blank lines, which is what made a freshly provisioned
+    unit's config unrecognisable next to the checkout it came from.
+    ruamel.yaml would round-trip comments and all, but it is not installed on
+    the units.
+
+    Fixed line numbers used to do this job, and the janus block's layout
+    differs between files -- config_oak_down.yaml keeps the RTP forwarder
+    above the dual-host block, the others below it -- so a line number aimed
+    at one layout writes into the middle of the other. The key is the anchor
+    instead, which makes the layout irrelevant. Nothing this function is not
+    given a key for is touched, byte for byte.
 
     Keys found in the section are rewritten in place, every occurrence, so a
     duplicated key cannot keep a stale value (yaml readers take the last one).
-    Keys not found are appended at the section's end -- a config predating
-    the dual-janus block still comes out valid.
+    A rewritten line keeps its own indentation and its trailing comment. Keys
+    not found are appended at the section's end -- a config predating the
+    dual-janus block still comes out valid.
     """
     with open(path, 'r') as f:
         lines = f.readlines()
@@ -599,22 +624,37 @@ def patch_yaml_section(path, section, updates):
     end = next((i for i in range(start + 1, len(lines))
                 if lines[i].strip() and not lines[i][0] in ' \t'), len(lines))
 
+    section_indent = None
     written = set()
     for i in range(start + 1, end):
-        stripped = lines[i].strip()
+        line = lines[i]
+        stripped = line.strip()
         if not stripped or stripped.startswith('#') or ':' not in stripped:
             continue
-        key = stripped.split(':', 1)[0].strip()
+        indent = line[:len(line) - len(line.lstrip())]
+        if section_indent is None:
+            section_indent = indent
+        # Only the section's own keys. A nested block -- landing_fsm: in the
+        # fmu-core config, and any the camera app grows -- can carry the same
+        # name one level down, where it means something else.
+        if indent != section_indent:
+            continue
+        key, _, value_text = stripped.partition(':')
+        key = key.strip()
         if key in updates:
-            lines[i] = "  %s: %s\n" % (key, updates[key])
+            lines[i] = "%s%s: %s%s\n" % (indent, key, updates[key],
+                                         trailing_comment(value_text))
             written.add(key)
 
     missing = [key for key in updates if key not in written]
     if missing:
         # Append after the section's last non-blank line, keeping any blank
-        # separator between this section and the next one where it was.
+        # separator between this section and the next one where it was. Every
+        # key of a block mapping has to sit at one indentation, so this copies
+        # the section's rather than assuming two spaces.
         insert_at = next(i for i in range(end - 1, start, -1) if lines[i].strip()) + 1
-        lines[insert_at:insert_at] = ["  %s: %s\n" % (key, updates[key])
+        lines[insert_at:insert_at] = ["%s%s: %s\n" % (section_indent or '  ', key,
+                                                     updates[key])
                                       for key in missing]
 
     with open(path, 'w') as f:
@@ -688,7 +728,9 @@ for v4l2_streaming_path in ('/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml',
         })
 
 with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'w') as file:
-    yaml.dump(data, file, default_flow_style=False)
+    # sort_keys=False for the same reason as the camera configs: the file comes
+    # back out in the order it was read, instead of alphabetized on every run.
+    yaml.dump(data, file, default_flow_style=False, sort_keys=False)
 
 
 # os.system('sudo systemctl start mqtt_avicon.service')	

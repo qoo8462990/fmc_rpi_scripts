@@ -1,0 +1,31 @@
+[Unit]
+Description=SD card at /sdcard
+Documentation=man:systemd.mount(5)
+# The card is the reason this unit exists: when the partition device goes away,
+# systemd stops this unit; when it comes back, .wants starts it again. This is
+# what replaces the udev RUN+= shell-out -- no transient unit, no name to lose.
+BindsTo=dev-mmcblk0p1.device
+After=dev-mmcblk0p1.device
+
+[Mount]
+What=/dev/mmcblk0p1
+Where=/sdcard
+Type=vfat
+Options=rw,relatime,fmask=0022,dmask=0022,codepage=437,iocharset=iso8859-1,shortname=mixed,errors=remount-ro
+
+# THE FIX. On removal the holders (rb5, ppk_recorder.py) still have open fds --
+# they do not learn the card is gone until their next write returns EIO, which is
+# seconds later. A plain umount therefore returns EBUSY and the mount survives the
+# card. umount -l detaches from the namespace immediately, so the unit stops, and
+# the kernel reaps the filesystem when the last holder closes.
+LazyUnmount=yes
+
+# Do NOT set ForceUnmount=yes. MNT_FORCE is dispatched through the filesystem's
+# umount_begin() hook, which vfat does not implement, and the EBUSY comes from the
+# VFS refcount check that runs before it. It is a no-op here, so it only adds noise.
+
+DirectoryMode=0755
+TimeoutSec=15
+
+[Install]
+WantedBy=dev-mmcblk0p1.device
