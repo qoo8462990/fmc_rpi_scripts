@@ -46,14 +46,20 @@ fi
 [ -f "$UDEV_SRC/11-sd-mount.rules" ] || die "missing $UDEV_SRC/11-sd-mount.rules"
 
 # ------------------------------------------------------------------ backup ----
+# Taken ONCE, on the first deploy. deploy.sh calls this script every time it runs,
+# and a later pass would otherwise copy the files we ourselves installed into the
+# backup and call them the originals.
 mkdir -p "$BACKUP"
-for f in /etc/udev/rules.d/11-sd-mount.rules \
-         /lib/systemd/system/ppk_recorder.service \
-         /lib/systemd/system/sdcard.mount; do
-  if [ -f "$f" ] && [ ! -f "$BACKUP/$(basename "$f")" ]; then
-    cp -a "$f" "$BACKUP/" && say "backed up $f"
-  fi
-done
+if [ ! -f "$BACKUP/.taken" ]; then
+  for f in /etc/udev/rules.d/11-sd-mount.rules \
+           /lib/systemd/system/ppk_recorder.service \
+           /lib/systemd/system/sdcard.mount; do
+    [ -f "$f" ] && cp -a "$f" "$BACKUP/" && say "backed up $f"
+  done
+  touch "$BACKUP/.taken"
+else
+  say "backup already taken at $BACKUP -- leaving it alone"
+fi
 chown -R avilon:avilon "$BACKUP" 2>/dev/null
 
 # ----------------------------------------------- clear any existing transient --
@@ -88,6 +94,15 @@ systemctl enable ppk_recorder.service # -> sdcard.mount.wants/ppk_recorder.servi
 if [ -b /dev/mmcblk0p1 ]; then
   say "card present -- starting sdcard.mount"
   systemctl start sdcard.mount || die "sdcard.mount failed to start: journalctl -u sdcard.mount"
+  # On a re-run the mount is usually ALREADY active, so the start above is a no-op
+  # and does not re-pull the .wants -- but we stopped ppk_recorder further up to
+  # replace its unit file. Start it explicitly so a repeat deploy does not leave
+  # the recorder down until the next card removal/insert.
+  if systemctl is-active --quiet sdcard.mount; then
+    say "sdcard.mount active -- starting ppk_recorder.service"
+    systemctl start ppk_recorder.service \
+      || say "WARNING: ppk_recorder failed to start: journalctl -u ppk_recorder.service"
+  fi
 fi
 
 # ------------------------------------------------------------------ verify ----

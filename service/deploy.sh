@@ -154,10 +154,10 @@ sudo systemctl disable ntrip_client.service
 # sudo systemctl enable deploy.service
 sudo sh ../setup_hostname.sh ../config.ini
 
-echo "depply ppk_recorder.service..."
-sudo systemctl stop ppk_recorder.service
-sudo cp ./ppk_recorder.service /lib/systemd/system/ppk_recorder.service
-sudo chmod 644 /lib/systemd/system/ppk_recorder.service
-sudo systemctl daemon-reload
-sudo systemctl start ppk_recorder.service
-sudo systemctl enable ppk_recorder.service
+# SD card mount + ppk_recorder. Delegated to deploy_sdcard.sh: ppk_recorder.service
+# is now BindsTo=/WantedBy=sdcard.mount, so it must NOT be enabled or started
+# standalone here -- the card, via sdcard.mount, is what starts and stops it.
+# deploy_sdcard.sh installs sdcard.mount, ppk_recorder.service and the neutralised
+# udev rule together, and is idempotent, so re-running deploy.sh is safe.
+echo "depply sdcard.mount + ppk_recorder.service..."
+sudo bash ./deploy_sdcard.sh || echo "WARNING: deploy_sdcard.sh failed -- see output above"
