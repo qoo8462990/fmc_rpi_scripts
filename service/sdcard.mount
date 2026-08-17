@@ -15,8 +15,22 @@ Where=/sdcard
 # options must be limited to ones both vfat and the exfat fuse helper accept:
 # vfat-specific ones (fmask, codepage, iocharset, errors=) make an exfat card
 # fail to mount.
+#
+# uid/gid: neither vfat nor exfat STORES ownership -- it is assigned at mount
+# time, and without these it defaults to the mounting process, i.e. root.
+# ppk_recorder.service is User=root and does not care. avilon_sw_version_db's
+# probe does: version-status.service runs as User=avilon deliberately, because
+# the module checkouts under /home/avilon are avilon-owned and modern git
+# refuses to operate on a repo owned by another user ("detected dubious
+# ownership"). That probe mirrors the version answer to
+# /sdcard/sw_version.tag.txt, which is how a version gets read by pulling the
+# card out of an aircraft that will not boot. A root-owned card makes that write
+# fail, so the one off-host copy of the answer does not exist.
+#
+# uid=/gid= are accepted by vfat, kernel exfat AND exfat-fuse -- they are not in
+# the vfat-only group warned about above. 1000:1000 is `avilon`.
 Type=auto
-Options=rw,relatime
+Options=rw,relatime,uid=1000,gid=1000
 
 # THE FIX. On removal the holders (rb5, ppk_recorder.py) still have open fds --
 # they do not learn the card is gone until their next write returns EIO, which is
