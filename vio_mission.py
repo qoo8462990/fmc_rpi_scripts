@@ -481,6 +481,23 @@ def on_message(client, userdata, message):
 								cmd = ['systemctl', "start","bag_debug.service"]
 							elif action == "VIO_RECORD_STOP":
 								cmd = ['systemctl', "stop","bag_debug.service"]
+						#imu_calib is a GROUND-ONLY service: not part of the flight stack, its unit is
+						#Restart=no and disabled by design, and it holds an MQTT connection plus an IMU
+						#subscription for as long as it runs. Stop it after a calibration session
+						#instead of leaving it up.
+						#Deliberately NOT the ROS verb calibrate_imu_live (ros_services_manager): that
+						#verb also swaps avicon_ros_bridge for avicon_ros_bridge_remote, which only
+						#exists so a workstation can reach /avicon_ins/imu for the desktop GUI live
+						#orientation view. The tablet does not need it, and calibrate_imu_live_stop
+						#leaves the aircraft on the remote bridge with deploy as the only way back.
+						#Touching the one unit leaves the aircraft as it was found.
+						elif pkg_id == "imu_calib_cmd":
+							if action == "IMU_CALIB_START":
+								cmd = ['systemctl', "start", "imu_calib.service"]
+							elif action == "IMU_CALIB_STOP":
+								cmd = ['systemctl', "stop", "imu_calib.service"]
+							else:
+								print("[Warn] Unknown action: ", action)
 						elif pkg_id == "update_detect_result":	
 							if action == "start":
 								cmd = ['systemctl', "start","wms_upload_srv.service"]
