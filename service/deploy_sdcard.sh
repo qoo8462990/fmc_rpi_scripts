@@ -112,6 +112,37 @@ systemctl show sdcard.mount -p Transient -p FragmentPath -p LazyUnmount \
                             -p ActiveState -p SubState -p Result
 echo "mounted: $(grep ' /sdcard ' /proc/mounts || echo 'NO')"
 echo "ppk:     $(systemctl is-active ppk_recorder.service)"
+
+# The version mirror needs the card writable BY avilon, not merely mounted --
+# see the uid/gid comment in sdcard.mount. Mounted-but-root-owned is a DIFFERENT
+# failure from no-card, and it is the one this check exists to catch: the probe
+# reports it only on stderr, where nobody is looking.
+if mountpoint -q /sdcard 2>/dev/null; then
+  if sudo -u avilon test -w /sdcard 2>/dev/null; then
+    echo "version:  /sdcard is writable by avilon -- sw_version.tag.txt will be written"
+  else
+    echo "version:  /sdcard is NOT writable by avilon -- the version mirror will be"
+    echo "          SKIPPED. Expected Options=rw,relatime,uid=1000,gid=1000 in"
+    echo "          sdcard.mount; then: systemctl restart sdcard.mount"
+  fi
+fi
+
+# The version mirror is written by the avilon_sw_version_db clone, which is put
+# on the drone by hand and is not pulled by anything here. A clone whose
+# SDCARD_DIR is not /sdcard writes NOTHING and does not say so: mirror_tag_file()
+# never creates its own target -- correctly, since that would put the file on the
+# eMMC underneath a mount point -- so a wrong path is indistinguishable from an
+# empty card slot. Report which clone is installed. Read-only and best-effort.
+VDB=/home/avilon/avilon_sw_version_db/service/versionlib.py
+if [ -r "$VDB" ]; then
+  if grep -q '^SDCARD_DIR = "/sdcard"' "$VDB"; then
+    echo "version:  avilon_sw_version_db targets /sdcard  OK"
+  else
+    echo "version:  avilon_sw_version_db targets $(grep -m1 '^SDCARD_DIR' "$VDB" | cut -d'"' -f2)"
+    echo "          -- NOT /sdcard, so it will write nothing and not say so."
+    echo "          Update that clone:  git -C ${VDB%/service/*} pull --ff-only"
+  fi
+fi
 echo
 say "EXPECT: Transient=no, FragmentPath=/lib/systemd/system/sdcard.mount, LazyUnmount=yes"
 say "Then test: pull the card, wait 5s, re-insert ONCE. It must mount on the first toggle."
