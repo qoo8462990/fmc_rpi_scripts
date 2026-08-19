@@ -81,12 +81,24 @@ in config.yaml rather than deleting it, so its host survives and `enable: true`
 brings it back. Mode 3 costs one password prompt, not two: the primary auth DB
 and the mqtt2 host are the same server.
 
-The camera-app janus block follows the same rules. Mode 3 streams video to two
-janus hosts: the primary stays on the p2p local server and host2 gets NAME's
-media host (enableHost2: true). Modes 1 and 2 write `enableHost2: false` and
-keep the host2 line, mirroring how mqtt2 is disabled; the media column above is
-then the only janus host. A flag-driven run never touches host2 or enableHost2,
-just as it never writes mqtt2.
+The camera-app janus block follows the same rules, except that mode 3 asks.
+Video and telemetry do not have to travel together -- a unit on a thin uplink
+can carry telemetry to both brokers and keep video on the aircraft -- so mode 3
+offers dual camera streaming as its own question:
+
+  answer     janus                host2       enableHost2
+  ---------  -------------------  ----------  -----------
+  enabled    p2p local server     NAME media  true
+  disabled   p2p local server     kept        false
+
+Either way the primary stream stays on the p2p local server, next to the p2p
+broker; disabling only drops the copy sent over the uplink, and leaves the
+host2 line in place so `enableHost2: true` brings it back. Modes 1 and 2 are
+not asked -- they have one media host, and enabling host2 there would aim the
+stream at whatever host the camera configs happen to still carry -- so they
+write `enableHost2: false` and keep the host2 line, mirroring how mqtt2 is
+disabled; the media column above is then the only janus host. A flag-driven run
+never touches host2 or enableHost2, just as it never writes mqtt2.
 
 A profile marked `site_specific` (the site local server) sits at a different
 address at every install, so its file holds an example rather than a default.
@@ -317,6 +329,29 @@ def choose_deployment():
     return interface, 'p2p', server
 
 
+def janus_host_of(profile):
+    """Where this profile's video goes: its media host, or the broker itself.
+
+    A profile that names no media_host serves janus from the broker box -- the
+    p2p local server is the one that matters here.
+    """
+    return profile.get('media_host') or profile['host']
+
+
+def choose_dual_camera():
+    """Ask whether video goes to both janus hosts. Returns a bool.
+
+    Only asked in mode 3, which is the only shape with a second host to stream
+    to. The answer is independent of mqtt2 on purpose: the uplink cost of a
+    second video stream is nothing like a second telemetry connection, so the
+    two get separate answers rather than one mode deciding both.
+    """
+    return prompt_choice("Dual camera streaming:", [
+        ("enabled",  "video to both janus hosts (enableHost2: true)"),
+        ("disabled", "video to the p2p local server only; host2 is kept, not deleted"),
+    ]) == 0
+
+
 # A flag-driven run keeps exactly its old behaviour, including never writing
 # mqtt2 -- shell/fmu_internet_setup.sh and the README both drive this by flag.
 # The menu only takes over when nothing was passed, which today is
@@ -324,6 +359,9 @@ def choose_deployment():
 from_menu = args.interface is None and args.server is None
 if from_menu:
     args.interface, primary_name, secondary_name = choose_deployment()
+    # Modes 1 and 2 have one media host, so there is nothing to ask: the
+    # single-broker rule below writes enableHost2: false as it always did.
+    dual_camera = choose_dual_camera() if secondary_name else False
     # The menu's interface answer is only the RSSI display source, so it cannot
     # gate registration: an external-mode unit displaying the p2p link's RSSI
     # still needs credentials on its server. The mode decides -- exactly the
@@ -333,6 +371,9 @@ else:
     args.interface = args.interface or 'wifi'
     primary_name = args.server or 'p2p'
     secondary_name = None
+    # None means "leave host2/enableHost2 alone", exactly as this path leaves
+    # mqtt2 alone.
+    dual_camera = None
     # Flag path keeps its old contract: -i p2p means no route off-aircraft,
     # so nothing is registered.
     registers = args.interface != 'p2p'
@@ -530,16 +571,19 @@ else:
     media_profile = load_profile(config_profile.DEFAULT_REGION)
 config_profile.apply_media(data, media_profile.get('media_host'))
 
-# The camera's dual-janus block follows the same rules as mqtt2. With a second
-# broker the unit streams to two janus hosts: the primary stream stays on the
-# p2p local server, next to the p2p broker, and host2 carries the external
-# deployment's media host. Single-broker menu modes flip enableHost2 off
-# without forgetting the host -- the disable_secondary() move -- and a
-# flag-driven run touches neither line.
+# The camera's dual-janus block follows the same rules as mqtt2, plus the
+# menu's dual camera streaming answer. With a second broker the primary stream
+# stays on the p2p local server, next to the p2p broker, whether or not the
+# second one runs -- so turning it off leaves video where an operator standing
+# at the aircraft can see it, instead of moving it to the far end of the
+# uplink. host2 carries the external deployment's media host when it is on, and
+# is left as it stands when it is off, so enableHost2 alone switches it back.
+# Single-broker menu modes flip enableHost2 off without forgetting the host --
+# the disable_secondary() move -- and a flag-driven run touches neither line.
 if secondary:
-    janus_host = primary.get('media_host') or primary['host']
-    janus_host2 = secondary.get('media_host') or secondary['host']
-    janus_enable2 = True
+    janus_host = janus_host_of(primary)
+    janus_host2 = janus_host_of(secondary) if dual_camera else None
+    janus_enable2 = bool(dual_camera)
 else:
     janus_host = data['media']['host']
     janus_host2 = None
@@ -553,8 +597,10 @@ elif from_menu:
 else:
     print("mqtt2 config untouched (hand-edited in config.yaml; a flag-driven run never writes it), but it is registered on the auth DB below if present")
 print("media <- %s" % data['media']['host'])
-if secondary:
-    print("janus <- %s, host2 <- %s (camera streams to both)" % (janus_host, janus_host2))
+if secondary and dual_camera:
+    print("janus <- %s, host2 <- %s (dual camera streaming on)" % (janus_host, janus_host2))
+elif secondary:
+    print("janus <- %s; dual camera streaming off (host2 in the camera configs is kept)" % janus_host)
 elif from_menu:
     print("janus <- %s; host2 disabled (single-broker mode; its host in the camera configs is kept)" % janus_host)
 else:
