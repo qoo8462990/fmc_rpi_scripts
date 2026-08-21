@@ -89,9 +89,10 @@ def sdcard_state(path=SDCARD_MOUNT):
 
     The probe ends in os.statvfs(), which is a round trip into the filesystem. On a
     kernel driver that is an in-memory superblock read and costs nothing worth counting.
-    The fleet runs exFAT, which mounts through /sbin/mount.exfat: a FUSE helper whose
-    single-threaded userspace daemon serves every request, and whose statfs walks the
-    allocation bitmap because free space is computed rather than stored. There the call
+    The fleet runs exFAT on a 128 GB card, which mounts through /sbin/mount.exfat: a
+    FUSE helper whose single-threaded userspace daemon serves every request, and whose
+    statfs walks the allocation bitmap -- one bit per cluster across all 128 GB -- because
+    free space is computed rather than stored. There the call
     is expensive enough that its own latency sets the rate of any loop that calls it per
     iteration -- the daemon then runs flat out answering questions about itself. That is
     why the recording loop uses the cached form below.
@@ -145,10 +146,11 @@ def try_recover_mount(state):
     is a request to the owner rather than a mount of our own. Mounting directly
     was wrong in two ways:
 
-      * it hardcoded `-t exfat`, while the fleet card is vfat -- the mount simply
-        failed, and because the umount -l above had already succeeded, /sdcard was
-        left UNMOUNTED with nothing to recover it (systemd does not re-run the
-        unit while the device stays present).
+      * it hardcoded `-t exfat`, duplicating a decision that belongs to the unit.
+        Any drift between the two makes the mount fail outright, and because the
+        umount -l above had already succeeded, /sdcard was left UNMOUNTED with
+        nothing to recover it (systemd does not re-run the unit while the device
+        stays present).
       * a bare mount(8) is invisible to systemd, so the unit state and the real
         mount table diverge and the device binding can no longer tear the mount
         down on removal -- reintroducing the stale mount the unit exists to avoid.

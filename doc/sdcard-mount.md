@@ -51,12 +51,21 @@ Two changes, addressing two independent problems.
                       |                                    |
           .wants/ starts sdcard.mount            BindsTo= stops sdcard.mount
                       |                                    |
-                 mount(2) vfat                     umount(2) MNT_DETACH   <- LazyUnmount=yes
+                mount(2) exfat                     umount(2) MNT_DETACH   <- LazyUnmount=yes
                       |                                    |
         .wants/ starts ppk_recorder            BindsTo= stops ppk_recorder  <- fds closed by systemd
                       |                                    |
               writes to /sdcard/PPK              kernel reaps the fs
 ```
+
+**The card is a 128 GB SDXC, exFAT.** That is the fleet format, and it decides what the
+mount costs: `mount(8)` hands exFAT to `/sbin/mount.exfat`, so the mount is backed for its
+whole life by a resident single-threaded `exfat-fuse` daemon, and every read, write, stat
+and fsync on `/sdcard` is a round trip into it. `statfs` in particular walks the allocation
+bitmap -- one bit per cluster over all 128 GB -- because exFAT computes free space rather
+than storing it. `Type=auto` is still what the unit asserts: it reads the superblock, so an
+oddly formatted card mounts instead of failing. See `sdcard_state_cached()` in
+`ppk_recorder.py` for what this costs a loop that asks per iteration.
 
 ### 1. `sdcard.mount` — a static unit
 
@@ -68,10 +77,11 @@ Two changes, addressing two independent problems.
 | `LazyUnmount=yes` | `umount -l` / `MNT_DETACH`. Detaches a **busy** mount immediately: path free, unit free, teardown deferred until the last fd closes. This is what breaks step 2 |
 | no udev `RUN+=` at all | failures go to the journal (`journalctl -u sdcard.mount`) instead of nowhere |
 
-**`ForceUnmount=yes` is deliberately absent.** `MNT_FORCE` is dispatched through the filesystem's
-`umount_begin()` hook, which vfat does not implement, and the `EBUSY` originates in the VFS
-reference-count check that runs *before* it. It is a no-op for this filesystem — keeping it only
-suggests a mechanism that is not operating.
+**`ForceUnmount=yes` is deliberately absent.** `LazyUnmount=yes` is what clears the `EBUSY`, and it
+does so by detaching: holders keep their descriptors and drain, and the kernel reaps the filesystem
+once the last one closes. `MNT_FORCE` is the blunt alternative — its effect depends on the
+filesystem, and on a FUSE mount it is not inert — so asking for it would only risk cutting writes
+short.
 
 ### 2. `ppk_recorder.service` — bound to the mount
 

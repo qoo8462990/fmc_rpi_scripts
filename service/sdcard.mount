@@ -10,13 +10,27 @@ After=dev-mmcblk0p1.device
 [Mount]
 What=/dev/mmcblk0p1
 Where=/sdcard
-# Cards in the field are vfat (as shipped, <=32G) OR exfat (SDXC >32G factory
-# format -- seen on 5JJUXLMWQS6). Type=auto picks from the superblock. The
-# options must be limited to ones both vfat and the exfat fuse helper accept:
-# vfat-specific ones (fmask, codepage, iocharset, errors=) make an exfat card
+# The fleet runs exFAT on a 128 GB SDXC card. That is the card that ships on the
+# aircraft, and exFAT is how it arrives -- the SD spec puts everything above 32G
+# at exFAT in the factory format. Type=auto reads the superblock instead of
+# asserting a type, so a differently formatted card still mounts rather than
+# failing at the unit.
+#
+# exFAT is served by /sbin/mount.exfat: mount(8) hands a filesystem to the
+# /sbin/mount.<type> helper whenever one exists, and on this image that helper is
+# exfat-fuse. The mount is therefore backed for its whole life by a resident,
+# single-threaded userspace daemon -- every read, write, stat and fsync on
+# /sdcard crosses into it, and its statfs walks the allocation bitmap because
+# free space there is computed rather than stored. That bitmap holds one bit per
+# cluster across the whole card, so 128 GB is the expensive end of that scan.
+# Anything that touches /sdcard in a loop pays for it: see sdcard_state_cached()
+# in ppk_recorder.py.
+#
+# Options must be ones the exfat fuse helper accepts. The vfat-specific ones
+# (fmask, dmask, codepage, iocharset, shortname, errors=) make an exfat card
 # fail to mount.
 #
-# uid/gid: neither vfat nor exfat STORES ownership -- it is assigned at mount
+# uid/gid: exFAT does not STORE ownership -- it is assigned at mount
 # time, and without these it defaults to the mounting process, i.e. root.
 # ppk_recorder.service is User=root and does not care. avilon_sw_version_db's
 # probe does: version-status.service runs as User=avilon deliberately, because
@@ -27,8 +41,8 @@ Where=/sdcard
 # card out of an aircraft that will not boot. A root-owned card makes that write
 # fail, so the one off-host copy of the answer does not exist.
 #
-# uid=/gid= are accepted by vfat, kernel exfat AND exfat-fuse -- they are not in
-# the vfat-only group warned about above. 1000:1000 is `avilon`.
+# uid=/gid= are accepted by exfat-fuse -- they are not in the vfat-only group
+# warned about above. 1000:1000 is `avilon`.
 Type=auto
 Options=rw,relatime,uid=1000,gid=1000
 
@@ -39,9 +53,11 @@ Options=rw,relatime,uid=1000,gid=1000
 # the kernel reaps the filesystem when the last holder closes.
 LazyUnmount=yes
 
-# Do NOT set ForceUnmount=yes. MNT_FORCE is dispatched through the filesystem's
-# umount_begin() hook, which vfat does not implement, and the EBUSY comes from the
-# VFS refcount check that runs before it. It is a no-op here, so it only adds noise.
+# Do NOT set ForceUnmount=yes. LazyUnmount above is what clears the EBUSY, and it
+# does so by detaching: holders keep their descriptors and drain, and the kernel
+# reaps the filesystem once the last one closes. MNT_FORCE is the blunt
+# alternative, its effect depends on the filesystem, and on a FUSE mount it is not
+# inert -- asking for it here would only risk cutting writes short.
 
 DirectoryMode=0755
 TimeoutSec=15
