@@ -21,6 +21,7 @@ FSYNC_INTERVAL = 2       # seconds between fsync of the recording
 RECOVER_INTERVAL = 5     # seconds between mount recovery attempts
 REOPEN_INTERVAL = 1      # seconds between attempts to open a new segment
 DROP_LOG_INTERVAL = 5    # seconds between "bytes dropped" reports
+STATE_TTL = 1.0          # seconds a card-state answer stays usable in the recording loop
 
 running = True                # global flag for threads
 space_ok = threading.Event()  # cleared when the card is too full to keep recording
@@ -28,6 +29,7 @@ space_ok.set()
 
 _last_device = SDCARD_DEVICE  # updated whenever we see the card mounted
 _last_recover = 0.0
+_state_cache = (None, 0.0)    # (state, time.monotonic() when probed); see sdcard_state_cached()
 
 
 def log(level, msg):
@@ -57,12 +59,8 @@ def _mount_entry(path):
     return entry
 
 
-def sdcard_state(path=SDCARD_MOUNT):
-    """'ok'     - mounted and responding
-    'stale'  - still in the mount table but the card is gone (the kernel does not
-               unmount on a hot removal, so a plain mount check still says True)
-    'absent' - not mounted
-    """
+def _probe_sdcard_state(path):
+    """The real check. Not free -- see sdcard_state() for what os.statvfs() costs here."""
     global _last_device
     entry = _mount_entry(path)
     if entry is None:
@@ -77,6 +75,55 @@ def sdcard_state(path=SDCARD_MOUNT):
     except OSError:
         return 'stale'
     return 'ok'
+
+
+def sdcard_state(path=SDCARD_MOUNT):
+    """'ok'     - mounted and responding
+    'stale'  - still in the mount table but the card is gone (the kernel does not
+               unmount on a hot removal, so a plain mount check still says True)
+    'absent' - not mounted
+
+    Always probes, and refreshes the cache that sdcard_state_cached() reads. Use this
+    where the answer must be current -- the periodic monitor, and straight after asking
+    systemd to mount.
+
+    The probe ends in os.statvfs(), which is a round trip into the filesystem. On a
+    kernel driver that is an in-memory superblock read and costs nothing worth counting.
+    The fleet runs exFAT, which mounts through /sbin/mount.exfat: a FUSE helper whose
+    single-threaded userspace daemon serves every request, and whose statfs walks the
+    allocation bitmap because free space is computed rather than stored. There the call
+    is expensive enough that its own latency sets the rate of any loop that calls it per
+    iteration -- the daemon then runs flat out answering questions about itself. That is
+    why the recording loop uses the cached form below.
+    """
+    global _state_cache
+    state = _probe_sdcard_state(path)
+    _state_cache = (state, time.monotonic())
+    return state
+
+
+def sdcard_state_cached(path=SDCARD_MOUNT):
+    """sdcard_state() for the recording loop, which iterates as fast as the serial port
+    delivers bytes. Serves an answer up to STATE_TTL old; a miss probes and refreshes.
+
+    No lock. The monitor thread only ever REPLACES the tuple, so a concurrent reader sees
+    either the previous answer or the new one, and both are answers this function is
+    entitled to return.
+
+    A card that leaves inside the TTL window surfaces as OSError on the next write, which
+    the loop already handles -- and that handler calls invalidate_sdcard_state() so the
+    following iteration probes for real instead of trusting a stale 'ok'.
+    """
+    state, probed_at = _state_cache
+    if state is not None and time.monotonic() - probed_at < STATE_TTL:
+        return state
+    return sdcard_state(path)
+
+
+def invalidate_sdcard_state():
+    """Drop the cached answer so the next cached read probes instead."""
+    global _state_cache
+    _state_cache = (None, 0.0)
 
 
 def _run(cmd):
@@ -281,7 +328,7 @@ if __name__ == "__main__":
                     log('ERROR', f"Serial read failed: {e}")
                     break
 
-                state = sdcard_state()
+                state = sdcard_state_cached()
                 if state != 'ok' or not space_ok.is_set():
                     if f is not None:
                         reason = 'SD card ' + state if state != 'ok' else 'disk full'
@@ -328,6 +375,7 @@ if __name__ == "__main__":
                         last_fsync = now
                 except OSError as e:
                     log('ERROR', f"Write error: {e}")
+                    invalidate_sdcard_state()
                     close_segment(f)
                     f = None
                     if e.errno == errno.ENOSPC:
