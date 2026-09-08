@@ -154,7 +154,7 @@ class NtripClient(object):
         return "%02X" % xsum_calc
 
     def readData(self):
-        ser = serial.Serial(port = self.ttl, baudrate = 38400,  bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
+        ser = serial.Serial(port = self.ttl, baudrate = 460800,  bytesize = serial.EIGHTBITS, parity = serial.PARITY_NONE, stopbits = serial.STOPBITS_ONE)
         
         reconnectTry = 1
         sleepTime = 1
