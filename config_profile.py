@@ -101,9 +101,11 @@ def apply_primary(data, profile):
 def apply_secondary(data, profile):
 	"""Project a profile onto `mqtt2`, the second broker.
 
-	Only the interactive deployment menu reaches this. A flag-driven run still
-	never writes `mqtt2` -- the rule was always "no broker the operator did not
-	ask for", and picking "p2p + external" from the menu *is* asking.
+	Reached by the deployment menu's "p2p + external", and by fmu_init.py's -2
+	flag, which is that same answer said out loud for a caller with no terminal
+	-- the update service running service/deploy_with_p2p_init.sh. The rule was
+	always "no broker the operator did not ask for", and both of those *are*
+	asking; a run passing neither still never writes `mqtt2`.
 	"""
 	if not data.get('mqtt2'):
 		data['mqtt2'] = {}
