@@ -110,8 +110,12 @@ site server.
 
 what the arguments select
 -------------------------
-Passing -i or -s skips the menu and keeps the older flag behaviour, in which
-mqtt2 is never written -- shell/fmu_internet_setup.sh drives this path.
+Passing -i, -s or -2 skips the menu. -i and -s alone keep the older flag
+behaviour, in which mqtt2 is never written -- shell/fmu_internet_setup.sh drives
+that path. -2 adds the one shape the flags could not previously express, menu
+mode 3, so an unattended caller can provision a dual-telemetry unit:
+service/deploy_with_p2p_init.sh, run by the update service with no terminal,
+takes its answers from the update bundle's manifest and passes them here.
 
 -s picks the primary broker (config.yaml `mqtt`). -i sets internet.type (the
 RSSI display source, as above) and on this path also decides whether media stays
@@ -125,6 +129,16 @@ config_templates/servers/: {profiles}.
   -i wifi|wwan -s NAME    NAME    NAME    as -i  NAME
   -i p2p                  p2p     p2p     p2p    none -- see below
   -i p2p -s NAME          NAME    NAME    p2p    none -- see below
+  -i RSSI -2 NAME         p2p     NAME    as -i  NAME (once)
+  -i RSSI -s N1 -2 N2     N1      N2      as -i  N2, and N1 if it differs
+
+The last two rows are menu mode 3 written as flags, and they write mqtt2 <- the
+-2 profile. As in the menu, mqtt2 pulls media and the auth DB to the far end of
+the uplink whatever -i says, and -i p2p no longer suppresses registration there:
+a second broker the unit connects to needs credentials on it regardless of which
+link's RSSI the UI shows. --dual-camera on|off is menu mode 3's dual camera
+streaming question, defaulting to off; the primary janus stream stays on the p2p
+local server either way.
 
 wifi and wwan behave identically; only p2p differs. On wifi/wwan with a p2p
 primary, media and the auth DB fall back to the default region ({region}):
@@ -140,14 +154,25 @@ just configured. Each broker authenticates against its own mqttauth database, so
 a unit registered only on the primary's server is rejected by the second broker.
 The mqtt2 host joins the list above unless it is absent, `enable: false`, or
 already the primary auth DB; each case prints which applies. One root password
-prompt per host, so the common dual-telemetry setup costs no extra prompt:
+per host, so the common dual-telemetry setup costs no extra one:
 
-  mqtt=p2p, mqtt2={region:<9}  1 prompt  (same host as the primary auth DB)
-  mqtt=p2p, mqtt2=other      2 prompts
+  mqtt=p2p, mqtt2={region:<9}  1 password  (same host as the primary auth DB)
+  mqtt=p2p, mqtt2=other      2 passwords
 
--i p2p skips registration entirely, mqtt2 included -- that gate is about having
-a route off-aircraft at all. Provisioning a dual-broker unit with -i p2p leaves
-both servers without credentials.
+Each password is read from $AVILON_MYSQL_ROOT_PW_<HOST> or $AVILON_MYSQL_ROOT_PW
+if either is set, and prompted for otherwise -- <HOST> being the host with every
+non-alphanumeric character folded to '_' and uppercased, so dronenet-tw-2 is
+$AVILON_MYSQL_ROOT_PW_DRONENET_TW_2_AVILON_IO. That is how an unattended run
+registers at all: the update service exports the manifest's install.env into the
+deploy script it runs. Never passed as an argument -- an argument is visible in
+`ps`. With no terminal and no variable set, the host is reported unregistered
+rather than the script dying on a closed stdin, and an environment password that
+the server rejects drops through to the prompt instead of being retried forever.
+
+-i p2p on its own skips registration entirely, mqtt2 included -- that gate is
+about having a route off-aircraft at all. Provisioning a dual-broker unit with
+-i p2p and a hand-edited config.yaml leaves both servers without credentials;
+-2 is the flag that says there is a second broker, and it registers.
 
 A failure on one host is reported and the remaining hosts still run, so a bad
 password on the second broker cannot undo a primary registration that already
@@ -167,6 +192,8 @@ parser = argparse.ArgumentParser(
 # made those two cases identical.
 parser.add_argument("-i", "--interface", choices=["wwan", "wifi", "p2p"], default=None, help="written to config.yaml as internet.type: the link whose RSSI the UI displays. On this flag path it also gates auth-DB registration (p2p registers nothing). Default: wifi. Passing this or -s skips the deployment menu")
 parser.add_argument("-s", "--server", help="server profile for the primary broker (mqtt); see config_templates/servers/. Defaults to 'p2p' -- the primary broker is the p2p local server on every interface. Passing this or -i skips the deployment menu, and a flag-driven run never writes mqtt2: add or retarget it from the menu, or by editing config.yaml on the device")
+parser.add_argument("-2", "--server2", default=None, help="server profile for the second broker (mqtt2), which is what menu mode 3 writes. Passing it makes a flag-driven run the dual-telemetry shape: mqtt stays the -s primary, media and the auth DB follow this profile, and it is registered. Without it a flag-driven run leaves mqtt2 alone, as it always has")
+parser.add_argument("--dual-camera", choices=["on", "off"], default=None, help="with -2 only: whether video also goes to the second profile's media host (camera-app enableHost2). Defaults to off, the answer that keeps the uplink carrying telemetry alone. Without -2 the camera's host2 lines stay untouched, so passing it there is an error rather than a silent no-op")
 
 # The dead `try: args = parser.parse_args() except argparse.ArgumentError` that
 # stood here is gone. argparse raises SystemExit on a bad argument, never
@@ -370,21 +397,44 @@ if from_menu:
 else:
     args.interface = args.interface or 'wifi'
     primary_name = args.server or 'p2p'
-    secondary_name = None
-    # None means "leave host2/enableHost2 alone", exactly as this path leaves
-    # mqtt2 alone.
-    dual_camera = None
-    # Flag path keeps its old contract: -i p2p means no route off-aircraft,
-    # so nothing is registered.
-    registers = args.interface != 'p2p'
-    # -s names a site_specific profile: no prompt happens on this path, so
+    # -2 is the whole reason menu mode 3 is reachable without a terminal: the
+    # update service runs service/deploy_with_p2p_init.sh with no tty, so every
+    # answer the menu used to ask for has to arrive as a flag. Absent, this path
+    # keeps its old contract exactly -- mqtt2 untouched, host2 untouched.
+    secondary_name = args.server2
+    if secondary_name:
+        # Same defaulting as the menu's mode 3: the second broker is the
+        # external one, so the primary stays on the p2p local server unless -s
+        # says otherwise.
+        dual_camera = args.dual_camera == 'on'
+    else:
+        if args.dual_camera is not None:
+            sys.exit("--dual-camera needs -2: without a second profile there is no host2 to aim, "
+                     "and a flag-driven run leaves the camera's host2 lines alone")
+        # None means "leave host2/enableHost2 alone", exactly as this path leaves
+        # mqtt2 alone.
+        dual_camera = None
+    # Flag path keeps its old contract on -i: p2p means no route off-aircraft,
+    # so nothing is registered. -2 overrides that the same way the menu's mode
+    # does -- a unit with a second broker needs credentials on it whichever
+    # link's RSSI the UI happens to display.
+    registers = secondary_name is not None or args.interface != 'p2p'
+    # -s or -2 names a site_specific profile: no prompt happens on this path, so
     # config.yaml would get the example address out of the file. Warned rather
     # than prompted for, because the flag path has to stay non-interactive --
-    # fmu_internet_setup.sh drives it unattended.
-    if config_profile.load_profile(primary_name).get('site_specific'):
-        print("WARNING: profile '%s' is site-specific, and -s does not prompt." % primary_name)
-        print("config.yaml will get the example address from its file, which is probably not this site's.")
-        print("Run with no flags to enter the real address and CA path.")
+    # fmu_internet_setup.sh and the update service both drive it unattended.
+    for flag, name in (('-s', primary_name), ('-2', secondary_name)):
+        if name and config_profile.load_profile(name).get('site_specific'):
+            print("WARNING: profile '%s' is site-specific, and %s does not prompt." % (name, flag))
+            print("config.yaml will get the example address from its file, which is probably not this site's.")
+            print("Run with no flags to enter the real address and CA path.")
+    if secondary_name:
+        # The menu probes the external server before the FCU exchange so an
+        # unreachable one is a question now rather than a failed registration
+        # minutes later. Unattended there is nobody to ask, but the line still
+        # earns its place in the update service's log: it is the difference
+        # between "the password is wrong" and "the server was never reachable".
+        check_reachable(load_profile(secondary_name)['host'], 3306, "MySQL auth DB")
 
 config_file='/home/avilon/fmc_rpi_scripts/config.ini'
 if not os.path.exists(config_file):
@@ -407,7 +457,7 @@ indoor_setting_template = "/home/avilon/fmc_rpi_scripts/indoor_config/setting_te
 indoor_setting_template_to = '/home/avilon/fmc_rpi_scripts/indoor_config/setting.json'
 if os.path.exists(indoor_setting_template_to):
     #test file empty
-    with open(indoor_setting_template_to) as file:
+    with open(indoor_setting_template_to, encoding='utf-8') as file:
         if len(file.read())==0:
             print("Detect empty config file. Try to fix it...")
             shutil.copy(indoor_setting_template, indoor_setting_template_to)
@@ -431,7 +481,7 @@ avi_mq = avilink.Monitor()
 
 
 # Load the YAML file
-with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r', encoding='utf-8') as file:
     data = yaml.safe_load(file)
 
 # Access the value on line 11 (/dev/ttyUSB1)
@@ -533,7 +583,7 @@ config['fc_info']['bootVer'] = boot_ver_str
 
 
 # replace yaml file 
-with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r', encoding='utf-8') as file:
     data = yaml.safe_load(file)
 # internet.type: the link whose RSSI the UI displays (p2p, wifi or wwan).
 data['internet']['type'] = args.interface
@@ -600,7 +650,7 @@ print("media <- %s" % data['media']['host'])
 if secondary and dual_camera:
     print("janus <- %s, host2 <- %s (dual camera streaming on)" % (janus_host, janus_host2))
 elif secondary:
-    print("janus <- %s; dual camera streaming off (host2 in the camera configs is kept)" % janus_host)
+    print("janus <- %s; dual camera streaming off, enableHost2: false (the host2 address is kept for switching back on)" % janus_host)
 elif from_menu:
     print("janus <- %s; host2 disabled (single-broker mode; its host in the camera configs is kept)" % janus_host)
 else:
@@ -610,7 +660,7 @@ data['fc_info']['port'] = config['fmu_info']['avicon_port']
 print("RSSI display source (internet.type) <- %s" % args.interface)
 
 
-with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
+with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w', encoding='utf-8') as configfile:
     config.write(configfile)
 
 def trailing_comment(value_text):
@@ -656,7 +706,10 @@ def patch_yaml_section(path, section, updates):
     not found are appended at the section's end -- a config predating the
     dual-janus block still comes out valid.
     """
-    with open(path, 'r') as f:
+    # Explicit utf-8, here and on every open() in this file: the update service
+    # runs us under systemd with no locale, where python 3.6 defaults to ascii,
+    # and the camera-app configs carry non-ascii comments ('→').
+    with open(path, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
     start = next((i for i, line in enumerate(lines)
@@ -703,7 +756,7 @@ def patch_yaml_section(path, section, updates):
                                                      updates[key])
                                       for key in missing]
 
-    with open(path, 'w') as f:
+    with open(path, 'w', encoding='utf-8') as f:
         f.writelines(lines)
 
 
@@ -773,7 +826,7 @@ for v4l2_streaming_path in ('/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml',
             'pin':         serial10,
         })
 
-with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'w') as file:
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'w', encoding='utf-8') as file:
     # sort_keys=False for the same reason as the camera configs: the file comes
     # back out in the order it was read, instead of alphabetized on every run.
     yaml.dump(data, file, default_flow_style=False, sort_keys=False)
@@ -786,6 +839,34 @@ deviceName = 'avicon'+config['fc_info']['displaySerial36']
 pw = config['fc_info']['coreSerial36']
 hash_pw = hp.make_hash(pw)
 print (deviceName, pw, hash_pw, data['mqtt']['host'])
+
+MYSQL_PW_ENV = 'AVILON_MYSQL_ROOT_PW'
+
+
+def mysql_password_from_env(auth_db_host):
+    """This host's root password out of the environment, or (None, None).
+
+    The update service runs the deploy script with no terminal, so getpass() has
+    nothing to read from and provisioning would stop one step short of being
+    registered. The password arrives in the environment instead -- from the
+    update bundle's manifest (install.env), which the service exports into the
+    script it runs -- and never as an argument, which would put it in `ps` and
+    in the shell history of anyone reproducing the run by hand.
+
+    Per-host first, because the two auth DBs in a dual-broker unit are separate
+    deployments and need not share credentials; the bare name is the fallback
+    for the common case where they do, or where there is only one. The suffix is
+    the host with every non-alphanumeric character folded to '_', uppercased:
+
+      dronenet-tw-2.avilon.io  ->  AVILON_MYSQL_ROOT_PW_DRONENET_TW_2_AVILON_IO
+    """
+    suffix = ''.join(c if c.isalnum() else '_' for c in auth_db_host).upper()
+    for name in ('%s_%s' % (MYSQL_PW_ENV, suffix), MYSQL_PW_ENV):
+        value = os.environ.get(name)
+        if value:
+            return value, name
+    return None, None
+
 
 def register_device(auth_db_host, mysql_password):
     """Create this unit's broker credentials and ACLs on one server's MySQL.
@@ -861,6 +942,11 @@ if registers:
     # failure on one never aborts the others, so a typo'd password on the second
     # broker cannot undo a first registration that already committed.
     #
+    # The password comes from the environment when it is there and from a prompt
+    # when it is not, which is what lets one procedure serve both callers: an
+    # operator at the unit types it, and the update service supplies it through
+    # the manifest, having no terminal to type at.
+    #
     # On a terminal a failure is offered a retry, because the two likely causes
     # at this point are both fixable on the spot: a mistyped root password, and
     # a server that is not up yet on a first-time install. Everything else is
@@ -869,13 +955,37 @@ if registers:
     # explicit rather than silent, and still exits non-zero.
     failed = []
     for auth_db_host in auth_db_hosts:
+        mysql_password, env_name = mysql_password_from_env(auth_db_host)
         while True:
             print("registering %s on auth DB at %s" % (deviceName, auth_db_host))
-            mysql_password = getpass("Enter MySQL root password for %s: " % auth_db_host)
+            if env_name:
+                print("using the root password in $%s" % env_name)
+            elif sys.stdin.isatty():
+                mysql_password = getpass("Enter MySQL root password for %s: " % auth_db_host)
+            else:
+                # No tty and nothing in the environment: say which variable is
+                # missing rather than dying inside getpass on a closed stdin.
+                # Everything except registration is written by now, so this is
+                # reported like any other registration failure -- named, and
+                # non-zero at the end.
+                print("registration on %s SKIPPED: no terminal to prompt at and no password in the environment" % auth_db_host)
+                print("set $%s (or $%s_<HOST>) in the update bundle's manifest install.env" % (MYSQL_PW_ENV, MYSQL_PW_ENV))
+                failed.append(auth_db_host)
+                break
             try:
                 register_device(auth_db_host, mysql_password)
             except mysql.connector.Error as e:
                 print("registration on %s FAILED: %s" % (auth_db_host, e))
+                if env_name:
+                    # The environment's password is the one that just failed and
+                    # nothing can retype it, so retrying it would spin. Drop to
+                    # the prompt if there is somebody there, and give up if not.
+                    print("the password in $%s was rejected" % env_name)
+                    env_name = None
+                    if sys.stdin.isatty():
+                        continue
+                    failed.append(auth_db_host)
+                    break
                 if not sys.stdin.isatty():
                     failed.append(auth_db_host)
                     break

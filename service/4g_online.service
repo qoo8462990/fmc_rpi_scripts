@@ -3,6 +3,14 @@ Description=Internet Dial Service (wait for Quectel modem)
 After=rc.local.service
 Wants=rc.local.service
 
+# These belong in [Unit], not [Service]. They moved sections in systemd 230,
+# and the fleet runs 237, which reports the old placement as
+#   4g_online.service:16: Unknown lvalue 'StartLimitIntervalSec' in section 'Service'
+# and then ignores it -- so the 60s/5 policy written below was never actually
+# in force; the unit silently ran under the 10s/5 default instead.
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
 [Service]
 Type=idle
 
@@ -12,9 +20,6 @@ ExecStart=/bin/bash /home/avilon/fmc_rpi_scripts/shell/dial.sh
 
 Restart=always
 RestartSec=3s
-
-StartLimitIntervalSec=60
-StartLimitBurst=5
 
 [Install]
 WantedBy=multi-user.target
