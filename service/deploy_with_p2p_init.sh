@@ -34,13 +34,15 @@ echo "[p2p] fmu_init.py ${init_args[*]}"
 .pyenv/bin/python fmu_init.py "${init_args[@]}"
 init_status=$?
 if [ "$init_status" -ne 0 ]; then
-    # Registration is the only step that can fail this late -- config.yaml,
-    # config.ini and the camera configs are all written by then -- and it fails
-    # per host, naming what is left unregistered. Not fatal here on purpose:
-    # aborting would fail the update and roll the whole tree back over a unit
-    # that is provisioned but not yet on the auth DB, which one re-run fixes.
+    # Not fatal here on purpose: aborting would fail the update and roll the
+    # whole tree back, when one re-run of fmu_init.py fixes the unit. But a
+    # non-zero exit does not mean only registration failed -- an exception
+    # anywhere stops the script where it is, and config.ini, the camera configs
+    # and fmu-core's config.yaml are written in that order before registration.
+    # A per-host registration failure is reported by name; a traceback means
+    # everything after it was skipped.
     echo "[p2p] WARNING: fmu_init.py exited $init_status -- see the lines above."
-    echo "[p2p] config is written; a non-zero exit here means a host was left unregistered."
+    echo "[p2p] a traceback above means config was left partly written; re-run fmu_init.py ${init_args[*]}"
 fi
 
 service/deploy.sh

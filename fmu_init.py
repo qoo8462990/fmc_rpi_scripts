@@ -457,7 +457,7 @@ indoor_setting_template = "/home/avilon/fmc_rpi_scripts/indoor_config/setting_te
 indoor_setting_template_to = '/home/avilon/fmc_rpi_scripts/indoor_config/setting.json'
 if os.path.exists(indoor_setting_template_to):
     #test file empty
-    with open(indoor_setting_template_to) as file:
+    with open(indoor_setting_template_to, encoding='utf-8') as file:
         if len(file.read())==0:
             print("Detect empty config file. Try to fix it...")
             shutil.copy(indoor_setting_template, indoor_setting_template_to)
@@ -481,7 +481,7 @@ avi_mq = avilink.Monitor()
 
 
 # Load the YAML file
-with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r', encoding='utf-8') as file:
     data = yaml.safe_load(file)
 
 # Access the value on line 11 (/dev/ttyUSB1)
@@ -583,7 +583,7 @@ config['fc_info']['bootVer'] = boot_ver_str
 
 
 # replace yaml file 
-with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r') as file:
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'r', encoding='utf-8') as file:
     data = yaml.safe_load(file)
 # internet.type: the link whose RSSI the UI displays (p2p, wifi or wwan).
 data['internet']['type'] = args.interface
@@ -650,7 +650,7 @@ print("media <- %s" % data['media']['host'])
 if secondary and dual_camera:
     print("janus <- %s, host2 <- %s (dual camera streaming on)" % (janus_host, janus_host2))
 elif secondary:
-    print("janus <- %s; dual camera streaming off (host2 in the camera configs is kept)" % janus_host)
+    print("janus <- %s; dual camera streaming off, enableHost2: false (the host2 address is kept for switching back on)" % janus_host)
 elif from_menu:
     print("janus <- %s; host2 disabled (single-broker mode; its host in the camera configs is kept)" % janus_host)
 else:
@@ -660,7 +660,7 @@ data['fc_info']['port'] = config['fmu_info']['avicon_port']
 print("RSSI display source (internet.type) <- %s" % args.interface)
 
 
-with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w') as configfile:
+with open('/home/avilon/fmc_rpi_scripts/config.ini', 'w', encoding='utf-8') as configfile:
     config.write(configfile)
 
 def trailing_comment(value_text):
@@ -706,7 +706,10 @@ def patch_yaml_section(path, section, updates):
     not found are appended at the section's end -- a config predating the
     dual-janus block still comes out valid.
     """
-    with open(path, 'r') as f:
+    # Explicit utf-8, here and on every open() in this file: the update service
+    # runs us under systemd with no locale, where python 3.6 defaults to ascii,
+    # and the camera-app configs carry non-ascii comments ('→').
+    with open(path, 'r', encoding='utf-8') as f:
         lines = f.readlines()
 
     start = next((i for i, line in enumerate(lines)
@@ -753,7 +756,7 @@ def patch_yaml_section(path, section, updates):
                                                      updates[key])
                                       for key in missing]
 
-    with open(path, 'w') as f:
+    with open(path, 'w', encoding='utf-8') as f:
         f.writelines(lines)
 
 
@@ -823,7 +826,7 @@ for v4l2_streaming_path in ('/home/avilon/camera-app-v4l2/cmd/rb5/config.yaml',
             'pin':         serial10,
         })
 
-with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'w') as file:
+with open('/home/avilon/fmu-core/cmd/rb5/config.yaml', 'w', encoding='utf-8') as file:
     # sort_keys=False for the same reason as the camera configs: the file comes
     # back out in the order it was read, instead of alphabetized on every run.
     yaml.dump(data, file, default_flow_style=False, sort_keys=False)
