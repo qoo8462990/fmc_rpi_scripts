@@ -45,6 +45,12 @@ module_registered() {
 }
 
 dial_auto_apn() {
+    # ModemManager probes /dev/cdc-wdm0 for ~30s after boot. It never manages
+    # this modem ("No modems were found") but it makes quectel-CM init fail
+    # (EAGAIN) and, when its probe aborts, closes the MBIM session under an
+    # already-dialed link: wwan0 keeps its IP but RX stays 0 forever.
+    systemctl stop ModemManager.service 2>/dev/null
+
     local apns=("internet.iot" "internet")
 
     # try the APN that worked last time first
@@ -59,25 +65,38 @@ dial_auto_apn() {
         /home/avilon/quectel-CM/quectel-CM -s "$apn" &
         local cm_pid=$!
 
-        # wait for the connection to come up. Switch APN after ~30s, but only
-        # once the network is registered: killing quectel-CM mid-registration
-        # just restarts the attach and never converges, so while the modem is
-        # still searching keep waiting (up to ~150s) instead of switching.
+        # wait for the connection to come up, then decide when to switch APN:
+        # - PDN activated (wwan0 has an IP): first traffic can take a while on
+        #   some carriers, give it 90s. Killing an activated link too early
+        #   throws away a good APN and wastes minutes on the wrong one.
+        # - registered but no IP after 30s: data call is being rejected
+        #   (e.g. NwError 33 wrong APN), switch.
+        # - still searching: not the APN's fault, keep the dial running, but a
+        #   wrong-APN reject also detaches us into searching, so cap at 90s.
         local online=0
+        local ip_seen=0
+        local cm_died=0
+        local start_ts=$(date +%s)
         local waited=0
-        while [ "$waited" -lt 150 ]; do
+        # wall clock, not loop counts: the curl timeouts and AT probes inside
+        # one iteration can take 10s+, which made a "90s" window last minutes
+        while [ "$waited" -lt 90 ]; do
             sleep 3
-            waited=$((waited+3))
+            waited=$(( $(date +%s) - start_ts ))
             if ! kill -0 "$cm_pid" 2>/dev/null; then
                 echo "quectel-CM exited unexpectedly"
+                cm_died=1
                 break
             fi
             if check_online; then
                 online=1
                 break
             fi
-            if [ "$waited" -ge 30 ] && module_registered; then
-                echo "registered but no internet after ${waited}s"
+            if ip -4 addr show wwan0 2>/dev/null | grep -q "inet "; then
+                ip_seen=1
+            fi
+            if [ "$waited" -ge 30 ] && [ "$ip_seen" -eq 0 ] && module_registered; then
+                echo "registered but no data call after ${waited}s"
                 break
             fi
         done
@@ -87,6 +106,19 @@ dial_auto_apn() {
             echo "$apn" > "$last_apn_file"
             wait "$cm_pid"   # keep attached; if quectel-CM dies, redial
             echo "quectel-CM exited, redialing..."
+        elif [ "$cm_died" -eq 1 ]; then
+            # quectel-CM dying (modem busy at boot, usb hiccup) says nothing
+            # about the APN: retry the SAME one instead of switching away
+            wait "$cm_pid" 2>/dev/null
+            echo "retrying APN: $apn"
+            sleep 2
+        elif [ "$ip_seen" -eq 1 ]; then
+            # the network granted an IP, so the APN was accepted; no traffic
+            # means a dead data session, not a wrong APN: redial the same one
+            echo "IP assigned but no traffic with APN: $apn, redialing"
+            kill "$cm_pid" 2>/dev/null
+            wait "$cm_pid" 2>/dev/null
+            sleep 2
         else
             echo "No internet with APN: $apn, switching APN"
             kill "$cm_pid" 2>/dev/null
