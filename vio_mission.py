@@ -589,7 +589,7 @@ def on_message(client, userdata, message):
 					respPayload = json.dumps(respJson)
 					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/indoor_basemap" % droneSN
 					print(resTopic,"\n")
-					client.publish("resp topic:",topic = resTopic, payload = respPayload , qos = 0, retain = False)		
+					client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)		
 		except Exception as e:
 			print(e)
 
