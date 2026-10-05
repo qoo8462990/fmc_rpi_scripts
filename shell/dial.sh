@@ -28,6 +28,8 @@ extract_value() {
 # Dial with APN auto switch: user may have a SIM using "internet" or "internet.iot".
 # Try one APN, check internet through wwan0, switch to the other APN if it fails.
 last_apn_file=/var/tmp/4g_last_good_apn
+tti_log=/home/avilon/logs/4g_time_to_internet.log
+boot_online_logged=""
 
 # NOTE: the ping on the device does not support -I (bind interface),
 # so use curl bound to wwan0. https to 8.8.8.8 avoids depending on DNS
@@ -42,6 +44,32 @@ check_online() {
 module_registered() {
     timeout 5 bash -c 'exec 3<>/dev/QUECTEL_AT; printf "AT+CEREG?\r" >&3; sleep 1; timeout 2 cat <&3' 2>/dev/null \
     | grep -qE '\+CEREG: [0-9],[15]'
+}
+
+# The modem drops off USB and re-enumerates up to twice during boot (seen at
+# ~28s and ~34s uptime). A dial started across a re-enumeration fails, and one
+# started a few seconds after it can get an IP with a dead data path (RX 0).
+# Wait until the USB device number has stayed the same for 10s.
+modem_devnum() {
+    cat /sys/class/usbmisc/cdc-wdm0/device/../devnum 2>/dev/null
+}
+
+wait_modem_stable() {
+    local last="" stable=0 waited=0
+    while [ "$waited" -lt 60 ]; do
+        local cur=$(modem_devnum)
+        if [ -n "$cur" ] && [ "$cur" == "$last" ]; then
+            stable=$((stable+1))
+            [ "$stable" -ge 10 ] && return 0
+        else
+            [ -n "$last" ] && [ -n "$cur" ] && echo "modem re-enumerated (usb devnum $last -> $cur)"
+            stable=0
+            last=$cur
+        fi
+        sleep 1
+        waited=$((waited+1))
+    done
+    echo "modem not stable after 60s, dialing anyway"
 }
 
 dial_auto_apn() {
@@ -61,20 +89,22 @@ dial_auto_apn() {
     local idx=0
     while true; do
         local apn=${apns[$idx]}
+        wait_modem_stable
         echo "Dialing with APN: $apn"
         /home/avilon/quectel-CM/quectel-CM -s "$apn" &
         local cm_pid=$!
 
-        # wait for the connection to come up, then decide when to switch APN:
-        # - PDN activated (wwan0 has an IP): first traffic can take a while on
-        #   some carriers, give it 90s. Killing an activated link too early
-        #   throws away a good APN and wastes minutes on the wrong one.
+        # wait for the connection to come up, then decide what to do:
+        # - PDN activated (wwan0 has an IP) but no traffic 20s later: dead
+        #   data session (traffic normally passes within seconds); redial the
+        #   same APN, since the network accepted it.
         # - registered but no IP after 30s: data call is being rejected
         #   (e.g. NwError 33 wrong APN), switch.
         # - still searching: not the APN's fault, keep the dial running, but a
         #   wrong-APN reject also detaches us into searching, so cap at 90s.
         local online=0
         local ip_seen=0
+        local ip_ts=0
         local cm_died=0
         local start_ts=$(date +%s)
         local waited=0
@@ -92,8 +122,12 @@ dial_auto_apn() {
                 online=1
                 break
             fi
-            if ip -4 addr show wwan0 2>/dev/null | grep -q "inet "; then
+            if [ "$ip_seen" -eq 0 ] && ip -4 addr show wwan0 2>/dev/null | grep -q "inet "; then
                 ip_seen=1
+                ip_ts=$(date +%s)
+            fi
+            if [ "$ip_seen" -eq 1 ] && [ $(( $(date +%s) - ip_ts )) -ge 20 ]; then
+                break
             fi
             if [ "$waited" -ge 30 ] && [ "$ip_seen" -eq 0 ] && module_registered; then
                 echo "registered but no data call after ${waited}s"
@@ -104,6 +138,17 @@ dial_auto_apn() {
         if [ "$online" -eq 1 ]; then
             echo "Internet is up with APN: $apn"
             echo "$apn" > "$last_apn_file"
+            # time-to-internet per boot, first success only; average with:
+            # awk -F'uptime=' '{split($2,a," ");s+=a[1];n++} END{print s/n}' <log>
+            # skip after 600s uptime: a manual service restart is not a boot
+            if [ -z "$boot_online_logged" ] && [ "$(cut -d. -f1 /proc/uptime)" -lt 600 ]; then
+                boot_online_logged=1
+                mkdir -p "$(dirname "$tti_log")"
+                echo "$(date '+%F %T') uptime=$(cut -d' ' -f1 /proc/uptime) apn=$apn" >> "$tti_log"
+                # flush now: the board is often power-cycled within ~30s, before
+                # writeback, which leaves the file 0 bytes after the next boot
+                sync "$tti_log"
+            fi
             wait "$cm_pid"   # keep attached; if quectel-CM dies, redial
             echo "quectel-CM exited, redialing..."
         elif [ "$cm_died" -eq 1 ]; then
