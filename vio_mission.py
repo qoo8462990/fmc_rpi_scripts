@@ -27,7 +27,8 @@ import base64
 import ssl
 
 from vio_lib.vio_utils import BackEndCsv2MissionCsv,Indoor2DLoader,OnboardFileLoader,MapConfigLoader,GetTagMissionLoaderStatus
-from vio_lib.system_info import GetDiskFreeSpaceInfo
+from vio_lib.system_info import GetDiskFreeSpaceInfo,GetCapabilities
+from vio_lib.calibration_jobs import CalibrationJobs,CALIBRATION_PKG_IDS
 from vio_lib.wms import GetWmsUploadStatus
 
 indoor2Dconfig = Indoor2DLoader("/home/avilon/fmc_rpi_scripts/indoor_config/setting.json")
@@ -452,6 +453,14 @@ def on_message(client, userdata, message):
 					payload_info = json.loads(payload)
 					pkg_type = payload_info["pkg_type"]
 					pkg_id = payload_info["pkg_id"]
+					#calibration jobs run for minutes: queued to their own thread, acked from there
+					if pkg_type == 'cmd' and pkg_id in CALIBRATION_PKG_IDS:
+						resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/fmc_cmd" % droneSN
+						def calibration_reply(respJson, mq_client=client, topic=resTopic):
+							print(respJson)
+							mq_client.publish(topic = topic, payload = json.dumps(respJson), qos = 0, retain = False)
+						calibration_jobs.submit(payload_info, calibration_reply)
+						return
 					action = payload_info["action"]
 					odom_srv_arg_file_path = "/home/avilon/multi_vio_v2_ws/services/odom_argument.app_cmd"
 					non_correction_mode = False
@@ -540,7 +549,7 @@ def on_message(client, userdata, message):
 					respPayload = json.dumps(respJson)
 					resTopic = "Security/%s/mqtt_server/avilink/fmu_cmd/fmc_cmd" % droneSN
 					print(resTopic,"\n")
-					client.publish("resp topic:",topic = resTopic, payload = respPayload , qos = 0, retain = False)		
+					client.publish(topic = resTopic, payload = respPayload , qos = 0, retain = False)		
 			#indoor basemap
 			elif topicArray[3] == 'avilink' and topicArray[4] == 'fmu_cmd' and topicArray[5] == 'indoor_basemap':
 				try:
@@ -589,6 +598,17 @@ def on_subscribe(client, userdata, mid, granted_qos):
 
 mqtt_username = 'avicon'+data['fc_info']['displayserial36']
 pw = data['fc_info']['coreserial36']
+
+def publish_calibration_status(suffix, payload):
+	# depth_calibration_status / calibration_status, on every broker like system_info
+	topic = "Security/%s/mqtt_server/avilink/fmu_cmd/%s" % (mqtt_username, suffix)
+	status_payload = json.dumps(payload)
+	print(suffix, status_payload)
+	for mq_client in mqtt_clients:
+		mq_client.publish(topic = topic, payload = status_payload, qos = 0, retain = False)
+
+calibration_jobs = CalibrationJobs(publish_calibration_status, timestamp=get_utc_time)
+calibration_jobs.start()
 
 SYSTEM_CA = "/usr/lib/ssl/certs/ca-certificates.crt"
 
@@ -672,6 +692,9 @@ while True:
 	
 	if time_now-timer_1hz>=1.0:
 		system_info_json_data = GetDiskFreeSpaceInfo("/")
+		capabilities = GetCapabilities()
+		if capabilities is not None:
+			system_info_json_data["capabilities"] = capabilities
 		print("system_info:",system_info_json_data)
 		system_info_payload = json.dumps(system_info_json_data)
 		for mq_client in mqtt_clients:
