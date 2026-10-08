@@ -151,7 +151,7 @@ immediate on `…/fmu_cmd/fmc_cmd`:
 
 | `error` | when |
 | --- | --- |
-| `drone is armed` | `oak_calibration.sh arm-state` prints `armed` (`unknown` → allowed) |
+| `drone is armed` | `run_oak_calibration.sh arm-state` prints `armed` (`unknown` → allowed) |
 | `depth calibration in progress` | a depth job is running |
 | `calibration session active: <type>/<side>` | a recording runs (same side+type → `ack:1`, idempotent) |
 | `depth calibration disabled` | `OAK_EEPROM_CALIBRATION` is not 1, or `oak_dcl_node` is not installed |
@@ -170,16 +170,16 @@ AUTO refuses exactly as CHECK does. A run that loses the wrapper's lock
 `job_id` for APPLY):
 
 - `CHECK` — `systemd-run --unit=depth_calibration_job --collect
-  oak_calibration.sh dcl <side> calibrate --timeout 120` (calibrate, not check:
+  run_oak_calibration.sh dcl <side> calibrate --timeout 120` (calibrate, not check:
   check mode can stop short). The unit's output goes to
   `/tmp/fmc_calibration_jobs/<job_id>_check.log`; its `coverage … %, data … %`
   lines feed the live status and its last `RESULT <path>` line names the
-  result JSON. Then `oak_calibration.sh restore`. Phases `checking` → `result`
+  result JSON. Then `run_oak_calibration.sh restore`. Phases `checking` → `result`
   → `done`. The result and the `…_new_calibration.json` path are kept per side.
-- `APPLY` — `oak_calibration.sh dcl <side> apply --calibration <new>
+- `APPLY` — `run_oak_calibration.sh dcl <side> apply --calibration <new>
   --check-json <check> --yes` in the same transient unit, then `restore`. Final
   packet `applied:true`, `warning:"camera–IMU calibration may need re-verification"`.
-- `AUTO` — one button: `oak_calibration.sh dcl <side> auto --timeout 120` in
+- `AUTO` — one button: `run_oak_calibration.sh dcl <side> auto --timeout 120` in
   the same transient unit (watchdog 2 × 120 + 120 s), output in
   `/tmp/fmc_calibration_jobs/<job_id>_auto.log`, then `restore`. The wrapper
   checks; on grade `repair` it flashes the EEPROM once and runs a second DCL

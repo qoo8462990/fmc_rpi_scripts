@@ -19,10 +19,10 @@ long work runs in a transient unit (`systemd-run --unit=<name> --collect`),
 watched by a worker thread, while a status thread publishes at 1 Hz.
 
 AUTO (D1 dcl-auto A5-A8) is not an RB3 action: one job that checks, flashes
-on grade `repair` and verifies with a second pass (`oak_calibration.sh dcl
+on grade `repair` and verifies with a second pass (`run_oak_calibration.sh dcl
 <side> auto`, which prints `PHASE checking|applying|verifying`).
 
-The scripts are multi_vio_v2_ws's `oak_calibration.sh` (dcl / arm-state /
+The scripts are multi_vio_v2_ws's `run_oak_calibration.sh` (dcl / arm-state /
 restore, prints `RESULT <path>` last) and `record_calibration_session.sh`
 (writes /tmp/calibration_session_status.json). VIO stays down after a job;
 the app restarts it with vio_cmd.
@@ -48,7 +48,7 @@ DEPTH_UNIT = "depth_calibration_job"
 SESSION_UNIT = "calibration_session"
 
 WS_ROOT = "/home/avilon/multi_vio_v2_ws"
-WRAPPER = WS_ROOT + "/oak_calibration.sh"
+WRAPPER = WS_ROOT + "/run_oak_calibration.sh"
 SESSION_SCRIPT = WS_ROOT + "/record_calibration_session.sh"
 DYNAMIC_ENV = WS_ROOT + "/services/config/dynamic_env.conf"
 DCL_BINARY = WS_ROOT + "/install/lib/oak_cams/oak_dcl_node"
@@ -160,7 +160,7 @@ def sides_from_camera_setting(text):
     """Sides whose SoM id is set in camera_setting.sh, in SIDES order.
 
     A single-OAK unit names its down/front board only front_camera_ID (the
-    variable the -f launch paths use); oak_calibration.sh maps down/front to it
+    variable the -f launch paths use); run_oak_calibration.sh maps down/front to it
     when down_front_camera_id is unset, and so does this."""
     env = parse_env_text(text or "")
     present = set()
@@ -242,7 +242,7 @@ def parse_coverage(text):
 
 
 def parse_result_path(text):
-    """Path from the last `RESULT <path>` line of oak_calibration.sh."""
+    """Path from the last `RESULT <path>` line of run_oak_calibration.sh."""
     path = None
     for line in (text or "").splitlines():
         line = line.strip()
@@ -779,7 +779,7 @@ class CalibrationJobs(object):
     def _restore(self):
         code, out = self._run(["/bin/bash", self.wrapper, "restore"], timeout=SCRIPT_TIMEOUT_S)
         if code != 0:
-            print("[calibration] oak_calibration.sh restore failed:", code, (out or "").strip()[-300:])
+            print("[calibration] run_oak_calibration.sh restore failed:", code, (out or "").strip()[-300:])
 
     def _run_depth(self, job, rec):
         try:

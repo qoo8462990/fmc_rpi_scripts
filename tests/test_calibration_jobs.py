@@ -110,7 +110,7 @@ class Harness(object):
             timestamp=lambda: 123, env_path=str(root / "dynamic_env.conf"),
             dcl_binary=str(root / "oak_dcl_node"), config_root=str(root / "individual_config"),
             id_file=str(root / "serial_number"), progress_file=str(root / "progress.json"),
-            log_dir=str(root / "logs"), wrapper="/w/oak_calibration.sh", session_script="/w/record.sh")
+            log_dir=str(root / "logs"), wrapper="/w/run_oak_calibration.sh", session_script="/w/record.sh")
 
     def depth(self, action, side="front", job_id=None):
         p = {"pkg_type": "cmd", "pkg_id": "depth_calibration_cmd", "action": action,
@@ -128,7 +128,7 @@ class Harness(object):
         return [p for (_, s, p) in self.published if s == suffix]
 
     def dcl_unit(self, mode_reports):
-        """systemd-run of oak_calibration.sh dcl: writes the log with the
+        """systemd-run of run_oak_calibration.sh dcl: writes the log with the
         coverage lines + RESULT line and the result JSON (S3/S9)."""
         def run(argv):
             log = argv[argv.index("-c") + 2]
@@ -254,8 +254,8 @@ def test_check_runs_calibrate_in_transient_unit_and_reports_result(env):
     run = h.runner.ran("systemd-run")[0]
     assert run[:3] == ["systemd-run", "--unit=depth_calibration_job", "--collect"]
     assert not any(a.startswith("--property") or a.startswith("-p") for a in run)
-    assert run[-7:] == ["/bin/bash", "/w/oak_calibration.sh", "dcl", "front", "calibrate", "--timeout", "120"]
-    assert h.runner.ran("/w/oak_calibration.sh", "restore")
+    assert run[-7:] == ["/bin/bash", "/w/run_oak_calibration.sh", "dcl", "front", "calibrate", "--timeout", "120"]
+    assert h.runner.ran("/w/run_oak_calibration.sh", "restore")
     final = h.statuses("depth_calibration_status")[-1]
     assert final["active"] == 0 and final["phase"] == "done"
     assert final["job_id"] == ack["job_id"] and final["camera_side"] == "front"
@@ -287,7 +287,7 @@ def test_apply_flashes_the_checked_files_and_reports_applied(env):
     ack = h.depth("APPLY", "front", job_id=job_id)
     assert ack["ack"] == 1 and ack["job_id"] == job_id
     run = h.runner.ran("systemd-run")[-1]
-    assert run[-9:] == ["/w/oak_calibration.sh", "dcl", "front", "apply", "--calibration",
+    assert run[-9:] == ["/w/run_oak_calibration.sh", "dcl", "front", "apply", "--calibration",
                         "/r/MX123_BC_20261005_120000_new_calibration.json", "--check-json",
                         str(env / "results" / "MX123_BC_20261005_120000_calibrate.json"), "--yes"]
     h.jobs.tick()
@@ -600,7 +600,7 @@ VERIFY_OK = {"grade": "ok", "rotation_change_deg": [0.001, 0.004, 0.0], "rotatio
 
 
 def auto_report(outcome):
-    """A4 JSON for each outcome, as oak_calibration.sh dcl <side> auto writes it."""
+    """A4 JSON for each outcome, as run_oak_calibration.sh dcl <side> auto writes it."""
     grade = {"ok": "ok", "factory": "factory", "insufficient": "insufficient"}.get(outcome, "repair")
     check = dict(CHECK_REPAIR, grade=grade)
     applied = outcome in ("repaired", "repaired_unverified")
@@ -633,7 +633,7 @@ def auto_unit(h, report, exit_code):
                 json.dump(report, f)
             lines.append("RESULT " + path)
         else:
-            lines = ["BUSY: oak_calibration.sh is already running"]
+            lines = ["BUSY: run_oak_calibration.sh is already running"]
         with open(log, "w") as f:
             f.write("\n".join(lines) + "\n")
         with open(log + ".exit", "w") as f:
@@ -654,9 +654,9 @@ def test_auto_reports_every_outcome(env, outcome):
     assert ack["job_id"].startswith("dc-")
     run = h.runner.ran("systemd-run")[0]
     assert run[:3] == ["systemd-run", "--unit=depth_calibration_job", "--collect"]
-    assert run[-8:] == ["/bin/bash", "/w/oak_calibration.sh", "dcl", "front", "auto", "--timeout", "120",
+    assert run[-8:] == ["/bin/bash", "/w/run_oak_calibration.sh", "dcl", "front", "auto", "--timeout", "120",
                         "--no-restore"]
-    assert h.runner.ran("/w/oak_calibration.sh", "restore"), "restored after the job"
+    assert h.runner.ran("/w/run_oak_calibration.sh", "restore"), "restored after the job"
     h.jobs.tick()
     packets = h.statuses("depth_calibration_status")
     assert len(packets) == 1
