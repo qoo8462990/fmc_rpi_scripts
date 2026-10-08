@@ -1,11 +1,12 @@
 """App-driven OAK calibration jobs on the RB5: depth_calibration_cmd (DCL
-check / apply) and camera_calibration_cmd (calibration bag recording).
+check / apply / one-button auto) and camera_calibration_cmd (calibration bag
+recording).
 
 The wire is the RB3 contract, unchanged (mission_commander_rs
 depth_calibration.rs / camera_calibration.rs):
 
     fmc_cmd  {"pkg_id":"depth_calibration_cmd",
-              "action":"PREVIEW_START|PREVIEW_STOP|CHECK|APPLY|CANCEL",
+              "action":"PREVIEW_START|PREVIEW_STOP|CHECK|APPLY|AUTO|CANCEL",
               "camera_side":"front|down|left|right|up|back", "job_id":"<str>"}
     fmc_cmd  {"pkg_id":"camera_calibration_cmd","action":"CAMERA_CALIBRATION",
               "camera_side":..., "enable":1|0, "calibration_type":"static|dynamic"}
@@ -16,6 +17,10 @@ depth_calibration.rs / camera_calibration.rs):
 One job at a time across both features. Every command is acked at once; the
 long work runs in a transient unit (`systemd-run --unit=<name> --collect`),
 watched by a worker thread, while a status thread publishes at 1 Hz.
+
+AUTO (D1 dcl-auto A5-A8) is not an RB3 action: one job that checks, flashes
+on grade `repair` and verifies with a second pass (`oak_calibration.sh dcl
+<side> auto`, which prints `PHASE checking|applying|verifying`).
 
 The scripts are multi_vio_v2_ws's `oak_calibration.sh` (dcl / arm-state /
 restore, prints `RESULT <path>` last) and `record_calibration_session.sh`
@@ -65,6 +70,8 @@ APPLY_MAX_AGE_S = 10 * 60
 DCL_TIMEOUT_S = 120
 # The wrapper times DCL out itself; this only catches a hung unit.
 DEPTH_UNIT_MAX_S = DCL_TIMEOUT_S + 180
+# AUTO: two DCL passes and at most one flash (A8).
+AUTO_UNIT_MAX_S = 2 * DCL_TIMEOUT_S + 120
 SCRIPT_TIMEOUT_S = 180
 ARM_STATE_TIMEOUT_S = 5
 STOP_WAIT_S = 15
@@ -81,10 +88,17 @@ ERR_SIDE = "side not on this airframe"
 ERR_STALE = "stale check, run CHECK again"
 ERR_GRADE = "grade is {grade}, nothing to apply"
 ERR_PREVIEW = "preview not supported on this drone"
+ERR_FLASHING = "cannot cancel while flashing the EEPROM"
+ERR_LOCKED = "calibration in progress"      # wrapper exit 75: lock held (A2)
+
+WRAPPER_BUSY_EXIT = 75
+AUTO_PHASES = ("checking", "applying", "verifying")
+AUTO_OUTCOMES = ("ok", "repaired", "repaired_unverified", "factory", "insufficient", "apply_failed")
 
 WARN_APPLIED = "camera–IMU calibration may need re-verification"
 
 _COVERAGE_RE = re.compile(r"coverage\s+([0-9.]+)\s*%,\s*data\s+([0-9.]+)\s*%")
+_PHASE_RE = re.compile(r"^PHASE\s+(\S+)\s*$", re.M)
 _ERROR_PREFIXES = ("Error:", "ERROR:", "REFUSED:", "Timeout:", "READ-BACK")
 
 
@@ -231,6 +245,28 @@ def parse_result_path(text):
     return path
 
 
+def parse_phase(text):
+    """(phase, text after that PHASE line) for the last `PHASE <p>` line of
+    `dcl auto` output with a known phase; (None, text) when there is none."""
+    phase, start = None, 0
+    for m in _PHASE_RE.finditer(text or ""):
+        if m.group(1) in AUTO_PHASES:
+            phase, start = m.group(1), m.end()
+    return phase, (text or "")[start:]
+
+
+def auto_outcome(report):
+    """(outcome, applied, check, verify, error) of a `dcl auto` result JSON
+    (A4); outcome None when the JSON is not an A4 result."""
+    outcome = report.get("outcome")
+    if outcome not in AUTO_OUTCOMES:
+        return None, False, None, None, report.get("error") or "unexpected auto result (outcome %r)" % outcome
+    check = report.get("check") if isinstance(report.get("check"), dict) else None
+    verify = report.get("verify") if isinstance(report.get("verify"), dict) else None
+    error = report.get("error") if isinstance(report.get("error"), str) and report.get("error") else None
+    return outcome, report.get("applied") is True, check, verify, error
+
+
 def last_error_line(text):
     err = None
     for line in (text or "").splitlines():
@@ -353,8 +389,8 @@ class DepthJob(object):
     def __init__(self, job_id, side, kind, started):
         self.job_id = job_id
         self.side = side
-        self.kind = kind            # "check" | "apply"
-        self.phase = "checking" if kind == "check" else "applying"
+        self.kind = kind            # "check" | "apply" | "auto"
+        self.phase = "applying" if kind == "apply" else "checking"
         self.started = started
         self.coverage_pct = None
         self.data_pct = None
@@ -364,6 +400,9 @@ class DepthJob(object):
         self.error = None
         self.cancel = False
         self.finished = False       # next tick sends the final packet
+        self.outcome = None         # AUTO only: A4 outcome
+        self.verify = None          # AUTO only: pass-2 result
+        self.log_path = None        # AUTO: read by CANCEL for the current phase
 
     def payload(self, now):
         p = {
@@ -378,6 +417,9 @@ class DepthJob(object):
         }
         if self.result is not None:
             p["result"] = self.result
+        if self.kind == "auto" and self.finished and self.outcome is not None:
+            p["outcome"] = self.outcome
+            p["verify"] = self.verify
         if self.warning:
             p["warning"] = self.warning
         if self.error:
@@ -537,8 +579,8 @@ class CalibrationJobs(object):
 
         if action in ("PREVIEW_START", "PREVIEW_STOP"):
             return refuse(ERR_PREVIEW)
-        if action not in ("CHECK", "APPLY", "CANCEL"):
-            return refuse("invalid action (expected CHECK|APPLY|CANCEL)")
+        if action not in ("CHECK", "APPLY", "AUTO", "CANCEL"):
+            return refuse("invalid action (expected CHECK|APPLY|AUTO|CANCEL)")
         if action == "CANCEL":
             return self._cancel_depth(payload, req_job_id, refuse)
 
@@ -558,6 +600,13 @@ class CalibrationJobs(object):
                 job_id = self._new_job_id()
                 self.checks.pop(side, None)  # a new CHECK supersedes the old one
                 job = DepthJob(job_id, side, "check", now)
+                self.job = job
+                self._last_depth_pub = None
+                self._spawn(lambda: self._run_depth(job, None))
+            elif action == "AUTO":
+                job_id = self._new_job_id()
+                self.checks.pop(side, None)  # the EEPROM may change under it
+                job = DepthJob(job_id, side, "auto", now)
                 self.job = job
                 self._last_depth_pub = None
                 self._spawn(lambda: self._run_depth(job, None))
@@ -584,8 +633,14 @@ class CalibrationJobs(object):
                 return refuse("no active job")
             if req_job_id and req_job_id != job.job_id:
                 return refuse("job_id does not match the active job")
-            if job.kind == "apply":
-                return refuse("cannot cancel while flashing the EEPROM")
+            if job.kind == "auto" and job.log_path:
+                # The worker polls the log every POLL_S; read the phase now so a
+                # flash that just started is not stopped half-written.
+                phase, _ = parse_phase(_read_text(job.log_path))
+                if phase:
+                    job.phase = phase
+            if job.kind == "apply" or job.phase == "applying":
+                return refuse(ERR_FLASHING)
             job.cancel = True
             job_id = job.job_id
         self._spawn(lambda: self._run(["systemctl", "stop", DEPTH_UNIT], timeout=60))
@@ -645,12 +700,14 @@ class CalibrationJobs(object):
             for k, v in fields.items():
                 setattr(job, k, v)
 
-    def _finish(self, job, phase, error=None, applied=False, warning=None):
+    def _finish(self, job, phase, error=None, applied=False, warning=None, outcome=None, verify=None):
         with self._lock:
             job.phase = phase
             job.error = error
             job.applied = applied
             job.warning = warning
+            job.outcome = outcome
+            job.verify = verify
             job.finished = True
             if job.kind == "apply" and applied:
                 self.checks.pop(job.side, None)  # one APPLY per CHECK
@@ -670,9 +727,10 @@ class CalibrationJobs(object):
             return "cannot start %s: %s" % (unit, (out or "").strip() or "systemd-run failed")
         return None
 
-    def _wait_unit(self, job, unit, log_path):
-        """Poll until the unit is gone; live coverage from the log. Returns
-        the log text and whether the watchdog stopped it."""
+    def _wait_unit(self, job, unit, log_path, max_s=DEPTH_UNIT_MAX_S, phases=False):
+        """Poll until the unit is gone; live coverage (and, for AUTO, the
+        PHASE lines) from the log. Returns the log text and whether the
+        watchdog stopped it."""
         t0 = self._clock()
         timed_out = False
         cancel_sent = False
@@ -682,15 +740,35 @@ class CalibrationJobs(object):
                 cancel_sent = True
                 self._run(["systemctl", "stop", unit], timeout=60)
                 continue
-            cov = parse_coverage(_read_text(log_path))
-            if cov:
-                self._set(job, coverage_pct=cov[0], data_pct=cov[1])
-            if self._clock() - t0 > DEPTH_UNIT_MAX_S:
+            text = _read_text(log_path)
+            if phases:
+                self._follow_phase(job, text)
+            else:
+                cov = parse_coverage(text)
+                if cov:
+                    self._set(job, coverage_pct=cov[0], data_pct=cov[1])
+            if self._clock() - t0 > max_s:
                 timed_out = True
                 self._run(["systemctl", "stop", unit], timeout=60)
                 break
             self._sleep(POLL_S)
         return _read_text(log_path) or "", timed_out
+
+    def _follow_phase(self, job, text):
+        """AUTO: phase from the last PHASE line; coverage from that pass only
+        (verifying starts at null, applying keeps the check's values)."""
+        phase, tail = parse_phase(text)
+        # Only pass 2 follows a PHASE line that resets coverage; before it the
+        # last line of the whole log is pass 1's, even if PHASE applying came
+        # in the same poll.
+        cov = parse_coverage(tail if phase == "verifying" else text)
+        with self._lock:
+            if phase and phase != job.phase and not job.finished:
+                job.phase = phase
+                if phase == "verifying":
+                    job.coverage_pct = job.data_pct = None
+            if cov:
+                job.coverage_pct, job.data_pct = cov
 
     def _restore(self):
         code, out = self._run(["/bin/bash", self.wrapper, "restore"], timeout=SCRIPT_TIMEOUT_S)
@@ -701,6 +779,8 @@ class CalibrationJobs(object):
         try:
             if job.kind == "check":
                 self._run_check(job)
+            elif job.kind == "auto":
+                self._run_auto(job)
             else:
                 self._run_apply(job, rec)
         except Exception as e:
@@ -781,6 +861,60 @@ class CalibrationJobs(object):
             self._finish(job, "done", applied=True, warning=WARN_APPLIED)
         else:
             self._finish(job, "error", error=error)
+
+    def _run_auto(self, job):
+        """dcl auto: check, flash on grade repair, verify (A1-A8)."""
+        try:
+            os.makedirs(self.log_dir, exist_ok=True)
+        except OSError:
+            pass
+        log_path = os.path.join(self.log_dir, job.job_id + "_auto.log")
+        argv = ["/bin/bash", self.wrapper, "dcl", job.side, "auto", "--timeout", str(DCL_TIMEOUT_S)]
+        err = self._start_unit(DEPTH_UNIT, log_path, argv)
+        if err:
+            self._restore()
+            self._finish(job, "error", error=err)
+            return
+        self._set(job, log_path=log_path)
+        log, timed_out = self._wait_unit(job, DEPTH_UNIT, log_path, max_s=AUTO_UNIT_MAX_S, phases=True)
+        self._follow_phase(job, log)
+        exit_text = (_read_text(log_path + ".exit") or "").strip()
+        # Past the flash once verifying started: the EEPROM is written even if
+        # the run ends without a result.
+        flashed = job.phase == "verifying"
+        warning = WARN_APPLIED if flashed else None
+        path = parse_result_path(log)
+        report = _read_json(path) if path else None
+        error = None
+        if exit_text == str(WRAPPER_BUSY_EXIT):
+            error = ERR_LOCKED
+        elif job.cancel:
+            error = "cancelled"
+        elif timed_out:
+            error = "DCL did not finish in time"
+        elif report is None:
+            error = ("unreadable %s" % path) if path else (last_error_line(log) or "DCL produced no result")
+        if error is not None:
+            self._restore()
+            self._finish(job, "error", error=error, applied=flashed, warning=warning)
+            return
+        outcome, applied, check, verify, error = auto_outcome(report)
+        if outcome is None:
+            self._restore()
+            self._finish(job, "error", error=error, applied=flashed, warning=warning)
+            return
+        last = verify if verify is not None else check
+        with self._lock:
+            job.result = check
+            if last is not None:
+                cov_pct, data_pct = _num(last, "coverage_pct"), _num(last, "data_pct")
+                if cov_pct is not None:
+                    job.coverage_pct = cov_pct
+                if data_pct is not None:
+                    job.data_pct = data_pct
+        self._restore()
+        self._finish(job, "done", error=error, applied=applied,
+                     warning=WARN_APPLIED if applied else None, outcome=outcome, verify=verify)
 
     # -- recording session --------------------------------------------------
 

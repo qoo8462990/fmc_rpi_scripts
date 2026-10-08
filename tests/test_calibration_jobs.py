@@ -574,3 +574,323 @@ def test_capabilities_cache_reads_at_most_every_5s():
         cache.get()
         clock.t += 1.0
     assert len(reads) == 2
+
+
+# ---------------------------------------------------------------------------
+# AUTO: check -> flash on repair -> verify (D1 dcl-auto A1-A8)
+# ---------------------------------------------------------------------------
+
+CHECK_REPAIR = dict(RESULT_REPAIR, coverage_pct=90.6, data_pct=100.0)
+VERIFY_OK = {"grade": "ok", "rotation_change_deg": [0.001, 0.004, 0.0], "rotation_deg": 0.0041,
+             "sampson_current_px": 0.29, "sampson_achievable_px": 0.28,
+             "depth_error_pct": {"1": 0.2, "2": 0.4, "5": 1.0, "10": 2.0}, "coverage_pct": 88.1, "data_pct": 97.5}
+
+
+def auto_report(outcome):
+    """A4 JSON for each outcome, as oak_calibration.sh dcl <side> auto writes it."""
+    grade = {"ok": "ok", "factory": "factory", "insufficient": "insufficient"}.get(outcome, "repair")
+    check = dict(CHECK_REPAIR, grade=grade)
+    applied = outcome in ("repaired", "repaired_unverified")
+    verify = None
+    if applied:
+        verify = VERIFY_OK if outcome == "repaired" else dict(VERIFY_OK, grade="repair", coverage_pct=70.0)
+    return {"outcome": outcome, "side": "front", "pair": "BC", "mxid": "MX123", "applied": applied,
+            "check": check, "verify": verify,
+            "check_json": "/r/MX123_BC_20261008_120000_calibrate.json",
+            "verify_json": "/r/MX123_BC_20261008_120300_calibrate.json" if applied else None,
+            "error": "EEPROM read-back mismatch" if outcome == "apply_failed" else None}
+
+
+AUTO_EXIT = {"ok": 0, "repaired": 0, "repaired_unverified": 1, "factory": 1, "insufficient": 1,
+             "apply_failed": 1}
+
+
+def auto_unit(h, report, exit_code):
+    """systemd-run of `dcl <side> auto`: PHASE lines, coverage per pass, RESULT last."""
+    def run(argv):
+        log = argv[argv.index("-c") + 2]
+        lines = ["PHASE checking", "  coverage 45.0 %, data 63.6 %", "  coverage 90.6 %, data 100.0 %"]
+        if report is not None:
+            if report.get("check", {}).get("grade") == "repair":
+                lines += ["PHASE applying", "flashed, read-back ok"]
+                if report["applied"]:
+                    lines += ["PHASE verifying", "  coverage 88.1 %, data 97.5 %"]
+            path = str(h.root / "results" / "MX123_BC_20261008_120000_auto.json")
+            with open(path, "w") as f:
+                json.dump(report, f)
+            lines.append("RESULT " + path)
+        else:
+            lines = ["BUSY: oak_calibration.sh is already running"]
+        with open(log, "w") as f:
+            f.write("\n".join(lines) + "\n")
+        with open(log + ".exit", "w") as f:
+            f.write("%d\n" % exit_code)
+        h.runner.units["depth_calibration_job"] = "inactive"
+    h.runner.on_run["depth_calibration_job"] = run
+
+
+@pytest.mark.parametrize("outcome", sorted(AUTO_EXIT))
+def test_auto_reports_every_outcome(env, outcome):
+    h = Harness(env)
+    report = auto_report(outcome)
+    auto_unit(h, report, AUTO_EXIT[outcome])
+    h.jobs.checks["front"] = "an older CHECK"
+    ack = h.depth("AUTO", "front")
+    assert ack == {"pkg_type": "res", "pkg_id": "depth_calibration_cmd", "action": "AUTO",
+                   "camera_side": "front", "ack": 1, "job_id": ack["job_id"], "timestamp": 123}
+    assert ack["job_id"].startswith("dc-")
+    run = h.runner.ran("systemd-run")[0]
+    assert run[:3] == ["systemd-run", "--unit=depth_calibration_job", "--collect"]
+    assert run[-7:] == ["/bin/bash", "/w/oak_calibration.sh", "dcl", "front", "auto", "--timeout", "120"]
+    assert h.runner.ran("/w/oak_calibration.sh", "restore"), "restored after the job"
+    h.jobs.tick()
+    packets = h.statuses("depth_calibration_status")
+    assert len(packets) == 1
+    final = packets[0]
+    applied = outcome in ("repaired", "repaired_unverified")
+    expected_keys = {"active", "job_id", "camera_side", "phase", "elapsed_s", "coverage_pct", "data_pct",
+                     "applied", "result", "outcome", "verify"}
+    if applied:
+        expected_keys.add("warning")
+    if outcome == "apply_failed":
+        expected_keys.add("error")
+    assert set(final) == expected_keys
+    assert (final["active"], final["phase"], final["outcome"], final["applied"]) == (0, "done", outcome, applied)
+    assert final["job_id"] == ack["job_id"] and final["camera_side"] == "front"
+    assert final["result"] == report["check"]
+    assert final["verify"] == report["verify"]
+    if applied:
+        assert final["warning"] == "camera–IMU calibration may need re-verification"
+        assert (final["coverage_pct"], final["data_pct"]) == (report["verify"]["coverage_pct"],
+                                                              report["verify"]["data_pct"])
+    else:
+        assert final["verify"] is None
+        assert (final["coverage_pct"], final["data_pct"]) == (90.6, 100.0)
+    if outcome == "apply_failed":
+        assert final["error"] == "EEPROM read-back mismatch"
+    assert "front" not in h.jobs.checks, "AUTO drops the side's older CHECK"
+    assert h.depth("APPLY", "front", job_id=ack["job_id"])["error"] == "stale check, run CHECK again"
+    h.jobs.tick()
+    assert len(h.statuses("depth_calibration_status")) == 1, "exactly one final packet"
+
+
+def test_auto_has_the_check_refusals(env):
+    h = Harness(env)
+    h.runner.arm = "armed"
+    assert h.depth("AUTO")["error"] == "drone is armed"
+    h.runner.arm = "disarmed"
+    cfg = env / "individual_config" / DRONE_ID / "config" / "oak_config" / "camera_setting.sh"
+    cfg.write_text("export down_front_camera_id='18443010A1'\n")
+    assert h.depth("AUTO", "left")["error"] == "side not on this airframe"
+    assert h.camera("front", 1, "static")["ack"] == 1
+    assert h.depth("AUTO", "front")["error"] == "calibration session active: static/front"
+    (env / "dynamic_env.conf").write_text("OAK_EEPROM_CALIBRATION=0\n")
+    assert h.depth("AUTO")["error"] == "depth calibration disabled"
+    assert not h.runner.ran("dcl")
+
+    (env / "dynamic_env.conf").write_text("OAK_EEPROM_CALIBRATION=1\n")
+    h = Harness(env, inline=False)
+    h.runner.on_run["depth_calibration_job"] = lambda argv: None
+    assert h.depth("AUTO", "front")["ack"] == 1
+    _wait_for(lambda: h.runner.ran("systemd-run"))
+    assert h.depth("AUTO", "down")["error"] == "depth calibration in progress"
+    assert h.depth("CHECK", "down")["error"] == "depth calibration in progress"
+    h.runner.units["depth_calibration_job"] = "inactive"
+    for t in h.threads:
+        t.join(5)
+        assert not t.is_alive()
+
+
+def test_auto_wrapper_busy_exit_75_is_calibration_in_progress(env):
+    h = Harness(env)
+    auto_unit(h, None, 75)
+    assert h.depth("AUTO", "front")["ack"] == 1
+    h.jobs.tick()
+    final = h.statuses("depth_calibration_status")[-1]
+    assert (final["active"], final["phase"], final["error"], final["applied"]) == \
+        (0, "error", "calibration in progress", False)
+    assert "outcome" not in final and "verify" not in final and "warning" not in final
+    assert h.runner.ran("restore")
+
+
+def test_auto_without_result_is_an_error(env):
+    h = Harness(env)
+
+    def run(argv):
+        log = argv[argv.index("-c") + 2]
+        with open(log, "w") as f:
+            f.write("PHASE checking\nError: device not found\n")
+        with open(log + ".exit", "w") as f:
+            f.write("1\n")
+        h.runner.units["depth_calibration_job"] = "inactive"
+    h.runner.on_run["depth_calibration_job"] = run
+    h.depth("AUTO")
+    h.jobs.tick()
+    final = h.statuses("depth_calibration_status")[-1]
+    assert (final["phase"], final["error"], final["applied"]) == ("error", "Error: device not found", False)
+
+
+class AutoDriver(object):
+    """Drives a threaded AUTO job by appending to its unit log under a fake clock."""
+
+    def __init__(self, env):
+        self.h = Harness(env, inline=False)
+        self.h.runner.on_run["depth_calibration_job"] = lambda argv: None   # runs until told
+        self.gate = threading.Event()
+        self.h.runner.restore_gate = self.gate
+        self.ack = self.h.depth("AUTO", "front")
+        _wait_for(lambda: self.h.runner.ran("systemd-run"))
+        self.log = os.path.join(str(env / "logs"), self.ack["job_id"] + "_auto.log")
+        _wait_for(lambda: self.h.jobs.job.log_path is not None)
+
+    def write(self, *lines):
+        with open(self.log, "a") as f:
+            f.write("".join(l + "\n" for l in lines))
+
+    def phase_is(self, phase):
+        _wait_for(lambda: self.h.jobs.job.phase == phase)
+
+    def exit(self, report, code):
+        path = str(self.h.root / "results" / "MX123_BC_20261008_120000_auto.json")
+        if report is not None:
+            with open(path, "w") as f:
+                json.dump(report, f)
+            self.write("RESULT " + path)
+        with open(self.log + ".exit", "w") as f:
+            f.write("%d\n" % code)
+        self.h.runner.units["depth_calibration_job"] = "inactive"
+
+    def finish(self):
+        self.gate.set()
+        for t in self.h.threads:
+            t.join(5)
+            assert not t.is_alive()
+        self.h.jobs.tick()
+        return self.h.statuses("depth_calibration_status")[-1]
+
+
+def test_auto_phases_live_coverage_and_no_gap_over_5s(env):
+    d = AutoDriver(env)
+    h = d.h
+    t_start = h.clock()
+    script = {
+        10: ("PHASE checking", "  coverage 45.0 %, data 63.6 %"),
+        60: ("  coverage 90.6 %, data 100.0 %",),
+        120: ("PHASE applying",),
+        160: ("flashed, read-back ok", "PHASE verifying"),
+        200: ("  coverage 30.0 %, data 40.0 %",),
+    }
+    waits = {10: lambda j: j.data_pct == 63.6, 60: lambda j: j.data_pct == 100.0,
+             120: lambda j: j.phase == "applying", 160: lambda j: j.phase == "verifying",
+             200: lambda j: j.data_pct == 40.0}
+    for step in range(600):                       # 300 s of fake time, 0.5 s steps
+        h.clock.t += 0.5
+        if step in script:
+            d.write(*script[step])
+            _wait_for(lambda: waits[step](h.jobs.job))
+        if step == 120:
+            assert h.depth("CANCEL")["error"] == "cannot cancel while flashing the EEPROM"
+            assert not h.runner.ran("systemctl", "stop", "depth_calibration_job")
+        if step == 300:
+            d.exit(auto_report("repaired"), 0)
+            _wait_for(lambda: h.runner.ran("restore"))
+        if step == 380:                           # restore takes 40 s of fake time
+            d.gate.set()
+            _wait_for(lambda: h.jobs.job is None or h.jobs.job.finished)
+        h.jobs.tick()
+        if h.jobs.job is None:
+            break
+    times = [t for (t, s, _) in h.published if s == "depth_calibration_status"]
+    packets = h.statuses("depth_calibration_status")
+    gaps = [b - a for a, b in zip(times, times[1:])]
+    assert max(gaps) <= 1.0 and max(gaps) < 5.0
+    assert times[0] - t_start <= 1.0
+    phases = []
+    for p in packets:
+        if not phases or phases[-1] != p["phase"]:
+            phases.append(p["phase"])
+    assert phases == ["checking", "applying", "verifying", "done"]
+    applying = [p for p in packets if p["phase"] == "applying"]
+    assert all((p["coverage_pct"], p["data_pct"]) == (90.6, 100.0) for p in applying), "check values kept"
+    verifying = [p for p in packets if p["phase"] == "verifying"]
+    assert (verifying[0]["coverage_pct"], verifying[0]["data_pct"]) == (None, None), "pass 2 starts fresh"
+    assert any(p["data_pct"] == 40.0 for p in verifying)
+    assert all(p["active"] == 1 and "outcome" not in p and "verify" not in p for p in packets[:-1])
+    final = packets[-1]
+    assert (final["active"], final["outcome"], final["applied"]) == (0, "repaired", True)
+    assert [p["active"] for p in packets].count(0) == 1
+
+
+def test_auto_cancel_reads_the_phase_before_the_worker_polls(env):
+    d = AutoDriver(env)
+    d.h.runner.lock.acquire()           # freeze the worker's poll (runner calls block)
+    try:
+        time.sleep(0.05)                # let an in-flight poll reach the runner and block
+        d.write("PHASE checking", "PHASE applying")
+        assert d.h.jobs.job.phase == "checking", "worker has not seen it yet"
+        assert d.h.depth("CANCEL")["error"] == "cannot cancel while flashing the EEPROM"
+    finally:
+        d.h.runner.lock.release()
+    d.exit(auto_report("apply_failed"), 1)
+    assert d.finish()["outcome"] == "apply_failed"
+
+
+def test_auto_applying_keeps_the_last_check_coverage_seen_in_one_poll(env):
+    d = AutoDriver(env)
+    d.write("PHASE checking", "  coverage 45.0 %, data 63.6 %", "  coverage 90.6 %, data 100.0 %",
+            "PHASE applying")
+    d.phase_is("applying")
+    assert (d.h.jobs.job.coverage_pct, d.h.jobs.job.data_pct) == (90.6, 100.0)
+    d.write("PHASE verifying")
+    d.phase_is("verifying")
+    d.h.clock.t += 1
+    d.h.jobs.tick()
+    p = d.h.statuses("depth_calibration_status")[-1]
+    assert (p["phase"], p["coverage_pct"], p["data_pct"]) == ("verifying", None, None)
+    d.exit(auto_report("repaired"), 0)
+    d.finish()
+
+
+def test_auto_cancel_in_checking_and_in_verifying(env):
+    d = AutoDriver(env)
+    d.write("PHASE checking")
+    d.phase_is("checking")
+    assert d.h.depth("CANCEL", job_id=d.ack["job_id"])["ack"] == 1
+    final = d.finish()
+    assert d.h.runner.ran("systemctl", "stop", "depth_calibration_job")
+    assert (final["phase"], final["error"], final["applied"]) == ("error", "cancelled", False)
+    assert "warning" not in final and "outcome" not in final
+
+    d = AutoDriver(env)
+    d.write("PHASE checking", "PHASE applying", "PHASE verifying")
+    d.phase_is("verifying")
+    assert d.h.depth("CANCEL")["ack"] == 1
+    final = d.finish()
+    assert (final["phase"], final["error"], final["applied"]) == ("error", "cancelled", True)
+    assert final["warning"] == "camera–IMU calibration may need re-verification", "EEPROM was written"
+    assert d.h.runner.ran("restore")
+
+
+def test_auto_unit_watchdog_is_two_passes_plus_120s(env):
+    assert cj.AUTO_UNIT_MAX_S == 2 * 120 + 120
+    d = AutoDriver(env)
+    h = d.h
+    for _ in range(int(cj.DEPTH_UNIT_MAX_S / 0.5) + 20):    # past the CHECK watchdog: still running
+        h.clock.t += 0.5
+        h.jobs.tick()
+    time.sleep(0.05)
+    assert not h.runner.ran("systemctl", "stop", "depth_calibration_job")
+    h.clock.t += cj.AUTO_UNIT_MAX_S
+    _wait_for(lambda: h.runner.ran("systemctl", "stop", "depth_calibration_job"))
+    final = d.finish()
+    assert (final["phase"], final["error"]) == ("error", "DCL did not finish in time")
+
+
+def test_parse_phase_and_auto_outcome():
+    text = "PHASE checking\n  coverage 9.0 %, data 9.0 %\nPHASE applying\nPHASE bogus\nPHASE verifying\nx\n"
+    assert cj.parse_phase(text) == ("verifying", "\nx\n")
+    assert cj.parse_phase("no phases\n") == (None, "no phases\n")
+    assert cj.parse_phase(None) == (None, "")
+    assert cj.auto_outcome(auto_report("ok"))[:3] == ("ok", False, auto_report("ok")["check"])
+    outcome, applied, _, _, error = cj.auto_outcome({"status": "calibrated"})
+    assert outcome is None and error.startswith("unexpected auto result")

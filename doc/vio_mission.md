@@ -159,9 +159,14 @@ immediate on `…/fmu_cmd/fmc_cmd`:
 | `stale check, run CHECK again` | APPLY `job_id` is not the last CHECK of that side, or it is older than 10 min |
 | `grade is <g>, nothing to apply` | the last CHECK graded anything but `repair` |
 | `preview not supported on this drone` | `PREVIEW_START` / `PREVIEW_STOP` (no depth preview on RB5) |
-| `no active job`, `job_id does not match the active job`, `cannot cancel while flashing the EEPROM` | CANCEL |
+| `no active job`, `job_id does not match the active job`, `cannot cancel while flashing the EEPROM` | CANCEL (the last one also during AUTO's `applying` phase) |
 
-**`depth_calibration_cmd`** (`action: CHECK|APPLY|CANCEL`, `camera_side`,
+AUTO refuses exactly as CHECK does. A run that loses the wrapper's lock
+(`/run/lock/oak_calibration.lock`, exit 75 — e.g. a terminal run or a
+`service_manager` flash holds it) is acked `1` and ends with a final
+`phase:"error"`, `error:"calibration in progress"`.
+
+**`depth_calibration_cmd`** (`action: CHECK|APPLY|AUTO|CANCEL`, `camera_side`,
 `job_id` for APPLY):
 
 - `CHECK` — `systemd-run --unit=depth_calibration_job --collect
@@ -174,8 +179,20 @@ immediate on `…/fmu_cmd/fmc_cmd`:
 - `APPLY` — `oak_calibration.sh dcl <side> apply --calibration <new>
   --check-json <check> --yes` in the same transient unit, then `restore`. Final
   packet `applied:true`, `warning:"camera–IMU calibration may need re-verification"`.
+- `AUTO` — one button: `oak_calibration.sh dcl <side> auto --timeout 120` in
+  the same transient unit (watchdog 2 × 120 + 120 s), output in
+  `/tmp/fmc_calibration_jobs/<job_id>_auto.log`, then `restore`. The wrapper
+  checks; on grade `repair` it flashes the EEPROM once and runs a second DCL
+  pass to verify. Its `PHASE checking|applying|verifying` lines drive `phase`;
+  `coverage_pct`/`data_pct` are those of the current pass (`applying` keeps the
+  check's values, `verifying` starts at `null`). AUTO is an RB5 addition, not
+  an RB3 action, and it drops the side's kept CHECK (APPLY after it → `stale
+  check`).
 - `CANCEL` — `systemctl stop depth_calibration_job`, then `restore`; final
-  `phase:"error"`, `error:"cancelled"`.
+  `phase:"error"`, `error:"cancelled"`. Refused while flashing (APPLY, or AUTO in
+  `applying`); allowed in AUTO's `checking` / `verifying`. A cancel in
+  `verifying` comes after the flash, so that final packet still carries
+  `applied:true` and the `warning`.
 
 `…/fmu_cmd/depth_calibration_status`:
 
@@ -187,6 +204,38 @@ immediate on `…/fmu_cmd/fmc_cmd`:
 The final `active:0` packet carries `result` (`grade`, `rotation_change_deg`,
 `rotation_deg`, `sampson_current_px`, `sampson_achievable_px`,
 `depth_error_pct`) and `job_id` after a CHECK, and `warning`/`error` when set.
+
+AUTO runs `phase` `checking` → (`applying` → `verifying` on grade `repair`) →
+`done`, or `error`. Its `done` packet adds `outcome` and `verify`; `result` is
+the first pass, `verify` the second pass (same keys, plus `coverage_pct` /
+`data_pct`) or `null`:
+
+| `outcome` | EEPROM | `applied` | `verify` |
+| --- | --- | --- | --- |
+| `ok` | untouched, nothing to repair | false | `null` |
+| `factory` | untouched, still factory calibration | false | `null` |
+| `insufficient` | untouched; retry with more motion / texture | false | `null` |
+| `apply_failed` | flash refused or failed (`error` says why) | false | `null` |
+| `repaired` | flashed, second pass graded `ok` | true | object |
+| `repaired_unverified` | flashed, second pass not `ok` (never re-flashed) | true | object |
+
+```json
+{"active":1,"job_id":"dc-1759910400000-2","camera_side":"front","phase":"verifying",
+ "elapsed_s":151,"coverage_pct":30.0,"data_pct":40.0,"applied":false}
+{"active":0,"job_id":"dc-1759910400000-2","camera_side":"front","phase":"done",
+ "elapsed_s":274,"coverage_pct":88.1,"data_pct":97.5,"applied":true,
+ "outcome":"repaired",
+ "result":{"grade":"repair","rotation_change_deg":[0.039,0.979,0.003],"rotation_deg":0.9798,
+           "sampson_current_px":1.086,"sampson_achievable_px":0.283,
+           "depth_error_pct":{"1":1.0,"2":2.0,"5":5.0,"10":10.0},"coverage_pct":90.6,"data_pct":100.0},
+ "verify":{"grade":"ok","rotation_change_deg":[0.001,0.004,0.0],"rotation_deg":0.0041,
+           "sampson_current_px":0.29,"sampson_achievable_px":0.28,
+           "depth_error_pct":{"1":0.2,"2":0.4,"5":1.0,"10":2.0},"coverage_pct":88.1,"data_pct":97.5},
+ "warning":"camera–IMU calibration may need re-verification"}
+```
+
+`applied` stays `false` in the `active:1` packets; only the final packet says
+whether the EEPROM was written.
 
 **`camera_calibration_cmd`** (`action: CAMERA_CALIBRATION`, `camera_side`,
 `enable: 1|0`, `calibration_type: static|dynamic`, default dynamic):
