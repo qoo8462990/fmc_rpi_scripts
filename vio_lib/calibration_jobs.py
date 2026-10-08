@@ -157,12 +157,18 @@ def camera_setting_path(config_root=INDIVIDUAL_CONFIG, id_file=DRONE_ID_FILE):
 
 
 def sides_from_camera_setting(text):
-    """Sides whose SoM id is set in camera_setting.sh, in SIDES order."""
+    """Sides whose SoM id is set in camera_setting.sh, in SIDES order.
+
+    A single-OAK unit names its down/front board only front_camera_ID (the
+    variable the -f launch paths use); oak_calibration.sh maps down/front to it
+    when down_front_camera_id is unset, and so does this."""
     env = parse_env_text(text or "")
     present = set()
     for var, sides in SOM_SIDES:
         if env.get(var, "").strip():
             present.update(sides)
+    if not env.get("down_front_camera_id", "").strip() and env.get("front_camera_ID", "").strip():
+        present.update(("down", "front"))
     return [s for s in SIDES if s in present]
 
 

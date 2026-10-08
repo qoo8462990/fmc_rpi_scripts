@@ -531,6 +531,19 @@ def test_result_and_coverage_parsing():
     assert cj.check_outcome(report, "/d/M_AD_1_calibrate.json")[2] == "/d/M_AD_1_new_calibration.json"
 
 
+def test_sides_single_oak_front_camera_id():
+    # 5GS3DM7ICJX: one board named front_camera_ID, pre-2025-11-27 names, a stale up_back id
+    text = ("export front_camera_ID='19443010E144C72F00'\n"
+            "export front_left_camera_id='19443010B1BF2A2D00'\n"
+            "export down_right_camera_id='1944301031B92A2D00'\n"
+            "export up_back_camera_id='19443010E1B52A2D00'\n")
+    assert cj.sides_from_camera_setting(text) == ["front", "down", "up", "back"]
+    # down_front_camera_id wins; front_camera_ID adds nothing then
+    text2 = "export down_front_camera_id='A'\nexport front_camera_ID='B'\n"
+    assert cj.sides_from_camera_setting(text2) == ["front", "down"]
+    assert cj.sides_from_camera_setting("export front_camera_ID=''\n") == []
+
+
 def test_sides_from_camera_setting():
     assert cj.sides_from_camera_setting(CAMERA_SETTING_ALL) == ["front", "down", "left", "right", "up", "back"]
     two = "export down_front_camera_id='X'\n#export up_back_camera_id='Y'\nexport right_left_camera_id=\n"
