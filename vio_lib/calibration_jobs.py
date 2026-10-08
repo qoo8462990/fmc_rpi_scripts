@@ -875,7 +875,9 @@ class CalibrationJobs(object):
         except OSError:
             pass
         log_path = os.path.join(self.log_dir, job.job_id + "_auto.log")
-        argv = ["/bin/bash", self.wrapper, "dcl", job.side, "auto", "--timeout", str(DCL_TIMEOUT_S)]
+        # --no-restore: the wrapper's auto restores by default; this job restores itself after.
+        argv = ["/bin/bash", self.wrapper, "dcl", job.side, "auto", "--timeout", str(DCL_TIMEOUT_S),
+                "--no-restore"]
         err = self._start_unit(DEPTH_UNIT, log_path, argv)
         if err:
             self._restore()

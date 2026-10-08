@@ -654,7 +654,8 @@ def test_auto_reports_every_outcome(env, outcome):
     assert ack["job_id"].startswith("dc-")
     run = h.runner.ran("systemd-run")[0]
     assert run[:3] == ["systemd-run", "--unit=depth_calibration_job", "--collect"]
-    assert run[-7:] == ["/bin/bash", "/w/oak_calibration.sh", "dcl", "front", "auto", "--timeout", "120"]
+    assert run[-8:] == ["/bin/bash", "/w/oak_calibration.sh", "dcl", "front", "auto", "--timeout", "120",
+                        "--no-restore"]
     assert h.runner.ran("/w/oak_calibration.sh", "restore"), "restored after the job"
     h.jobs.tick()
     packets = h.statuses("depth_calibration_status")
