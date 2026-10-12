@@ -14,7 +14,11 @@ cd "$SCRIPT_DIR/.."
 # that says nothing still provisions the dual-telemetry shape.
 #
 # Set AVILON_SERVER2= (empty) to get the old p2p-only behaviour back: no mqtt2,
-# nothing registered, no password needed.
+# nothing registered, no password needed. --dual-camera is still passed then,
+# so the default "off" writes enableHost2: false into the camera-app configs
+# (host2 line kept) -- a unit provisioned dual earlier would otherwise keep
+# streaming to a host2 the manifest just dropped. "on" without AVILON_SERVER2
+# is a manifest error that fmu_init.py rejects before writing anything.
 AVILON_RSSI="${AVILON_RSSI:-p2p}"
 AVILON_SERVER2="${AVILON_SERVER2-tw2}"
 AVILON_DUAL_CAMERA="${AVILON_DUAL_CAMERA:-off}"
@@ -24,8 +28,9 @@ if [ -n "$AVILON_SERVER" ]; then
     init_args+=(-s "$AVILON_SERVER")
 fi
 if [ -n "$AVILON_SERVER2" ]; then
-    init_args+=(-2 "$AVILON_SERVER2" --dual-camera "$AVILON_DUAL_CAMERA")
+    init_args+=(-2 "$AVILON_SERVER2")
 fi
+init_args+=(--dual-camera "$AVILON_DUAL_CAMERA")
 
 # AVILON_MYSQL_ROOT_PW (or AVILON_MYSQL_ROOT_PW_<HOST>) is read from the
 # environment by fmu_init.py itself and deliberately not passed as an argument:

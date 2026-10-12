@@ -98,7 +98,11 @@ not asked -- they have one media host, and enabling host2 there would aim the
 stream at whatever host the camera configs happen to still carry -- so they
 write `enableHost2: false` and keep the host2 line, mirroring how mqtt2 is
 disabled; the media column above is then the only janus host. A flag-driven run
-never touches host2 or enableHost2, just as it never writes mqtt2.
+without -2 leaves host2 and enableHost2 alone, just as it never writes mqtt2 --
+unless it passes `--dual-camera off`, which writes `enableHost2: false` and
+keeps the host2 line exactly like the single-broker menu modes. That is how an
+update bundle moving a unit back to p2p-only switches the second stream off
+instead of inheriting whatever the previous provisioning left there.
 
 A profile marked `site_specific` (the site local server) sits at a different
 address at every install, so its file holds an example rather than a default.
@@ -193,7 +197,7 @@ parser = argparse.ArgumentParser(
 parser.add_argument("-i", "--interface", choices=["wwan", "wifi", "p2p"], default=None, help="written to config.yaml as internet.type: the link whose RSSI the UI displays. On this flag path it also gates auth-DB registration (p2p registers nothing). Default: wifi. Passing this or -s skips the deployment menu")
 parser.add_argument("-s", "--server", help="server profile for the primary broker (mqtt); see config_templates/servers/. Defaults to 'p2p' -- the primary broker is the p2p local server on every interface. Passing this or -i skips the deployment menu, and a flag-driven run never writes mqtt2: add or retarget it from the menu, or by editing config.yaml on the device")
 parser.add_argument("-2", "--server2", default=None, help="server profile for the second broker (mqtt2), which is what menu mode 3 writes. Passing it makes a flag-driven run the dual-telemetry shape: mqtt stays the -s primary, media and the auth DB follow this profile, and it is registered. Without it a flag-driven run leaves mqtt2 alone, as it always has")
-parser.add_argument("--dual-camera", choices=["on", "off"], default=None, help="with -2 only: whether video also goes to the second profile's media host (camera-app enableHost2). Defaults to off, the answer that keeps the uplink carrying telemetry alone. Without -2 the camera's host2 lines stay untouched, so passing it there is an error rather than a silent no-op")
+parser.add_argument("--dual-camera", choices=["on", "off"], default=None, help="whether video also goes to the second profile's media host (camera-app enableHost2). With -2 it defaults to off, the answer that keeps the uplink carrying telemetry alone. Without -2 only 'off' is accepted: it writes enableHost2: false and keeps the host2 line, like the single-broker menu modes; 'on' there has no host2 to aim at and is an error. Omitted without -2, the camera's host2 lines stay untouched")
 
 # The dead `try: args = parser.parse_args() except argparse.ArgumentError` that
 # stood here is gone. argparse raises SystemExit on a bad argument, never
@@ -408,12 +412,14 @@ else:
         # says otherwise.
         dual_camera = args.dual_camera == 'on'
     else:
-        if args.dual_camera is not None:
-            sys.exit("--dual-camera needs -2: without a second profile there is no host2 to aim, "
-                     "and a flag-driven run leaves the camera's host2 lines alone")
-        # None means "leave host2/enableHost2 alone", exactly as this path leaves
-        # mqtt2 alone.
-        dual_camera = None
+        if args.dual_camera == 'on':
+            sys.exit("--dual-camera on needs -2: without a second profile there is no host2 to aim at")
+        # 'off' is the single-broker menu modes' answer arriving as a flag:
+        # enableHost2: false, host2 line kept. It exists so a p2p-only update
+        # bundle can switch the second stream off on a unit that was earlier
+        # provisioned dual -- otherwise None, "leave host2/enableHost2 alone",
+        # exactly as this path leaves mqtt2 alone.
+        dual_camera = False if args.dual_camera == 'off' else None
     # Flag path keeps its old contract on -i: p2p means no route off-aircraft,
     # so nothing is registered. -2 overrides that the same way the menu's mode
     # does -- a unit with a second broker needs credentials on it whichever
@@ -629,7 +635,8 @@ config_profile.apply_media(data, media_profile.get('media_host'))
 # uplink. host2 carries the external deployment's media host when it is on, and
 # is left as it stands when it is off, so enableHost2 alone switches it back.
 # Single-broker menu modes flip enableHost2 off without forgetting the host --
-# the disable_secondary() move -- and a flag-driven run touches neither line.
+# the disable_secondary() move -- as does a flag-driven run passing
+# --dual-camera off; a flag-driven run without it touches neither line.
 if secondary:
     janus_host = janus_host_of(primary)
     janus_host2 = janus_host_of(secondary) if dual_camera else None
@@ -637,7 +644,9 @@ if secondary:
 else:
     janus_host = data['media']['host']
     janus_host2 = None
-    janus_enable2 = False if from_menu else None
+    # dual_camera is False from the menu or from --dual-camera off, None when
+    # a flag-driven run said nothing about it.
+    janus_enable2 = None if dual_camera is None else False
 
 print("mqtt  <- server profile %s (%s)" % (primary_name, primary['host']))
 if secondary:
@@ -653,8 +662,10 @@ elif secondary:
     print("janus <- %s; dual camera streaming off, enableHost2: false (the host2 address is kept for switching back on)" % janus_host)
 elif from_menu:
     print("janus <- %s; host2 disabled (single-broker mode; its host in the camera configs is kept)" % janus_host)
+elif dual_camera is False:
+    print("janus <- %s; host2 disabled (--dual-camera off; its host in the camera configs is kept)" % janus_host)
 else:
-    print("janus <- %s; host2/enableHost2 untouched (a flag-driven run never writes them)" % janus_host)
+    print("janus <- %s; host2/enableHost2 untouched (a flag-driven run without --dual-camera never writes them)" % janus_host)
 
 data['fc_info']['port'] = config['fmu_info']['avicon_port']
 print("RSSI display source (internet.type) <- %s" % args.interface)
