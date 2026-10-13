@@ -22,10 +22,15 @@ if [ -f "$CONF" ]; then
     else
         cp -p "$CONF" /tmp/rsyslog.logrotate.before-maxsize
         sed -i "/^[[:space:]]*rotate[[:space:]][[:space:]]*[0-9][0-9]*[[:space:]]*\$/a \\	maxsize $MAXSIZE" "$CONF"
-        if logrotate -d "$CONF" >/dev/null 2>&1; then
+        # Validate through /etc/logrotate.conf, not $CONF alone: Ubuntu sets
+        # "su root syslog" only there, and logrotate run as root refuses the
+        # rsyslog block on its own because /var/log is group-writable
+        # (root:syslog 775). The hourly timer runs /etc/logrotate.conf too.
+        if logrotate -d /etc/logrotate.conf >/tmp/rsyslog.logrotate.check 2>&1; then
             echo "logrotate: added 'maxsize $MAXSIZE' to $CONF ($(grep -c maxsize "$CONF") blocks)"
         else
             echo "WARNING: logrotate rejects the edited $CONF -- restoring the original"
+            grep -i error /tmp/rsyslog.logrotate.check | head -5
             cp -p /tmp/rsyslog.logrotate.before-maxsize "$CONF"
         fi
     fi
