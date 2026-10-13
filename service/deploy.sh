@@ -35,13 +35,25 @@ sudo chmod 644 /lib/systemd/system/vio_mission.service
 sudo systemctl daemon-reload
 sudo systemctl start vio_mission.service
 sudo systemctl enable vio_mission.service
-# echo "depply drone_api..."
-# sudo systemctl stop drone_api.service
-# sudo cp ./drone_api.service /lib/systemd/system/drone_api.service
-# sudo chmod 644 /lib/systemd/system/drone_api.service
-# sudo systemctl daemon-reload
-# sudo systemctl start drone_api.service
-# sudo systemctl enable drone_api.service
+# drone_api (ADAT / Orin bridge) is OFF by default: it only makes sense on an
+# airframe that carries the Orin/ADAT box, and it appends every FCU id-80 packet
+# to /sdcard/drone_api.json with no size limit. Set AVILON_ADAT=on (manifest
+# install.env) on those airframes. Default off also stops and disables a unit
+# that an older deploy left enabled.
+AVILON_ADAT="${AVILON_ADAT:-off}"
+if [ "$AVILON_ADAT" = "on" ]; then
+    echo "depply drone_api (AVILON_ADAT=on)..."
+    sudo systemctl stop drone_api.service
+    sudo cp ./drone_api.service /lib/systemd/system/drone_api.service
+    sudo chmod 644 /lib/systemd/system/drone_api.service
+    sudo systemctl daemon-reload
+    sudo systemctl start drone_api.service
+    sudo systemctl enable drone_api.service
+else
+    echo "drone_api: off (AVILON_ADAT=$AVILON_ADAT) -- stop + disable"
+    sudo systemctl stop drone_api.service 2>/dev/null || true
+    sudo systemctl disable drone_api.service 2>/dev/null || true
+fi
 
 echo "depply sw_version..."
 sudo systemctl stop sw_version.service

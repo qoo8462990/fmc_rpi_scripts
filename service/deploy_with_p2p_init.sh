@@ -22,6 +22,9 @@ cd "$SCRIPT_DIR/.."
 AVILON_RSSI="${AVILON_RSSI:-p2p}"
 AVILON_SERVER2="${AVILON_SERVER2-tw2}"
 AVILON_DUAL_CAMERA="${AVILON_DUAL_CAMERA:-off}"
+# AVILON_ADAT=on installs and enables drone_api.service (ADAT / Orin bridge);
+# anything else leaves it stopped and disabled. Read by service/deploy.sh.
+export AVILON_ADAT="${AVILON_ADAT:-off}"
 
 init_args=(-i "$AVILON_RSSI")
 if [ -n "$AVILON_SERVER" ]; then
