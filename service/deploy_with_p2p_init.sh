@@ -8,32 +8,55 @@ cd "$SCRIPT_DIR/.."
 # The deployment shape, from the update bundle's manifest. The update service
 # exports every install.env entry into this script's environment
 # (update-service/internal/system/system.go), which is the only channel a
-# script it runs unattended has. The defaults below are menu answers
-# 3 / tw2 / p2p / disabled written as variables -- p2p primary with tw2 as
-# mqtt2, RSSI read off the p2p link, video kept on-aircraft -- so a manifest
-# that says nothing still provisions the dual-telemetry shape.
+# script it runs unattended has. Each variable is one answer of fmu_init.py's
+# deployment menu, and none has a default: a guessed shape is how a bundle
+# meant to be p2p-only left mqtt2 running (an fmu-core bundle ships its own
+# config.yaml with mqtt2 enabled, and the old flag path never turned it off).
 #
-# Set AVILON_SERVER2= (empty) to get the old p2p-only behaviour back: no mqtt2,
-# nothing registered, no password needed. --dual-camera is still passed then,
-# so the default "off" writes enableHost2: false into the camera-app configs
-# (host2 line kept) -- a unit provisioned dual earlier would otherwise keep
-# streaming to a host2 the manifest just dropped. "on" without AVILON_SERVER2
-# is a manifest error that fmu_init.py rejects before writing anything.
-AVILON_RSSI="${AVILON_RSSI:-p2p}"
-AVILON_SERVER2="${AVILON_SERVER2-tw2}"
-AVILON_DUAL_CAMERA="${AVILON_DUAL_CAMERA:-off}"
+#   AVILON_MODE         p2p | external | dual        menu mode 1 / 2 / 3
+#   AVILON_SERVER       external server profile      external only
+#   AVILON_SERVER2      external server profile      dual only (mqtt2)
+#   AVILON_RSSI         p2p | wifi | wwan            external, dual (p2p mode: p2p)
+#   AVILON_DUAL_CAMERA  on | off                     dual only
+#
+# p2p and external disable an mqtt2 already in config.yaml (host kept) and
+# write enableHost2: false. A variable the mode does not use must be empty or
+# absent -- set, it contradicts the mode and fails the update. A missing or
+# contradicting answer fails here, before anything is written, and the update
+# service rolls the tree back. Profiles are config_templates/servers/*.yaml.
+fail() {
+    echo "[p2p] ERROR: $*"
+    echo "[p2p] manifest install.env must set the deployment shape; nothing was written"
+    return 1
+}
+need() { [ -n "${!1}" ] || { fail "AVILON_MODE=$AVILON_MODE needs $1"; return 1; }; }
+unset_for_mode() { [ -z "${!1}" ] || { fail "AVILON_MODE=$AVILON_MODE does not use $1 (got '${!1}'); leave it empty"; return 1; }; }
+
+case "$AVILON_MODE" in
+    p2p)
+        unset_for_mode AVILON_SERVER && unset_for_mode AVILON_SERVER2 \
+            && unset_for_mode AVILON_DUAL_CAMERA || return 1 2>/dev/null || exit 1
+        if [ -n "$AVILON_RSSI" ] && [ "$AVILON_RSSI" != p2p ]; then
+            fail "AVILON_MODE=p2p shows the p2p link's RSSI; AVILON_RSSI must be p2p or empty"
+            return 1 2>/dev/null || exit 1
+        fi
+        init_args=(--mode p2p) ;;
+    external)
+        need AVILON_SERVER && need AVILON_RSSI && unset_for_mode AVILON_SERVER2 \
+            && unset_for_mode AVILON_DUAL_CAMERA || return 1 2>/dev/null || exit 1
+        init_args=(--mode external -s "$AVILON_SERVER" -i "$AVILON_RSSI") ;;
+    dual)
+        need AVILON_SERVER2 && need AVILON_RSSI && need AVILON_DUAL_CAMERA \
+            && unset_for_mode AVILON_SERVER || return 1 2>/dev/null || exit 1
+        init_args=(--mode dual -2 "$AVILON_SERVER2" -i "$AVILON_RSSI" --dual-camera "$AVILON_DUAL_CAMERA") ;;
+    *)
+        fail "AVILON_MODE must be p2p, external or dual (got '${AVILON_MODE}')"
+        return 1 2>/dev/null || exit 1 ;;
+esac
+
 # AVILON_ADAT=on installs and enables drone_api.service (ADAT / Orin bridge);
 # anything else leaves it stopped and disabled. Read by service/deploy.sh.
 export AVILON_ADAT="${AVILON_ADAT:-off}"
-
-init_args=(-i "$AVILON_RSSI")
-if [ -n "$AVILON_SERVER" ]; then
-    init_args+=(-s "$AVILON_SERVER")
-fi
-if [ -n "$AVILON_SERVER2" ]; then
-    init_args+=(-2 "$AVILON_SERVER2")
-fi
-init_args+=(--dual-camera "$AVILON_DUAL_CAMERA")
 
 # AVILON_MYSQL_ROOT_PW (or AVILON_MYSQL_ROOT_PW_<HOST>) is read from the
 # environment by fmu_init.py itself and deliberately not passed as an argument:
@@ -41,7 +64,13 @@ init_args+=(--dual-camera "$AVILON_DUAL_CAMERA")
 echo "[p2p] fmu_init.py ${init_args[*]}"
 .pyenv/bin/python fmu_init.py "${init_args[@]}"
 init_status=$?
-if [ "$init_status" -ne 0 ]; then
+if [ "$init_status" -eq 2 ]; then
+    # 2 is a rejected command line -- the manifest's answers contradict each
+    # other or name no such profile. fmu_init.py exits before writing anything,
+    # so failing here costs nothing and stops a misconfigured bundle landing.
+    fail "fmu_init.py rejected ${init_args[*]} -- see the lines above"
+    return 1 2>/dev/null || exit 1
+elif [ "$init_status" -ne 0 ]; then
     # Not fatal here on purpose: aborting would fail the update and roll the
     # whole tree back, when one re-run of fmu_init.py fixes the unit. But a
     # non-zero exit does not mean only registration failed -- an exception

@@ -112,14 +112,32 @@ unreachable or mistyped server is a question now, not a failed registration
 several minutes later. -s does not prompt and only warns: use the menu for a
 site server.
 
+--mode: the menu answered by flag
+---------------------------------
+--mode names the menu's mode outright and takes the menu's branch exactly, so
+an unattended caller states the deployment shape instead of leaving it to be
+inferred from which other flags happen to be present. Every answer the menu
+would ask must be passed; a missing or contradicting one exits 2 before
+the FCU exchange and before anything is written:
+
+  args                                              menu  mqtt2     host2
+  ------------------------------------------------  ----  --------  --------
+  --mode p2p                                        1     disabled  disabled
+  --mode external -s NAME -i RSSI                   2     disabled  disabled
+  --mode dual -2 NAME -i RSSI --dual-camera on|off  3     NAME      on|off
+
+"disabled" is the menu's move: enable: false, host kept. It is what keeps a
+p2p-only bundle p2p-only on a unit whose config.yaml arrived with mqtt2 enabled
+-- left by an earlier provisioning, or shipped inside an fmu-core bundle.
+Registration follows the menu table above, not -i.
+service/deploy_with_p2p_init.sh, run by the update service with no terminal,
+passes --mode from the bundle manifest's AVILON_MODE.
+
 what the arguments select
 -------------------------
-Passing -i, -s or -2 skips the menu. -i and -s alone keep the older flag
+Passing -i, -s or -2 without --mode skips the menu and keeps the older flag
 behaviour, in which mqtt2 is never written -- shell/fmu_internet_setup.sh drives
-that path. -2 adds the one shape the flags could not previously express, menu
-mode 3, so an unattended caller can provision a dual-telemetry unit:
-service/deploy_with_p2p_init.sh, run by the update service with no terminal,
-takes its answers from the update bundle's manifest and passes them here.
+that path. -2 there is menu mode 3 without the validation --mode adds.
 
 -s picks the primary broker (config.yaml `mqtt`). -i sets internet.type (the
 RSSI display source, as above) and on this path also decides whether media stays
@@ -197,6 +215,7 @@ parser = argparse.ArgumentParser(
 parser.add_argument("-i", "--interface", choices=["wwan", "wifi", "p2p"], default=None, help="written to config.yaml as internet.type: the link whose RSSI the UI displays. On this flag path it also gates auth-DB registration (p2p registers nothing). Default: wifi. Passing this or -s skips the deployment menu")
 parser.add_argument("-s", "--server", help="server profile for the primary broker (mqtt); see config_templates/servers/. Defaults to 'p2p' -- the primary broker is the p2p local server on every interface. Passing this or -i skips the deployment menu, and a flag-driven run never writes mqtt2: add or retarget it from the menu, or by editing config.yaml on the device")
 parser.add_argument("-2", "--server2", default=None, help="server profile for the second broker (mqtt2), which is what menu mode 3 writes. Passing it makes a flag-driven run the dual-telemetry shape: mqtt stays the -s primary, media and the auth DB follow this profile, and it is registered. Without it a flag-driven run leaves mqtt2 alone, as it always has")
+parser.add_argument("--mode", choices=["p2p", "external", "dual"], default=None, help="the deployment menu's mode answer as a flag: p2p = menu 1 (p2p only), external = menu 2 (-s NAME, external only), dual = menu 3 (-2 NAME, p2p + external). With it the run takes the menu's branch exactly -- p2p and external disable an mqtt2 already in config.yaml and write enableHost2: false, dual writes mqtt2 -- and every answer the menu would ask must be passed; a missing or contradicting one is an error before anything is written. Without it -i/-s/-2 keep their older flag behaviour")
 parser.add_argument("--dual-camera", choices=["on", "off"], default=None, help="whether video also goes to the second profile's media host (camera-app enableHost2). With -2 it defaults to off, the answer that keeps the uplink carrying telemetry alone. Without -2 only 'off' is accepted: it writes enableHost2: false and keeps the host2 line, like the single-broker menu modes; 'on' there has no host2 to aim at and is an error. Omitted without -2, the camera's host2 lines stay untouched")
 
 # The dead `try: args = parser.parse_args() except argparse.ArgumentError` that
@@ -387,9 +406,81 @@ def choose_dual_camera():
 # mqtt2 -- shell/fmu_internet_setup.sh and the README both drive this by flag.
 # The menu only takes over when nothing was passed, which today is
 # system_init.sh:7, an operator sitting at the unit.
-from_menu = args.interface is None and args.server is None
-if from_menu:
+from_menu = args.interface is None and args.server is None and args.mode is None
+# Menu modes 1 and 2 (and --mode p2p/external) mean one broker: an mqtt2 left
+# in config.yaml -- by an earlier provisioning, or by an fmu-core bundle that
+# ships its own config.yaml -- is disabled, not left running against the mode.
+single_broker = False
+
+
+def check_mode_args():
+    """Validate a --mode run: every menu answer present, none contradicting.
+
+    Called before the FCU exchange and before any file is written, so an
+    update bundle with an incomplete install.env fails with nothing touched.
+    Returns (interface, primary, secondary, dual_camera) as the menu would.
+    """
+    errors = []
+    server = args.server
+    if args.mode == 'p2p':
+        if args.interface not in (None, 'p2p'):
+            errors.append("--mode p2p shows the p2p link's RSSI; -i must be p2p or omitted")
+        if server not in (None, 'p2p'):
+            errors.append("--mode p2p has no external server; -s must be p2p or omitted")
+        if args.server2:
+            errors.append("--mode p2p has no second broker; drop -2")
+        if args.dual_camera == 'on':
+            errors.append("--mode p2p has no host2; --dual-camera must be off or omitted")
+        result = ('p2p', 'p2p', None, False)
+    elif args.mode == 'external':
+        if not server or server == 'p2p':
+            errors.append("--mode external needs -s NAME, an external server profile")
+        if args.interface is None:
+            errors.append("--mode external needs -i p2p|wifi|wwan (the RSSI display source)")
+        if args.server2:
+            errors.append("--mode external has one broker; drop -2")
+        if args.dual_camera == 'on':
+            errors.append("--mode external has no host2; --dual-camera must be off or omitted")
+        result = (args.interface, server, None, False)
+    else:  # dual
+        if not args.server2 or args.server2 == 'p2p':
+            errors.append("--mode dual needs -2 NAME, an external server profile")
+        if server not in (None, 'p2p'):
+            errors.append("--mode dual keeps the p2p primary; -s must be p2p or omitted")
+        if args.interface is None:
+            errors.append("--mode dual needs -i p2p|wifi|wwan (the RSSI display source)")
+        if args.dual_camera is None:
+            errors.append("--mode dual needs --dual-camera on|off")
+        result = (args.interface, 'p2p', args.server2, args.dual_camera == 'on')
+    known = config_profile.list_profiles()
+    for flag, name in (('-s', server), ('-2', args.server2)):
+        if name and name not in known:
+            errors.append("%s %s: no such profile in config_templates/servers/ (%s)" % (flag, name, ', '.join(known)))
+    if errors:
+        # Exit 2, argparse's own code for a bad command line: deploy_with_p2p_init.sh
+        # fails the update on it, where any other non-zero exit is only a warning.
+        print("fmu_init.py --mode %s: nothing written\n  " % args.mode + "\n  ".join(errors), file=sys.stderr)
+        sys.exit(2)
+    return result
+
+
+if args.mode:
+    # The menu, answered by flag. The update service runs this with no
+    # terminal, so the bundle's manifest names the mode itself rather than
+    # leaving it to be inferred from which flags happen to be present.
+    args.interface, primary_name, secondary_name, dual_camera = check_mode_args()
+    single_broker = secondary_name is None
+    # The menu's registration rule: the mode decides, not the RSSI source.
+    registers = primary_name != 'p2p' or secondary_name is not None
+    for name in (primary_name, secondary_name):
+        if name and config_profile.load_profile(name).get('site_specific'):
+            print("WARNING: profile '%s' is site-specific and --mode does not prompt;" % name)
+            print("config.yaml will get the example address from its file. Run with no flags to enter it.")
+    if registers:
+        check_reachable(load_profile(secondary_name or primary_name)['host'], 3306, "MySQL auth DB")
+elif from_menu:
     args.interface, primary_name, secondary_name = choose_deployment()
+    single_broker = secondary_name is None
     # Modes 1 and 2 have one media host, so there is nothing to ask: the
     # single-broker rule below writes enableHost2: false as it always did.
     dual_camera = choose_dual_camera() if secondary_name else False
@@ -603,7 +694,7 @@ config_profile.apply_primary(data, primary)
 if secondary_name:
     secondary = load_profile(secondary_name)
     config_profile.apply_secondary(data, secondary)
-elif from_menu:
+elif single_broker:
     # "p2p only" and "external only" mean one broker, so an mqtt2 left over from
     # a previous run would quietly contradict the mode just chosen. Disabled
     # rather than deleted, so the host survives to be switched back on.
@@ -651,7 +742,7 @@ else:
 print("mqtt  <- server profile %s (%s)" % (primary_name, primary['host']))
 if secondary:
     print("mqtt2 <- server profile %s (%s)" % (secondary_name, secondary['host']))
-elif from_menu:
+elif single_broker:
     print("mqtt2 disabled (single-broker mode; any host already in config.yaml is kept)")
 else:
     print("mqtt2 config untouched (hand-edited in config.yaml; a flag-driven run never writes it), but it is registered on the auth DB below if present")
@@ -660,7 +751,7 @@ if secondary and dual_camera:
     print("janus <- %s, host2 <- %s (dual camera streaming on)" % (janus_host, janus_host2))
 elif secondary:
     print("janus <- %s; dual camera streaming off, enableHost2: false (the host2 address is kept for switching back on)" % janus_host)
-elif from_menu:
+elif single_broker:
     print("janus <- %s; host2 disabled (single-broker mode; its host in the camera configs is kept)" % janus_host)
 elif dual_camera is False:
     print("janus <- %s; host2 disabled (--dual-camera off; its host in the camera configs is kept)" % janus_host)
