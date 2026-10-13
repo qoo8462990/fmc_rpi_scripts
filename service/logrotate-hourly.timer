@@ -1,0 +1,13 @@
+# Fires logrotate-hourly.service every hour. Persistent=true also runs it once soon
+# after boot when the last run was missed, so a unit that was off at 06:25 still
+# gets its daily rotation within the hour.
+[Unit]
+Description=Hourly logrotate (size-bounded syslog)
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+AccuracySec=1min
+
+[Install]
+WantedBy=timers.target

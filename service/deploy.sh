@@ -161,3 +161,8 @@ sudo sh ../setup_hostname.sh ../config.ini
 # udev rule together, and is idempotent, so re-running deploy.sh is safe.
 echo "depply sdcard.mount + ppk_recorder.service..."
 sudo bash ./deploy_sdcard.sh || echo "WARNING: deploy_sdcard.sh failed -- see output above"
+
+# Size-bounded syslog: "maxsize 100M" in /etc/logrotate.d/rsyslog + an hourly
+# logrotate timer. Idempotent, like deploy_sdcard.sh.
+echo "depply syslog size bound (logrotate-hourly.timer)..."
+sudo bash ./deploy_logrotate.sh || echo "WARNING: deploy_logrotate.sh failed -- see output above"

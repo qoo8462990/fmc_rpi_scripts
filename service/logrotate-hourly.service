@@ -1,0 +1,14 @@
+# Run logrotate every hour so /var/log/syslog is bounded by size, not only by day.
+# The stock Ubuntu path is cron.daily at 06:25: a drone that is not powered then
+# skips rotation, and one powered day can still write ~200 MB of syslog.
+# Paired with deploy_logrotate.sh, which adds "maxsize 100M" to /etc/logrotate.d/rsyslog.
+# systemd 237 (fleet): no Restart= on a oneshot.
+[Unit]
+Description=logrotate (hourly, size-bounded syslog)
+Documentation=man:logrotate(8)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/logrotate /etc/logrotate.conf
+Nice=19
+IOSchedulingClass=idle
