@@ -64,12 +64,46 @@ chown -R avilon:avilon "$BACKUP" 2>/dev/null
 
 # ----------------------------------------------- clear any existing transient --
 # A transient sdcard.mount left over from the old scheme owns the name we want.
-if systemctl show sdcard.mount -p Transient 2>/dev/null | grep -q "Transient=yes"; then
+#
+# Its unit file is /run/systemd/transient/sdcard.mount, which sits ABOVE /etc and
+# /lib in the unit search path: while it exists it shadows the static unit we
+# install below, and `systemctl enable sdcard.mount` fails with "is transient or
+# generated". With the udev rule neutralised, nothing then mounts the card at the
+# next boot or insert -- /sdcard stays an empty directory on the eMMC.
+#
+# Do NOT just rm that file and daemon-reload. A loaded unit keeps its transient
+# flag across a reload (it is serialized), so it would adopt
+# /lib/systemd/system/sdcard.mount as its fragment while still marked transient
+# -- and systemd unlinks a transient unit's fragment when it frees the unit,
+# which PID 1 does for every unit at shutdown (systemd v237 unit_free ->
+# unit_remove_transient). The next reboot would delete the static unit.
+#
+# The clean way out is to let systemd free the stopped unit itself: that unlinks
+# the /run file and nothing else. It only happens if nothing references the unit;
+# if something still does, the transient stays loaded until reboot, and the
+# static unit is installed and enabled to take over at the next boot.
+STATIC_PENDING=no
+transient_loaded() {
+  [ "$(systemctl show sdcard.mount -p Transient --value 2>/dev/null)" = "yes" ]
+}
+if transient_loaded; then
   say "a TRANSIENT sdcard.mount holds the name -- clearing it"
   systemctl stop ppk_recorder.service 2>/dev/null
   umount -l /sdcard 2>/dev/null
   systemctl stop sdcard.mount sdcard.automount 2>/dev/null
   systemctl reset-failed sdcard.mount sdcard.automount 2>/dev/null
+  # Garbage collection runs from the manager's event loop; give it a moment.
+  for _ in 1 2 3 4 5 6; do
+    transient_loaded || break
+    sleep 0.5
+  done
+  if transient_loaded; then
+    STATIC_PENDING=yes
+    say "the transient unit is still referenced and stays loaded until reboot --"
+    say "installing the static unit to take over at the NEXT BOOT"
+  else
+    say "transient unit released"
+  fi
 fi
 
 # ----------------------------------------------------------------- install ----
@@ -87,8 +121,22 @@ install -m 644 -o root -g root "$UDEV_SRC/11-sd-mount.rules" /etc/udev/rules.d/1
 systemctl daemon-reload
 udevadm control --reload
 
-systemctl enable sdcard.mount        # -> dev-mmcblk0p1.device.wants/sdcard.mount
-systemctl enable ppk_recorder.service # -> sdcard.mount.wants/ppk_recorder.service
+# The enable is what makes the card mount on insert and at boot -- without the
+# device .wants link nothing starts sdcard.mount. Failing here must stop the deploy.
+if [ "$STATIC_PENDING" = "yes" ]; then
+  # `systemctl enable` refuses while the transient unit is loaded, but its job is
+  # only this symlink (from [Install] WantedBy=dev-mmcblk0p1.device), which is
+  # read from disk at the next boot.
+  mkdir -p /etc/systemd/system/dev-mmcblk0p1.device.wants
+  ln -sf /lib/systemd/system/sdcard.mount \
+         /etc/systemd/system/dev-mmcblk0p1.device.wants/sdcard.mount \
+    || die "could not link sdcard.mount into dev-mmcblk0p1.device.wants"
+else
+  systemctl enable sdcard.mount \
+    || die "could not enable sdcard.mount -- the card will NOT mount on insert or at boot"
+fi
+systemctl enable ppk_recorder.service \
+  || die "could not enable ppk_recorder.service"
 
 # Start now if the card is already in.
 if [ -b /dev/mmcblk0p1 ]; then
@@ -112,6 +160,21 @@ systemctl show sdcard.mount -p Transient -p FragmentPath -p LazyUnmount \
                             -p ActiveState -p SubState -p Result
 echo "mounted: $(grep ' /sdcard ' /proc/mounts || echo 'NO')"
 echo "ppk:     $(systemctl is-active ppk_recorder.service)"
+
+# Check the unit, not just print it: a deploy that leaves the transient unit in
+# charge still has the card mounted right now, so it looks fine until the next
+# boot or card insert. These checks hold with or without a card.
+FAILED=""
+[ -f /lib/systemd/system/sdcard.mount ] \
+  || FAILED="$FAILED no-/lib/systemd/system/sdcard.mount"
+[ -L /etc/systemd/system/dev-mmcblk0p1.device.wants/sdcard.mount ] \
+  || FAILED="$FAILED not-enabled"
+if [ "$STATIC_PENDING" = "no" ]; then
+  [ "$(systemctl show sdcard.mount -p Transient --value)" = "no" ] \
+    || FAILED="$FAILED Transient!=no"
+  [ "$(systemctl show sdcard.mount -p FragmentPath --value)" = "/lib/systemd/system/sdcard.mount" ] \
+    || FAILED="$FAILED FragmentPath!=/lib/systemd/system/sdcard.mount"
+fi
 
 # The version mirror needs the card writable BY avilon, not merely mounted --
 # see the uid/gid comment in sdcard.mount. Mounted-but-root-owned is a DIFFERENT
@@ -144,5 +207,12 @@ if [ -r "$VDB" ]; then
   fi
 fi
 echo
-say "EXPECT: Transient=no, FragmentPath=/lib/systemd/system/sdcard.mount, LazyUnmount=yes"
+[ -z "$FAILED" ] || die "sdcard.mount is NOT set up as the static unit:$FAILED -- the card will not mount on insert or at boot"
+if [ "$STATIC_PENDING" = "yes" ]; then
+  say "PENDING: static sdcard.mount installed and enabled; the old transient unit"
+  say "keeps the card for this boot. REBOOT, then expect Transient=no,"
+  say "FragmentPath=/lib/systemd/system/sdcard.mount, LazyUnmount=yes."
+else
+  say "OK: static sdcard.mount enabled (Transient=no, FragmentPath=/lib/systemd/system/sdcard.mount)"
+fi
 say "Then test: pull the card, wait 5s, re-insert ONCE. It must mount on the first toggle."
